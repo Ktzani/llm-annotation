@@ -1,4 +1,4 @@
-"""Confusability - Reconstrói as candidatas Top-k da Fase 1 e mede a confusão entre classes quando a classe correta está entre elas (RQ3)"""
+"""Confusability - Reconstrói as candidatas Top-k da Fase 1, mede a confusão entre classes quando a classe correta está entre elas e separa a origem dos erros da anotação restrita (RQ3)"""
 
 from typing import Dict, Iterator, List, Optional, Tuple
 
@@ -153,3 +153,37 @@ class ConfusabilityAnalyzer:
     def _entropy(p: pd.Series) -> float:
         p = p[p > 0]
         return float(-(p * np.log2(p)).sum())
+
+
+class FilterErrorBreakdown:
+    """
+    Separa os erros da anotação restrita pela origem, pareando cada texto com a anotação sem restrição
+    Responsabilidades: classificar os textos válidos nas duas condições em A/B/C1/C2/D e contar por fold
+    """
+
+    # A: y∉Top-k, sem restrição acertava | B: y∉Top-k, errava nos dois | C1/C2: y∈Top-k, restrita errou (sem restrição acertava / errava) | D: restrita acertou
+    GROUPS = ["A", "B", "C1", "C2", "D"]
+
+    @staticmethod
+    def classify(df: pd.DataFrame, restricted_col: str, unrestricted_col: str) -> pd.Series:
+        """Grupo de cada texto (as duas predições já válidas)"""
+        in_topk = np.array([y in c for y, c in zip(df["label"], df["candidates"])])
+        hit_r = (df[restricted_col] == df["label"]).to_numpy()
+        hit_u = (df[unrestricted_col] == df["label"]).to_numpy()
+        assert not (hit_r & ~in_topk).any(), "anotação restrita acertou uma classe fora das candidatas"
+        groups = np.select([~in_topk & hit_u, ~in_topk, ~hit_r & hit_u, ~hit_r], ["A", "B", "C1", "C2"], default="D")
+        return pd.Series(groups, index=df.index)
+
+    def fold_counts(self, df: pd.DataFrame, restricted_col: str, unrestricted_col: str) -> pd.DataFrame:
+        """Contagens por fold sobre os textos válidos nas duas condições, com os erros que a restrição corrige"""
+        rows = []
+        for fold, g in df.groupby("fold"):
+            paired = g[g[restricted_col].ge(0) & g[unrestricted_col].ge(0)]
+            counts = self.classify(paired, restricted_col, unrestricted_col).value_counts().reindex(self.GROUPS, fill_value=0)
+            fixed = (paired[restricted_col] == paired["label"]) & (paired[unrestricted_col] != paired["label"])
+            rows.append({"fold": fold, "n_holdout": len(g), "n_pareado": len(paired), **counts.to_dict(), "corrigidos": int(fixed.sum())})
+        out = pd.DataFrame(rows)
+        assert (out[self.GROUPS].sum(axis=1) == out["n_pareado"]).all(), "A + B + C + D ≠ textos pareados"
+        out["C"] = out["C1"] + out["C2"]
+        out["erros_restrita"] = out["A"] + out["B"] + out["C"]
+        return out
