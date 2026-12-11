@@ -103,20 +103,20 @@ function resultBlock(result) {
       el("td", { class: "num" }, pm(r.metricas[PRIMARY])), el("td", { class: "num" }, pct(r.metricas[PRIMARY].moe)),
       el("td", { class: "num" }, num(r.kappa_fleiss)), el("td", { class: "num" }, pct(r.acordo_unanime)),
       el("td", { class: r.status === "parar" ? "stop" : "go" }, r.status)))));
+  const metricRow = ([key, label]) =>
+    el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key]))));
+  // Indicadores extras na mesma tabela dos desfechos (mesmas colunas), separados por uma linha de título
   const situations = el("table", {},
     el("thead", {}, el("tr", {}, el("th", {}, "Desfecho"), ...groups.map(([g]) => el("th", { title: GROUPS[g] }, `Grupo ${g}`)))),
-    el("tbody", {}, ...Object.entries(SITUATIONS).map(([key, label]) =>
-      el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key])))))));
-  const indicators = el("table", {},
-    el("thead", {}, el("tr", {}, el("th", {}, "Indicador extra (não muda o desfecho)"), ...groups.map(([g]) => el("th", { title: GROUPS[g] }, `Grupo ${g}`)))),
-    el("tbody", {}, ...Object.entries(INDICATORS).map(([key, label]) =>
-      el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key])))))));
+    el("tbody", {},
+      ...Object.entries(SITUATIONS).map(metricRow),
+      el("tr", {}, el("th", { colspan: groups.length + 1 }, "Indicadores extras (não mudam o desfecho)")),
+      ...Object.entries(INDICATORS).map(metricRow)));
   return el("div", {},
     el("h3", {}, `Resultado até a rodada ${result.rodada}`),
     primary,
     el("h3", {}, "Desfechos (proporção ± MoE, IC 95%)"),
     situations,
-    indicators,
     el("p", { class: result.todos_pararam ? "stop" : "go" },
       result.todos_pararam ? "Critério de parada atingido em todos os grupos." : "Ainda há grupos sem atingir o critério de parada."));
 }
