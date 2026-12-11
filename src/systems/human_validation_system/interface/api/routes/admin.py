@@ -51,6 +51,16 @@ def close_round(dataset: str, request: Request):
         raise HTTPException(status_code=409, detail=str(e))
 
 
+@router.post("/{dataset}/recalcular")
+def recompute(dataset: str, request: Request):
+    """Recalcula métricas e planilha das rodadas fechadas com as regras atuais."""
+    _check(request, dataset)
+    try:
+        return _controller(request).recompute(dataset)
+    except RoundStateError as e:
+        raise HTTPException(status_code=409, detail=str(e))
+
+
 class AutomationRequest(BaseModel):
     proxima_automatica: Optional[bool] = None
     fechamento_automatico: Optional[bool] = None

@@ -155,7 +155,8 @@ class RoundController:
                 "metricas": {
                     m: {k: float(by_metric.loc[m, k]) for k in ("theta", "ic_inferior", "ic_superior", "moe")}
                     # Resumos antigos podem não ter desfechos criados depois (ex.: unresolved_disagreement)
-                    for m in (PRIMARY_METRIC, *SituationClassifier.SITUATIONS) if m in by_metric.index
+                    for m in (PRIMARY_METRIC, *SituationClassifier.SITUATIONS, *SituationClassifier.INDICATORS)
+                    if m in by_metric.index
                 },
             }
         stopped = all(g["status"] == StoppingStatusReader.STOP for g in groups.values())
@@ -438,22 +439,7 @@ class RoundController:
         # Trava antes de estimar (nenhuma edição durante a análise); reabre se a análise falhar
         self.store.close_round(self.store_key(dataset), round_number)
         try:
-            estimation = HumanValidationEstimationPipeline(
-                HumanValidationEstimationConfig(
-                    dataset_name=dataset,
-                    specific_date=self.settings.experiments[dataset],
-                    results_dir=self.settings.results_dir,
-                    evaluators=self.settings.evaluators_for(dataset),
-                ),
-                response_source=DatabaseResponseSource(self.store, self.store_key(dataset)),
-            )
-            # Rodadas anteriores são recalculadas com as regras atuais (ex.: desfecho criado depois),
-            # para o painel comparar rodada a rodada com a mesma definição
-            for previous in range(1, round_number):
-                self._save_round_metrics(dataset, previous, estimation.run(previous))
-            summary = estimation.run(round_number)
-            self._save_round_metrics(dataset, round_number, summary)
-            self._write_workbook(dataset, round_number, summary)
+            self._estimate_up_to(dataset, round_number)
         except Exception:
             self.store.reopen_round(self.store_key(dataset), round_number)
             raise
@@ -466,6 +452,36 @@ class RoundController:
             self._notify_round_closed(dataset, round_number)
         except Exception as e:
             logger.error(f"{dataset}: falha ao montar o aviso por email: {e}")
+        return self.status(dataset)
+
+    def _estimate_up_to(self, dataset: str, round_number: int) -> None:
+        """Estima cada rodada 1..round_number (acumulado) com as regras atuais e reescreve a planilha."""
+        estimation = HumanValidationEstimationPipeline(
+            HumanValidationEstimationConfig(
+                dataset_name=dataset,
+                specific_date=self.settings.experiments[dataset],
+                results_dir=self.settings.results_dir,
+                evaluators=self.settings.evaluators_for(dataset),
+            ),
+            response_source=DatabaseResponseSource(self.store, self.store_key(dataset)),
+        )
+        # Rodadas anteriores são recalculadas com as regras atuais (ex.: desfecho criado depois),
+        # para o painel comparar rodada a rodada com a mesma definição
+        for previous in range(1, round_number):
+            self._save_round_metrics(dataset, previous, estimation.run(previous))
+        summary = estimation.run(round_number)
+        self._save_round_metrics(dataset, round_number, summary)
+        self._write_workbook(dataset, round_number, summary)
+
+    def recompute(self, dataset: str) -> Dict:
+        """Recalcula as rodadas já fechadas sem fechar nada (ex.: após mudar uma regra ou métrica)."""
+        self._check_dataset(dataset)
+        with self._lock:
+            closed = [r["rodada"] for r in self.store.rounds(self.store_key(dataset)) if r["estado"] == "fechada"]
+            if not closed:
+                raise RoundStateError("Nenhuma rodada fechada para recalcular")
+            self._estimate_up_to(dataset, max(closed))
+        logger.success(f"{dataset}: rodadas 1..{max(closed)} recalculadas")
         return self.status(dataset)
 
     def _start_next_automatically(self, dataset: str) -> None:

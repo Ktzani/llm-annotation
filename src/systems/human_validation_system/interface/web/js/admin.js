@@ -13,6 +13,11 @@ const SITUATIONS = {
   unresolved_disagreement: "Discordância não resolvida",
   insufficient_information: "Informação insuficiente",
 };
+// Indicadores extras: não mudam o desfecho; "Maioria em terceira classe" não existe no grupo C
+const INDICATORS = {
+  new_class_accepted: "Classe nova aceita",
+  third_class_majority: "Maioria em terceira classe",
+};
 const PRIMARY = "acerto_referencia";
 // Métricas do painel agrupadas por tema (as parecidas ficam lado a lado)
 const METRIC_GROUPS = [
@@ -25,6 +30,7 @@ const METRIC_GROUPS = [
     insufficient_information: "Informação insuficiente",
   }],
   ["Ambiguidade declarada", { outro_rotulo_possivel: "Outro rótulo possível" }],
+  ["Indicadores extras", INDICATORS],
   ["Concordância entre avaliadores", {
     kappa_fleiss: "κ de Fleiss",
     acordo_unanime: "Acordo unânime",
@@ -101,11 +107,16 @@ function resultBlock(result) {
     el("thead", {}, el("tr", {}, el("th", {}, "Desfecho"), ...groups.map(([g]) => el("th", { title: GROUPS[g] }, `Grupo ${g}`)))),
     el("tbody", {}, ...Object.entries(SITUATIONS).map(([key, label]) =>
       el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key])))))));
+  const indicators = el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, "Indicador extra (não muda o desfecho)"), ...groups.map(([g]) => el("th", { title: GROUPS[g] }, `Grupo ${g}`)))),
+    el("tbody", {}, ...Object.entries(INDICATORS).map(([key, label]) =>
+      el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key])))))));
   return el("div", {},
     el("h3", {}, `Resultado até a rodada ${result.rodada}`),
     primary,
     el("h3", {}, "Desfechos (proporção ± MoE, IC 95%)"),
     situations,
+    indicators,
     el("p", { class: result.todos_pararam ? "stop" : "go" },
       result.todos_pararam ? "Critério de parada atingido em todos os grupos." : "Ainda há grupos sem atingir o critério de parada."));
 }
@@ -180,7 +191,13 @@ function datasetCard(s) {
   if (s.estado === "aberta" && s.proxima_automatica) {
     card.append(el("p", { class: "muted" }, "Ao fechar, a próxima rodada abre sozinha para os grupos que ainda não pararam."));
   }
-  if (s.planilha_disponivel) actions.append(el("button", { onclick: () => download(s.dataset) }, "Baixar planilha consolidada"));
+  if (s.planilha_disponivel) {
+    actions.append(el("button", { onclick: () => download(s.dataset) }, "Baixar planilha consolidada"));
+    actions.append(el("button", {
+      disabled: working,
+      onclick: () => act(s.dataset, "recalcular", `Recalcular as métricas das rodadas fechadas de ${s.dataset} com as regras atuais?`),
+    }, "Recalcular métricas"));
+  }
   card.append(actions);
 
   if (s.resultado) card.append(resultBlock(s.resultado));

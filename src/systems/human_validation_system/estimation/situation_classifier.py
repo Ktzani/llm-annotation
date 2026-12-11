@@ -25,6 +25,12 @@ class SituationClassifier:
     - genuine_ambiguity: maioria escolheu um rótulo e o lado oposto do conflito tem apoio da maioria
     - benchmark_correct: maioria = referência
     - benchmark_mislabeling: maioria = outra classe
+
+    Indicadores extras, que não mudam o desfecho (0/1; documentos sem maioria contam 0):
+    - new_class_accepted: alguma classe fora do conflito (nem a da maioria, nem o lado oposto, nem
+      referência, nem LLMs, nem informação insuficiente) tem apoio da maioria; new_class diz qual
+    - third_class_majority: a maioria escolheu uma classe que não é a referência nem a das LLMs
+      (só grupos A e B; no grupo C referência = LLMs e o indicador fica vazio)
     """
 
     SITUATIONS = (
@@ -34,6 +40,9 @@ class SituationClassifier:
         "unresolved_disagreement",
         "insufficient_information",
     )
+    INDICATORS = ("new_class_accepted", "third_class_majority")
+    # Indicadores que só existem quando referência e LLMs divergem (grupos A e B)
+    CONFLICT_ONLY = ("third_class_majority",)
 
     def __init__(self, n_evaluators: int, insufficient_option: str):
         self.min_support = n_evaluators // 2 + 1
@@ -57,17 +66,31 @@ class SituationClassifier:
         others = [(n, l) for l, n in support.items() if l not in (majority, self.insufficient_option)]
         return max(others)[1] if others else None
 
+    def _new_class(
+        self, majority: str, opposite: Optional[str], reference: str, consolidated: str, support: Counter
+    ) -> Optional[str]:
+        """Classe fora do conflito com apoio da maioria (mesmo desempate do _opposite)."""
+        # Referência e LLMs são sempre do conflito (ex.: maioria numa 3ª classe, LLMs fora do _opposite)
+        excluded = {majority, opposite, reference, consolidated, self.insufficient_option}
+        others = [(n, l) for l, n in support.items() if l not in excluded and n >= self.min_support]
+        return max(others)[1] if others else None
+
     def _classify_doc(self, doc: pd.Series, answers: pd.DataFrame) -> Dict:
         if not doc["completo"]:
-            return {"situacao": np.nan, "rotulo_oposto": np.nan, "apoio_oposto": np.nan}
+            return {"situacao": np.nan, "rotulo_oposto": np.nan, "apoio_oposto": np.nan,
+                    "new_class_accepted": np.nan, "new_class": np.nan, "third_class_majority": np.nan}
+        reference, consolidated = doc["classe_referencia"], doc["rotulo_consolidado"]
+        in_conflict = reference != consolidated
+        no_majority = {"rotulo_oposto": np.nan, "apoio_oposto": np.nan, "new_class_accepted": False,
+                       "new_class": np.nan, "third_class_majority": False if in_conflict else np.nan}
         if doc["rotulo_humano"] == self.insufficient_option:
-            return {"situacao": "insufficient_information", "rotulo_oposto": np.nan, "apoio_oposto": np.nan}
+            return {"situacao": "insufficient_information", **no_majority}
         if pd.isna(doc["rotulo_humano"]):
-            return {"situacao": "unresolved_disagreement", "rotulo_oposto": np.nan, "apoio_oposto": np.nan}
+            return {"situacao": "unresolved_disagreement", **no_majority}
 
         support = self._support(answers)
         majority = doc["rotulo_humano"]
-        opposite = self._opposite(majority, doc["classe_referencia"], doc["rotulo_consolidado"], support)
+        opposite = self._opposite(majority, reference, consolidated, support)
         opposite_support = support.get(opposite, 0) if opposite else 0
 
         if opposite and opposite_support >= self.min_support:
@@ -76,7 +99,11 @@ class SituationClassifier:
             situation = "benchmark_correct"
         else:
             situation = "benchmark_mislabeling"
-        return {"situacao": situation, "rotulo_oposto": opposite, "apoio_oposto": opposite_support}
+        new_class = self._new_class(majority, opposite, reference, consolidated, support)
+        third = majority not in (reference, consolidated) if in_conflict else np.nan
+        return {"situacao": situation, "rotulo_oposto": opposite, "apoio_oposto": opposite_support,
+                "new_class_accepted": new_class is not None, "new_class": new_class or np.nan,
+                "third_class_majority": third}
 
     def classify(self, responses: pd.DataFrame, docs: pd.DataFrame) -> pd.DataFrame:
         """Acrescenta situação, lado oposto do conflito e indicadores 0/1 por situação."""
@@ -91,7 +118,10 @@ class SituationClassifier:
 
         for situation in self.SITUATIONS:
             out[situation] = np.where(out["situacao"].notna(), out["situacao"] == situation, np.nan)
+        for indicator in self.INDICATORS:
+            out[indicator] = out[indicator].astype(float)
 
         counts = out["situacao"].value_counts().to_dict()
-        logger.info(f"Situações (documentos completos): {counts}")
+        extras = {i: int(out[i].sum()) for i in self.INDICATORS}
+        logger.info(f"Situações (documentos completos): {counts} | indicadores extras: {extras}")
         return out

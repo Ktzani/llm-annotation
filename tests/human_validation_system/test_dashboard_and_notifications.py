@@ -229,3 +229,28 @@ def test_closing_a_round_recomputes_previous_rounds(client, admin, evaluators, n
     assert rounds == {1, 2}
     n1 = {m["grupo"]: m["n"] for m in metrics if m["rodada"] == 1 and m["metrica"] == "acerto_referencia"}
     assert n1 == {"A": INITIAL_ROUND_SIZE, "B": INITIAL_ROUND_SIZE, "C": INITIAL_ROUND_SIZE}  # rodada 1 só com os seus docs
+
+
+def test_recompute_without_closing_adds_new_metrics(client, admin, evaluators, notifier):
+    """Recalcular refaz as rodadas fechadas com as métricas atuais sem fechar nem abrir rodada."""
+    controller = client.app.state.controller
+    run_round(client, admin, evaluators)
+    key = controller.store_key(DATASET)
+    old = controller.store.round_metrics(key)
+    controller.store.save_round_metrics(key, 1, controller.SCOPE, old[old["metrica"] != "new_class_accepted"])
+    before = state_of(client, admin, DATASET)
+
+    response = client.post(f"/api/admin/{DATASET}/recalcular", headers=admin)
+    assert response.status_code == 200
+    after = state_of(client, admin, DATASET)
+    assert (after["rodada"], after["estado"]) == (before["rodada"], before["estado"])
+    metrics = client.get(f"/api/admin/{DATASET}/painel", headers=admin).json()["metricas"]
+    assert {m["rodada"] for m in metrics if m["metrica"] == "new_class_accepted"} == {1}
+    grupos = after["resultado"]["grupos"]
+    assert "new_class_accepted" in grupos["A"]["metricas"]
+    assert "third_class_majority" in grupos["A"]["metricas"]
+    assert "third_class_majority" not in grupos["C"]["metricas"]  # painel mostra "—" no controle
+
+
+def test_recompute_requires_a_closed_round(client, admin):
+    assert client.post(f"/api/admin/{DATASET}/recalcular", headers=admin).status_code == 409

@@ -104,3 +104,62 @@ def test_situation_indicators_are_exclusive():
     ])
     assert (docs[list(SituationClassifier.SITUATIONS)].sum(axis=1) == 1).all()
     assert set(docs["situacao"]) == set(SituationClassifier.SITUATIONS)
+
+
+# ------------------------------------------------------------------ classe nova aceita
+YA = "young adult"
+
+
+@pytest.mark.parametrize("ref, llm, answers, situation, new_class", [
+    # maioria na referência; young adult com apoio 2 fica fora do conflito com romance
+    ("history", "romance", [("history", "sim", YA), ("history", "sim", YA), ("history", *NO)], "benchmark_correct", YA),
+    # maioria no rótulo das LLMs; terceira classe com apoio 2
+    ("history", "romance", [("romance", "sim", "poetry"), ("romance", "sim", "poetry"), ("romance", *NO)],
+     "benchmark_mislabeling", "poetry"),
+    # apoio 1 não basta
+    ("history", "romance", [("history", "sim", YA), ("history", *NO), ("history", *NO)], "benchmark_correct", None),
+    # escolha da etapa 1 do avaliador minoritário também conta como apoio
+    ("history", "romance", [("history", "sim", "poetry"), ("history", *NO), ("poetry", *NO)], "benchmark_correct", "poetry"),
+    # o rótulo concorrente com apoio 2 é ambiguidade, não classe nova
+    ("history", "romance", [("history", "sim", "romance"), ("history", "sim", "romance"), ("history", *NO)],
+     "genuine_ambiguity", None),
+    # grupo C: a alternativa mais apoiada vira o concorrente e não pode ser a classe nova
+    ("poetry", "poetry", [("poetry", "sim", "children"), ("poetry", "sim", "children"), ("poetry", *NO)],
+     "genuine_ambiguity", None),
+    # grupo C com duas alternativas empatadas em 2: o desempate do _opposite escolhe romance; children é a nova
+    ("poetry", "poetry", [("poetry", "sim", "children"), ("poetry", "sim", "romance"), ("children", "sim", "romance")],
+     "genuine_ambiguity", "children"),
+    # maioria numa 3ª classe: o rótulo das LLMs com apoio 2 é do conflito, não classe nova
+    ("history", "romance", [(YA, "sim", "romance"), (YA, *NO), ("romance", *NO)], "benchmark_mislabeling", None),
+    # sem maioria escolhendo um rótulo: sempre False
+    ("history", "romance", [("romance", "sim", YA), ("history", "sim", YA), ("poetry", *NO)], "unresolved_disagreement", None),
+    ("history", "romance", [(UNDECIDABLE, "sim", YA), (UNDECIDABLE, "sim", YA), ("romance", *NO)],
+     "insufficient_information", None),
+])
+def test_new_class_accepted(ref, llm, answers, situation, new_class):
+    doc = build([("d", ref, llm, answers)]).loc["d"]
+    assert doc["situacao"] == situation  # o desfecho não muda
+    assert doc["new_class_accepted"] == (new_class is not None)
+    assert (pd.isna(doc["new_class"]) and new_class is None) or doc["new_class"] == new_class
+
+
+@pytest.mark.parametrize("ref, llm, answers, situation, expected", [
+    # maioria em young adult e referência com apoio 2: ambiguidade com o benchmark, maioria fora de ref/LLMs
+    ("history", "romance", [(YA, "sim", "history"), (YA, *NO), ("history", *NO)], "genuine_ambiguity", 1),
+    ("history", "romance", [(YA, *NO)] * 3, "benchmark_mislabeling", 1),
+    ("history", "romance", [("romance", *NO)] * 3, "benchmark_mislabeling", 0),
+    ("history", "romance", [("history", *NO)] * 3, "benchmark_correct", 0),
+    # sem maioria escolhendo um rótulo conta 0 (mesmo denominador dos desfechos)
+    ("history", "romance", [("romance", *NO), ("history", *NO), (YA, *NO)], "unresolved_disagreement", 0),
+    # grupo C (referência = LLMs): não se aplica
+    ("poetry", "poetry", [(YA, *NO)] * 3, "benchmark_mislabeling", None),
+])
+def test_third_class_majority(ref, llm, answers, situation, expected):
+    doc = build([("d", ref, llm, answers)]).loc["d"]
+    assert doc["situacao"] == situation
+    assert (pd.isna(doc["third_class_majority"]) and expected is None) or doc["third_class_majority"] == expected
+
+
+def test_extra_indicators_are_empty_for_incomplete_documents():
+    docs = build([("d", "history", "romance", [(YA, "sim", "history"), (YA, "sim", "history")])])
+    assert docs.loc[["d"], list(SituationClassifier.INDICATORS)].isna().all(axis=None)

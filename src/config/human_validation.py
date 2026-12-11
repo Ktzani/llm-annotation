@@ -45,6 +45,9 @@ ESTIMATION_METRICS = {
     "genuine_ambiguity": "maioria escolheu um rótulo e também considera o lado oposto do conflito adequado",
     "unresolved_disagreement": "sem maioria: os três avaliadores escolheram rótulos distintos",
     "insufficient_information": "maioria escolheu 'informação insuficiente'",
+    # Indicadores extras (não mudam o desfecho; denominador: documentos completos)
+    "new_class_accepted": "classe fora do conflito (nem referência, nem LLMs, nem a da maioria) tem apoio da maioria",
+    "third_class_majority": "maioria escolheu classe que não é a referência nem a das LLMs (só grupos A e B)",
     # Obs.: acerto_referencia e acerto_llm contam documentos sem maioria como 0
 }
 

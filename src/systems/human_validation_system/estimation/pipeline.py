@@ -127,6 +127,8 @@ class HumanValidationEstimationPipeline:
                 .dropna(subset=[metric])
                 .rename(columns={"rotulo_referencia": "estrato", metric: "valor"})
             )
+            if values.empty and metric in SituationClassifier.CONFLICT_ONLY:
+                continue
             summary, detail = self.estimator.estimate(values, sizes, where=f"Grupo {group} / {metric}")
             summaries.append({
                 "grupo": group,
