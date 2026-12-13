@@ -3,7 +3,7 @@
 > **Finalidade:** reunir os números da rodada final para escrever as Seções 5.1, 5.2 e 5.3 do artigo
 > ("Supervisão gerada por múltiplos anotadores LLM").
 > Todos os valores foram calculados sobre as pastas listadas abaixo.
-> **Reprodução:** [resultados_rq1_rq3.ipynb](resultados_rq1_rq3.ipynb) (executado em 2026-10-14). Saídas em
+> **Reprodução:** [resultados_rq1_rq3.ipynb](resultados_rq1_rq3.ipynb) (executado em 2026-10-14; RQ1/RQ2 reexecutadas em 2026-12-13 com o novo sem filtro de Books e DBLP). Saídas em
 > `data/results/mq/resultados_rq1_rq3/` (JSON + um CSV por tabela) e `data/results/mq/comparacao_supervisao/`.
 
 ## 0. Fontes e convenções
@@ -12,8 +12,8 @@
 |---|---|---|---|---|
 | Movie Review | `movie_review/2026-09-24_12-48-42` | `v1_roberta-base` | `v2_roberta-base_bio-is` | — |
 | AGNews | `agnews/2026-10-08_02-20-35` | `v1_roberta-base` | `v2_roberta-base_bio-is` | — |
-| Books | `books/2026-09-13_07-19-54` | `v1_roberta-base_aggregated` | `v2_roberta-base_aggregated_bio-is` | `books/two_phase/2026-09-18_17-03-05` |
-| DBLP | `dblp/2026-09-13_18-46-30` | `v1_roberta-base_aggregated` | `v2_roberta-base_aggregated_bio-is` | `dblp/two_phase/2026-09-18_17-03-44` |
+| Books | `books/2026-09-13_07-19-54` | `v10_roberta-base_regime-majoritario` | `v2_roberta-base_aggregated_bio-is` | `books/two_phase/2026-09-18_17-03-05` |
+| DBLP | `dblp/2026-09-13_18-46-30` | `v9_roberta-base_regime-majoritario` | `v2_roberta-base_aggregated_bio-is` | `dblp/two_phase/2026-09-18_17-03-44` |
 
 - **Benchmark por fold:** `data/results/mq/Roberta - Catizani.xlsx`, aba `effect-fold` (`mac0…mac9`). Médias: Movie Review 89,04, AGNews 94,26, Books 87,21 e DBLP 81,44. Os quatro batem com o RoBERTa publicado por Cunha et al. (2025).
 - **Métrica principal:** macro-F1. A acurácia vem em paralelo. Todos os valores estão em pontos percentuais (pp).
@@ -26,8 +26,8 @@
   - 1x1x1 é a discordância total (três rótulos distintos, contando -1 como rótulo). Esses textos ficam **fora** das métricas do consenso, como faz o fine-tuning.
   - O `sumario_experimento.json` do pipeline, ao contrário, mantém os 1x1x1 com o rótulo do DeepSeek (desempate do `Counter`). Os dois valores aparecem lado a lado na Tabela 2.2.
 - **O que vai para o fine-tuning:** além dos 1x1x1, o treino descarta todo texto em que algum modelo deu resposta inválida (`remove_invalid_vote_instances`). A coluna "Aptos ao treino" da Tabela 2.3 reflete as duas remoções.
-  - Essa segunda remoção entrou no código em 2026-10-08, **depois** das execuções sem filtro e com biO-IS (β = 0,25) desta tabela. Essas execuções mantiveram no treino os textos em que uma LLM deu resposta inválida e as outras duas concordaram (com o rótulo majoritário, que é válido); só ficaram fora os 1x1x1.
-  - Daqui em diante, toda execução nova (pontos da curva β da §3.6 e regimes da RQ6) já sai com a remoção. Ver a §3.6 para o efeito na curva.
+  - Essa segunda remoção entrou no código em 2026-10-08, **depois** das execuções sem filtro de Movie Review e AGNews (`v1_*`) e das execuções com biO-IS (β = 0,25) desta tabela. Essas execuções mantiveram no treino os textos em que uma LLM deu resposta inválida e as outras duas concordaram (com o rótulo majoritário, que é válido); só ficaram fora os 1x1x1.
+  - Em Books e DBLP, o sem filtro é a execução `*_regime-majoritario`, a mesma do voto majoritário da RQ6, e já sai com a remoção. Os pontos da curva β da §3.6 também. Ver a §3.6 para o efeito na curva.
   - **As remoções valem só para o treino.** O teste é sempre o fold inteiro do benchmark, com os rótulos humanos: os textos tirados do treino continuam no teste e entram nas métricas.[^dblp-repetidos]
 - **κ de Fleiss** recalculado com -1 como categoria própria. O cálculo do pipeline descarta os votos -1 mas mantém n = 3 na fórmula, o que gera uma diferença pequena (≤ 0,004).
 - **Métricas por modelo:** acurácia e macro-F1 sobre as predições válidas (≠ -1). A taxa de inválidas é reportada à parte; é a convenção do `evaluate_model_metrics`.
@@ -40,8 +40,8 @@ Macro-F1 médio entre os folds, com a meia-largura do IC 95% entre parênteses (
 |---|---|---|---|---|---|---|
 | Movie Review | 2 | 10 | 0,842 | 89,04 (0,67) | 88,98 (0,70) | 88,32 (0,49) |
 | AGNews | 4 | 5 | 0,907 | 94,26 (0,28) | 87,19 (0,17) | 87,73 (0,42) |
-| Books | 8 | 10 | 0,744 | 87,21 (0,58) | 72,31 (0,69) | 72,09 (0,49) |
-| DBLP | 10 | 10 | 0,738 | 81,44 (0,53) | 61,51 (0,45) | 61,19 (0,41) |
+| Books | 8 | 10 | 0,744 | 87,21 (0,58) | 72,27 (0,38) | 72,09 (0,49) |
+| DBLP | 10 | 10 | 0,738 | 81,44 (0,53) | 61,57 (0,36) | 61,19 (0,41) |
 
 O κ de Fleiss mede a concordância entre os três anotadores sobre todos os textos do dataset, com a resposta inválida (-1) tratada como categoria própria (detalhes na §2.2).
 
@@ -100,8 +100,8 @@ Macro-F1 médio entre os folds e, entre parênteses, a meia-largura do IC 95% (t
 |---|---|---|---|---|---|---|
 | Movie Review | 10 | 89,0 (0,7) | 89,04 (0,67) | 88,98 (0,70) | 88,32 (0,49) | 88,3 (0,4) |
 | AGNews | 5 | 94,2 (0,2) | 94,26 (0,28) | 87,19 (0,17) | 87,73 (0,42) | 94,0 (0,2) |
-| Books | 10 | 87,2 (0,6) | 87,21 (0,58) | 72,31 (0,69) | 72,09 (0,49) | 86,5 (0,6) |
-| DBLP | 10 | 81,4 (0,5) | 81,44 (0,53) | 61,51 (0,45) | 61,19 (0,41) | 80,5 (0,6) |
+| Books | 10 | 87,2 (0,6) | 87,21 (0,58) | 72,27 (0,38) | 72,09 (0,49) | 86,5 (0,6) |
+| DBLP | 10 | 81,4 (0,5) | 81,44 (0,53) | 61,57 (0,36) | 61,19 (0,41) | 80,5 (0,6) |
 
 Acurácia das consolidadas (o benchmark publica só macro-F1):
 
@@ -109,8 +109,8 @@ Acurácia das consolidadas (o benchmark publica só macro-F1):
 |---|---|---|
 | Movie Review | 88,98 (0,70) | 88,32 (0,49) |
 | AGNews | 87,33 (0,18) | 87,80 (0,40) |
-| Books | 71,12 (0,72) | 70,82 (0,54) |
-| DBLP | 63,79 (0,24) | 63,57 (0,44) |
+| Books | 71,08 (0,45) | 70,82 (0,54) |
+| DBLP | 63,78 (0,41) | 63,57 (0,44) |
 
 Nos quatro datasets, a média e o IC calculados sobre os folds da aba `effect-fold` coincidem com a Tabela 2 de Cunha et al. (2025). A diferença no AGNews (94,26 contra 94,2) é só de arredondamento.
 
@@ -120,10 +120,10 @@ Nos quatro datasets, a média e o IC calculados sobre os folds da aba `effect-fo
 |---|---|---|---|---|---|---|---|---|
 | Movie Review | 10 | 89,04 [88,37; 89,71] | 88,98 [88,27; 89,68] | +0,07 [−0,58; +0,71] | [−0,82; +0,95] | 1,0000 | 0,8182 | equivalentes |
 | AGNews | 5 | 94,26 [93,98; 94,54] | 87,19 [87,02; 87,36] | +7,07 [+6,92; +7,23] | [+6,84; +7,31] | <10⁻⁴ | <10⁻⁴ | benchmark melhor |
-| Books | 10 | 87,21 [86,63; 87,78] | 72,31 [71,62; 73,01] | +14,89 [+14,23; +15,56] | [+13,98; +15,81] | <10⁻⁴ | <10⁻⁴ | benchmark melhor |
-| DBLP | 10 | 81,44 [80,92; 81,97] | 61,51 [61,06; 61,97] | +19,93 [+19,45; +20,41] | [+19,27; +20,59] | <10⁻⁴ | <10⁻⁴ | benchmark melhor |
+| Books | 10 | 87,21 [86,63; 87,78] | 72,27 [71,89; 72,66] | +14,93 [+14,35; +15,51] | [+14,14; +15,73] | <10⁻⁴ | <10⁻⁴ | benchmark melhor |
+| DBLP | 10 | 81,44 [80,92; 81,97] | 61,57 [61,22; 61,93] | +19,87 [+19,35; +20,39] | [+19,15; +20,59] | <10⁻⁴ | <10⁻⁴ | benchmark melhor |
 
-- O benchmark não tem acurácia por fold, então a acurácia só pode ser reportada de forma individual. Acurácia da consolidada, sem filtro: 88,98 [88,28; 89,68], 87,33 [87,15; 87,50], 71,12 [70,39; 71,84] e 63,79 [63,54; 64,03].
+- O benchmark não tem acurácia por fold, então a acurácia só pode ser reportada de forma individual. Acurácia da consolidada, sem filtro: 88,98 [88,28; 89,68], 87,33 [87,15; 87,50], 71,08 [70,64; 71,53] e 63,78 [63,36; 64,19].
 - Convenção do Δ: benchmark − consolidada (positivo ⇒ benchmark melhor). Para apresentar como "consolidada − benchmark", basta inverter o sinal.
 
 **Leitura para o texto (RQ1)**
@@ -133,7 +133,7 @@ Nos quatro datasets, a média e o IC calculados sobre os folds da aba `effect-fo
   - +14,9 pp em Books (8 classes);
   - +19,9 pp em DBLP (10 classes).
   - Todos esses gaps têm p < 10⁻⁴ após a correção.
-- **Origem do gap:** ele acompanha a qualidade do rótulo de treino. O consolidado tem 73,27 de macro-F1 em Books e 62,03 em DBLP contra o benchmark (Tabela 2.2), e o classificador termina em 72,31 e 61,51. Ou seja, o RoBERTa reproduz quase exatamente o teto imposto pela anotação.
+- **Origem do gap:** ele acompanha a qualidade do rótulo de treino. O consolidado tem 73,27 de macro-F1 em Books e 62,03 em DBLP contra o benchmark (Tabela 2.2), e o classificador termina em 72,27 e 61,57. Ou seja, o RoBERTa reproduz quase exatamente o teto imposto pela anotação.
 
 ## 3. RQ2: filtragem por seleção de instâncias (biO-IS)
 
@@ -214,11 +214,11 @@ Erro por tipo de remoção e padrão de concordância:
 |---|---|---|---|---|---|---|---|---|---|
 | Movie Review | 88,98 [88,27; 89,68] | 88,32 [87,83; 88,81] | −0,66 [−1,04; −0,27] | [−1,18; −0,13] | 0,0149 | 0,0149 | sem filtro melhor | −0,66 [−1,04; −0,27] | 37,2% |
 | AGNews | 87,19 [87,02; 87,36] | 87,73 [87,31; 88,15] | +0,55 [+0,19; +0,91] | [−0,01; +1,10] | 0,0526 | 0,0263 | com filtro melhor | +0,48 [+0,16; +0,80] | 27,8% |
-| Books | 72,31 [71,62; 73,01] | 72,09 [71,60; 72,59] | −0,22 [−0,70; +0,26] | [−0,88; +0,44] | 1,0000 | 0,3284 | equivalentes | −0,29 [−0,80; +0,21] | 33,6% |
-| DBLP | 61,51 [61,06; 61,97] | 61,19 [60,77; 61,60] | −0,33 [−0,79; +0,14] | [−0,96; +0,31] | 0,5873 | 0,1958 | equivalentes | −0,21 [−0,67; +0,24] | 32,6% |
+| Books | 72,27 [71,89; 72,66] | 72,09 [71,60; 72,59] | −0,18 [−0,46; +0,09] | [−0,56; +0,19] | 0,6654 | 0,1664 | equivalentes | −0,26 [−0,52; −0,003] | 33,6% |
+| DBLP | 61,57 [61,22; 61,93] | 61,19 [60,77; 61,60] | −0,39 [−0,91; +0,13] | [−1,10; +0,32] | 0,4955 | 0,1652 | equivalentes | −0,20 [−0,80; +0,39] | 32,6% |
 
 **Leitura para o texto (RQ2):** o efeito do filtro depende do dataset.
-- **Books e DBLP:** equivalentes; o IC contém 0 com e sem correção.
+- **Books e DBLP:** equivalentes em macro-F1; o IC contém 0 com e sem correção. Em acurácia, o IC 95% de Books fica todo abaixo de 0, mas encosta nele (−0,26 [−0,52; −0,003]) e o efeito não resiste a Bonferroni (p = 0,19).
 - **Movie Review:** o filtro **custa 0,66 pp**, e o efeito é significativo mesmo com Bonferroni (p = 0,015). O IC de Bonferroni não contém 0.
 - **AGNews:** o filtro **ganha 0,55 pp** no IC 95% e no BH (p = 0,026). Com Bonferroni o efeito fica no limite (p = 0,053), e o IC ajustado [−0,01; +1,10] toca o zero.
 - **Em todos os casos o efeito é menor que 0,7 pp.** Nenhum deles altera a distância para a anotação humana (§3.4).
@@ -268,9 +268,9 @@ Movie Review:
 |---|---|---|---|---|---|---|---|---|---|
 | 0 (sem filtro) | 100,0% | 10.639 | — | 88,98 (0,70) | — | — | — | — | — |
 | 0,25 | 62,8% | 6.686 | 2.659 / 1.294 | 88,32 (0,49) | −0,66 [−1,04; −0,27] | [−1,18; −0,13] | 0,0149 | 0,0149 | sem filtro melhor |
-| 0,35 | 52,8% | 5.622 | 3.723 / 1.294 | 88,22 (0,60) | −0,76 [−1,26; −0,26] | [−1,64; +0,12] | 0,1174 | 0,0196 | sem filtro melhor |
-| 0,45 | 42,8% | 4.558 | 4.787 / 1.294 | 88,57 (0,58) | −0,41 [−1,00; +0,18] | [−1,45; +0,64] | 1,0000 | 0,1898 | equivalentes |
-| 0,55 | 32,8% | 3.494 | 5.851 / 1.294 | 88,07 (0,76) | −0,91 [−1,28; −0,54] | [−1,56; −0,26] | 0,0053 | 0,0053 | sem filtro melhor |
+| 0,35 | 52,8% | 5.622 | 3.723 / 1.294 | 88,22 (0,60) | −0,76 [−1,26; −0,26] | [−1,64; +0,12] | 0,1174 | 0,0200 | sem filtro melhor |
+| 0,45 | 42,8% | 4.558 | 4.787 / 1.294 | 88,57 (0,58) | −0,41 [−1,00; +0,18] | [−1,45; +0,64] | 1,0000 | 0,1762 | equivalentes |
+| 0,55 | 32,8% | 3.494 | 5.851 / 1.294 | 88,07 (0,76) | −0,91 [−1,28; −0,54] | [−1,56; −0,26] | 0,0053 | 0,0041 | sem filtro melhor |
 | 0,65 | 22,8% | 2.430 | 6.915 / 1.294 | 87,71 (0,70) | −1,27 [−1,89; −0,64] | [−2,37; −0,16] | 0,0209 | 0,0070 | sem filtro melhor |
 
 AGNews:
@@ -279,66 +279,65 @@ AGNews:
 |---|---|---|---|---|---|---|---|---|---|
 | 0 (sem filtro) | 100,0% | 127.261 | — | 87,19 (0,17) | — | — | — | — | — |
 | 0,25 | 72,2% | 91.925 | 31.815 / 3.521 | 87,73 (0,42) | +0,55 [+0,19; +0,91] | [−0,01; +1,10] | 0,0526 | 0,0263 | com filtro melhor |
-| 0,35 | 62,2% | 79.199 | 44.541 / 3.521 | 87,66 (0,56) | +0,47 [−0,15; +1,09] | [−0,95; +1,90] | 1,0000 | 0,1469 | equivalentes |
-| 0,45 | 52,2% | 66.473 | 57.267 / 3.521 | 87,82 (0,71) | +0,63 [−0,00; +1,26] | [−0,82; +2,07] | 0,8065 | 0,0807 | equivalentes |
-| 0,55 | 42,2% | 53.747 | 69.993 / 3.521 | 87,89 (0,18) | +0,70 [+0,39; +1,01] | [−0,01; +1,41] | 0,0520 | 0,0104 | com filtro melhor |
-| 0,65 | 32,2% | 41.021 | 82.719 / 3.521 | 87,86 (0,45) | +0,67 [+0,18; +1,17] | [−0,46; +1,80] | 0,3068 | 0,0438 | com filtro melhor |
+| 0,35 | 62,2% | 79.199 | 44.541 / 3.521 | 87,66 (0,56) | +0,47 [−0,15; +1,09] | [−0,95; +1,90] | 1,0000 | 0,1326 | equivalentes |
+| 0,45 | 52,2% | 66.473 | 57.267 / 3.521 | 87,82 (0,71) | +0,63 [−0,00; +1,26] | [−0,82; +2,07] | 0,8065 | 0,0733 | equivalentes |
+| 0,55 | 42,2% | 53.747 | 69.993 / 3.521 | 87,89 (0,18) | +0,70 [+0,39; +1,01] | [−0,01; +1,41] | 0,0520 | 0,0130 | com filtro melhor |
+| 0,65 | 32,2% | 41.021 | 82.719 / 3.521 | 87,86 (0,45) | +0,67 [+0,18; +1,17] | [−0,46; +1,80] | 0,3068 | 0,0341 | com filtro melhor |
 
 Books:
 
 | β | % mantido | Mantidas | Redundantes / ruidosas removidas | Macro-F1 (IC95) | Δ vs. sem filtro (IC95) | IC Bonferroni | p Bonf. | p BH | Conclusão (IC95) |
 |---|---|---|---|---|---|---|---|---|---|
-| 0 (sem filtro) | 100,0% | 32.785 | — | 72,31 (0,69) | — | — | — | — | — |
-| 0,25 | 66,4% | 21.765 | 8.196 / 2.824 | 72,09 (0,49) | −0,22 [−0,70; +0,26] | [−0,88; +0,44] | 1,0000 | 0,3284 | equivalentes |
-| 0,35 | 56,4% | 18.487 | 11.474 / 2.824 | 71,97 (0,44) | −0,34 [−1,01; +0,33] | [−1,52; +0,84] | 1,0000 | 0,3211 | equivalentes |
-| 0,45 | 46,4% | 15.208 | 14.753 / 2.824 | 71,67 (0,49) | −0,64 [−1,27; −0,00] | [−1,76; +0,48] | 0,7842 | 0,0807 | sem filtro melhor¹ |
-| 0,55 | 36,4% | 11.930 | 18.031 / 2.824 | 71,87 (0,44) | −0,44 [−1,01; +0,13] | [−1,45; +0,56] | 1,0000 | 0,1515 | equivalentes |
-| 0,65 | 26,4% | 8.651 | 21.310 / 2.824 | 71,43 (0,40) | −0,88 [−1,76; −0,00] | [−2,43; +0,67] | 0,7858 | 0,0807 | sem filtro melhor¹ |
+| 0 (sem filtro) | 100,0% | 32.785 | — | 72,27 (0,38) | — | — | — | — | — |
+| 0,25 | 66,4% | 21.765 | 8.196 / 2.824 | 72,09 (0,49) | −0,18 [−0,46; +0,09] | [−0,56; +0,19] | 0,6654 | 0,1664 | equivalentes |
+| 0,35 | 56,4% | 18.487 | 11.474 / 2.824 | 71,97 (0,44) | −0,30 [−0,68; +0,08] | [−0,98; +0,37] | 1,0000 | 0,1326 | equivalentes |
+| 0,45 | 46,4% | 15.208 | 14.753 / 2.824 | 71,67 (0,49) | −0,60 [−0,86; −0,34] | [−1,06; −0,14] | 0,0083 | 0,0041 | sem filtro melhor |
+| 0,55 | 36,4% | 11.930 | 18.031 / 2.824 | 71,87 (0,44) | −0,40 [−0,80; −0,01] | [−1,10; +0,30] | 0,7432 | 0,0733 | sem filtro melhor |
+| 0,65 | 26,4% | 8.651 | 21.310 / 2.824 | 71,43 (0,40) | −0,84 [−1,41; −0,27] | [−1,85; +0,16] | 0,1373 | 0,0200 | sem filtro melhor |
 
 DBLP:
 
 | β | % mantido | Mantidas | Redundantes / ruidosas removidas | Macro-F1 (IC95) | Δ vs. sem filtro (IC95) | IC Bonferroni | p Bonf. | p BH | Conclusão (IC95) |
 |---|---|---|---|---|---|---|---|---|---|
-| 0 (sem filtro) | 100,0% | 36.999 | — | 61,51 (0,45) | — | — | — | — | — |
-| 0,25 | 67,4% | 24.933 | 9.249 / 2.817 | 61,19 (0,41) | −0,33 [−0,79; +0,14] | [−0,96; +0,31] | 0,5873 | 0,1958 | equivalentes |
-| 0,35 | 57,4% | 21.233 | 12.949 / 2.817 | 61,45 (0,52) | −0,07 [−0,34; +0,20] | [−0,55; +0,41] | 1,0000 | 0,5946 | equivalentes |
-| 0,45 | 47,4% | 17.533 | 16.649 / 2.817 | 60,99 (0,41) | −0,52 [−0,80; −0,23] | [−1,02; −0,01] | 0,0449 | 0,0104 | sem filtro melhor |
-| 0,55 | 37,4% | 13.833 | 20.349 / 2.817 | 61,37 (0,40) | −0,15 [−0,50; +0,21] | [−0,78; +0,49] | 1,0000 | 0,4089 | equivalentes |
-| 0,65 | 27,4% | 10.133 | 24.049 / 2.817 | 60,85 (0,58) | −0,66 [−0,96; −0,37] | [−1,19; −0,14] | 0,0112 | 0,0056 | sem filtro melhor |
+| 0 (sem filtro) | 100,0% | 36.999 | — | 61,57 (0,36) | — | — | — | — | — |
+| 0,25 | 67,4% | 24.933 | 9.249 / 2.817 | 61,19 (0,41) | −0,39 [−0,91; +0,13] | [−1,10; +0,32] | 0,4955 | 0,1652 | equivalentes |
+| 0,35 | 57,4% | 21.233 | 12.949 / 2.817 | 61,45 (0,52) | −0,13 [−0,54; +0,28] | [−0,86; +0,60] | 1,0000 | 0,4941 | equivalentes |
+| 0,45 | 47,4% | 17.533 | 16.649 / 2.817 | 60,99 (0,41) | −0,58 [−1,01; −0,15] | [−1,33; +0,17] | 0,2118 | 0,0265 | sem filtro melhor |
+| 0,55 | 37,4% | 13.833 | 20.349 / 2.817 | 61,37 (0,40) | −0,21 [−0,63; +0,21] | [−0,94; +0,53] | 1,0000 | 0,3049 | equivalentes |
+| 0,65 | 27,4% | 10.133 | 24.049 / 2.817 | 60,85 (0,58) | −0,73 [−1,22; −0,23] | [−1,60; +0,14] | 0,1397 | 0,0200 | sem filtro melhor |
 
-¹ O limite superior do IC 95% fica a menos de 0,01 pp do zero. Com Bonferroni os dois pontos são equivalentes ao sem filtro.
 
 **Leitura para o texto (curva)**
 - **A curva é quase plana.** Mesmo mantendo só 22,8% a 32,2% da entrada (β = 0,65), o macro-F1 fica a no máximo 1,27 pp do sem filtro:
   - −1,27 no Movie Review;
-  - −0,88 em Books;
-  - −0,66 em DBLP;
+  - −0,84 em Books;
+  - −0,73 em DBLP;
   - +0,67 em AGNews.
   Essas perdas são bem menores que a distância para a anotação humana nos datasets multiclasse (de 7,1 a 19,9 pp, §2.5).
 - **Por dataset, com Bonferroni:**
   - **AGNews:** nenhum ponto perde. Todos ficam de 0,47 a 0,70 pp acima do sem filtro, mas nenhum ganho resiste à correção (o mais forte, β = 0,55, tem p = 0,052). Dá para treinar com 32% dos dados sem perda.
-  - **Books:** todos os pontos são equivalentes ao sem filtro. A perda máxima é de 0,88 pp, com 26,4% dos dados.
-  - **DBLP:** perdas pequenas mas significativas em β = 0,45 (−0,52) e β = 0,65 (−0,66). β = 0,35 (57,4% mantido) e β = 0,55 (37,4%) são equivalentes.
+  - **Books:** perda pequena e significativa com Bonferroni em β = 0,45 (−0,60 pp, 46,4% mantido; p = 0,008). Em β = 0,55 (−0,40) e β = 0,65 (−0,84) o IC 95% também exclui o zero, mas o efeito não resiste a Bonferroni. β = 0,35 (56,4% mantido) é equivalente. A perda máxima é de 0,84 pp, com 26,4% dos dados.
+  - **DBLP:** nenhum ponto perde com Bonferroni. Em β = 0,45 (−0,58) e β = 0,65 (−0,73) o IC 95% exclui o zero e o efeito resiste ao BH (p = 0,026 e 0,020), mas não a Bonferroni (p = 0,21 e 0,14). β = 0,35 (57,4% mantido) e β = 0,55 (37,4%) são equivalentes.
   - **Movie Review:** é o único com queda clara. Todo ponto perde de 0,41 a 1,27 pp e a perda é significativa com Bonferroni em β = 0,25, 0,55 e 0,65. O Movie Review também é o dataset com o classificador fraco mais fraco (F1 0,756), o que torna a escolha dos redundantes menos precisa.
 - **Não há um "joelho" nítido.** A queda é gradual e oscila dentro do IC (por exemplo, β = 0,45 fica abaixo de β = 0,55 em Books e DBLP). O ponto a partir do qual a remoção passa a custar desempenho depende do dataset:
   - em AGNews, nenhum;
-  - em Books, nenhum dentro da faixa testada;
-  - em DBLP, por volta de 47% mantido;
+  - em Books, por volta de 46% mantido (β = 0,45);
+  - em DBLP, por volta de 47% mantido, só no IC 95% e no BH;
   - em Movie Review, já no primeiro ponto (62,8%).
 - **O que varia na curva é a redundância.** Como a remoção de ruído é fixa (θ = 0,5), todo o efeito ao longo da curva vem de tirar redundantes. Em β = 0,65, 65% da entrada sai como redundante e o desempenho se mantém a menos de 1,3 pp do sem filtro. A anotação gerada pelos LLMs é, portanto, muito redundante.
 
 **Ressalvas:**
-- **Base de treino dos pontos (decisão aceita):** os pontos novos (β = 0,35 a 0,65) rodam com a remoção dos textos de voto inválido (§0), e o sem filtro e o β = 0,25 rodaram sem ela. Os pontos antigos treinam, portanto, com alguns textos a mais:
+- **Base de treino dos pontos (decisão aceita):** os pontos β = 0,35 a 0,65 e o sem filtro de Books e DBLP rodam com a remoção dos textos de voto inválido (§0). O β = 0,25 (nos quatro datasets) e o sem filtro de Movie Review e AGNews rodaram sem ela. Essas execuções treinam, portanto, com alguns textos a mais:
 
-  | Dataset | Textos a mais nos pontos antigos | % dos textos |
-  |---|---|---|
-  | Movie Review | 85 | 0,80% |
-  | AGNews | 262 | 0,21% |
-  | Books | 168 | 0,50% |
-  | DBLP | 131 | 0,34% |
+  | Dataset | Execuções sem a remoção | Textos a mais | % dos textos |
+  |---|---|---|---|
+  | Movie Review | sem filtro e β = 0,25 | 85 | 0,80% |
+  | AGNews | sem filtro e β = 0,25 | 262 | 0,21% |
+  | Books | β = 0,25 | 168 | 0,50% |
+  | DBLP | β = 0,25 | 131 | 0,34% |
 
   - Quase todos os votos inválidos são do DeepSeek-R1; a única exceção é 1 texto do Llama 3.1 em Movie Review.
-  - A diferença foi considerada pequena demais para re-rodar o sem filtro e o β = 0,25. Ela deve ser citada como limitação ao apresentar a curva.
+  - A diferença foi considerada pequena demais para re-rodar essas execuções. Ela deve ser citada como limitação ao apresentar a curva.
   - A avaliação não muda: o conjunto de teste de cada fold continua sendo o do benchmark completo, com esses textos incluídos.
 
 ## 4. RQ3: restrição do espaço de rótulos (Books e DBLP)

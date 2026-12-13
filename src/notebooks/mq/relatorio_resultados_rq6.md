@@ -30,7 +30,7 @@
 | Books | `2026-09-13_07-19-54` | `v10_roberta-base_regime-majoritario` | `v6_roberta-base_regime-soft-labels` | `v8_roberta-base_regime-label-smoothing` | `v9_roberta-base_regime-minoria-embaralhada` |
 | DBLP | `2026-09-13_18-46-30` | `v9_roberta-base_regime-majoritario` | `v6_roberta-base_regime-soft-labels` | `v7_roberta-base_regime-label-smoothing` | `v8_roberta-base_regime-minoria-embaralhada` |
 
-- O voto majoritário da RQ6 é uma execução própria (`*_regime-majoritario`), que salva as probabilidades do teste. Por isso o macro-F1 dele difere em centésimos do "sem filtro" das RQ1–RQ3 (Books 72,27 contra 72,31; DBLP 61,57 contra 61,51).
+- O voto majoritário da RQ6 (`*_regime-majoritario`, que salva as probabilidades do teste) é a mesma execução usada como consolidada "sem filtro" de Books e DBLP nas RQ1 e RQ2.
 
 ### 0.2 Treino e teste
 
