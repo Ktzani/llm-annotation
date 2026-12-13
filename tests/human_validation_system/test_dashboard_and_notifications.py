@@ -6,7 +6,7 @@ import shutil
 import pytest
 from fastapi.testclient import TestClient
 
-from src.config.human_validation import INCREMENT_SIZE, INITIAL_ROUND_SIZE
+from src.config.human_validation import INCREMENT_SIZE, INITIAL_ROUND_SIZE, KAPPA_SPLIT_ROUND
 from src.systems.human_validation_system.interface.api.core.settings import InterfaceSettings
 from src.systems.human_validation_system.interface.api.server import create_app
 from src.systems.human_validation_system.interface.api.services.email_notifier import EmailNotifier
@@ -263,5 +263,5 @@ def test_result_has_group_b_support_split_and_kappa_by_block(client, admin, eval
     split = ("support_reference_only", "support_llm_only", "support_both", "support_neither")
     assert sum(b["metricas"][m]["theta"] for m in split) == pytest.approx(1.0)
     assert not any(m in c["metricas"] for m in split)  # referência = LLMs no controle
-    assert result["kappa_corte"] == 5
+    assert result["kappa_corte"] == KAPPA_SPLIT_ROUND
     assert b["n_kappa_inicio"] == INITIAL_ROUND_SIZE and b["n_kappa_fim"] == 0 and b["kappa_fleiss_fim"] is None
