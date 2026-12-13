@@ -108,17 +108,19 @@ Médias marginais por dataset (média das células), em pp:
 
 <sub>fatorial §13: `premissas`</sub>
 
-| Resposta | Escala | Shapiro p | Levene p | Bartlett p | Durbin-Watson |
-|---|---|---|---|---|---|
-| Macro-F1 | original | 0,0022 | 0,2392 | <10⁻⁴ | 1,43 |
-| Macro-F1 | logit | 0,1406 | 0,4931 | 0,0022 | 1,50 |
-| Acurácia | original | 0,0011 | 0,1777 | <10⁻⁴ | 1,39 |
-| Acurácia | logit | 0,0640 | 0,3960 | 0,0003 | 1,44 |
+| Resposta | Escala | Shapiro p | Levene p | Bartlett p | Razão das variâncias (máx/mín) | Durbin-Watson |
+|---|---|---|---|---|---|---|
+| Macro-F1 | original | 0,0022 | 0,2392 | <10⁻⁴ | 195 | 1,43 |
+| Macro-F1 | logit | 0,1406 | 0,4931 | 0,0022 | 80 | 1,50 |
+| Acurácia | original | 0,0011 | 0,1777 | <10⁻⁴ | 346 | 1,39 |
+| Acurácia | logit | 0,0640 | 0,3960 | 0,0003 | 157 | 1,44 |
 
 - **Normalidade:** na escala original, os resíduos não são normais (Shapiro p = 0,0022 no macro-F1 e 0,0011 na acurácia). Em logit, passam (p = 0,14 e 0,064).
 - **Homoscedasticidade:**
   - o teste de Levene não rejeita em nenhuma escala (p ≥ 0,18);
-  - o de Bartlett rejeita nas duas (em logit, p = 0,0022 no macro-F1 e 0,0003 na acurácia).
+  - o de Bartlett rejeita nas duas (em logit, p = 0,0022 no macro-F1 e 0,0003 na acurácia);
+  - a razão entre a maior e a menor variância dos 8 tratamentos cai de 195 para 80 no macro-F1 (346 para 157 na acurácia). O logit reduz a heterogeneidade, mas não a elimina. Ela vem do teto: as células 3x0 variam bem menos que as 2x1.
+- **No artigo** só entra a escala logit (Figura 6 com um painel; Tabela 15 sem as colunas da escala original).
 
   A inferência em logit é a mais adequada, mas deve vir com essa ressalva.
 - **Durbin-Watson** entre 1,39 e 1,50. A ordem das linhas (dataset, réplica, consenso, tamanho) não é temporal, então o teste serve só como checagem grosseira.
