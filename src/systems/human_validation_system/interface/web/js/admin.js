@@ -18,6 +18,13 @@ const INDICATORS = {
   new_class_accepted: "Classe nova aceita",
   third_class_majority: "Maioria em terceira classe",
 };
+// Grupo B: para onde vai o apoio humano (≥ 2 de 3) entre a minoria das LLMs (= referência) e a maioria
+const SUPPORT_SPLIT = {
+  support_reference_only: "Só a minoria (= referência)",
+  support_llm_only: "Só a maioria das LLMs",
+  support_both: "As duas",
+  support_neither: "Nenhuma das duas",
+};
 const PRIMARY = "acerto_referencia";
 // Métricas do painel agrupadas por tema (as parecidas ficam lado a lado)
 const METRIC_GROUPS = [
@@ -96,12 +103,19 @@ function progressBlock(progress, names = {}) {
 
 function resultBlock(result) {
   const groups = Object.entries(result.grupos);
+  const cut = result.kappa_corte;
+  // κ de um bloco de rodadas com o seu n (resumo antigo sem o bloco: "—")
+  const kappaCell = (k, n) => el("td", { class: "num" }, num(k), n ? el("small", { class: "muted" }, ` n=${n}`) : null);
+  const headers = ["Grupo", "n", "Humano = referência (± MoE)", "MoE", "κ Fleiss",
+    ...(cut ? [`κ rodadas 1–${cut - 1}`, `κ rodadas ${cut}+`] : []), "Acordo unânime", "Status"];
   const primary = el("table", {},
-    el("thead", {}, el("tr", {}, ...["Grupo", "n", "Humano = referência (± MoE)", "MoE", "κ Fleiss", "Acordo unânime", "Status"].map((h) => el("th", {}, h)))),
+    el("thead", {}, el("tr", {}, ...headers.map((h) => el("th", {}, h)))),
     el("tbody", {}, ...groups.map(([g, r]) => el("tr", {},
       el("td", { title: GROUPS[g] }, `${g} — ${GROUPS[g]}`), el("td", { class: "num" }, r.n),
       el("td", { class: "num" }, pm(r.metricas[PRIMARY])), el("td", { class: "num" }, pct(r.metricas[PRIMARY].moe)),
-      el("td", { class: "num" }, num(r.kappa_fleiss)), el("td", { class: "num" }, pct(r.acordo_unanime)),
+      el("td", { class: "num" }, num(r.kappa_fleiss)),
+      ...(cut ? [kappaCell(r.kappa_fleiss_inicio, r.n_kappa_inicio), kappaCell(r.kappa_fleiss_fim, r.n_kappa_fim)] : []),
+      el("td", { class: "num" }, pct(r.acordo_unanime)),
       el("td", { class: r.status === "parar" ? "stop" : "go" }, r.status)))));
   const metricRow = ([key, label]) =>
     el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key]))));
@@ -112,11 +126,17 @@ function resultBlock(result) {
       ...Object.entries(SITUATIONS).map(metricRow),
       el("tr", {}, el("th", { colspan: groups.length + 1 }, "Indicadores extras (não mudam o desfecho)")),
       ...Object.entries(INDICATORS).map(metricRow)));
+  const b = result.grupos.B;
+  const supportB = b && b.metricas.support_reference_only ? el("table", {},
+    el("thead", {}, el("tr", {}, el("th", {}, "Grupo B — classe com apoio de ≥ 2 avaliadores"), el("th", { title: GROUPS.B }, "Grupo B"))),
+    el("tbody", {}, ...Object.entries(SUPPORT_SPLIT).map(([key, label]) =>
+      el("tr", {}, el("td", {}, label), el("td", { class: "num" }, pm(b.metricas[key])))))) : null;
   return el("div", {},
     el("h3", {}, `Resultado até a rodada ${result.rodada}`),
     primary,
     el("h3", {}, "Desfechos (proporção ± MoE, IC 95%)"),
     situations,
+    supportB,
     el("p", { class: result.todos_pararam ? "stop" : "go" },
       result.todos_pararam ? "Critério de parada atingido em todos os grupos." : "Ainda há grupos sem atingir o critério de parada."));
 }

@@ -163,3 +163,26 @@ def test_third_class_majority(ref, llm, answers, situation, expected):
 def test_extra_indicators_are_empty_for_incomplete_documents():
     docs = build([("d", "history", "romance", [(YA, "sim", "history"), (YA, "sim", "history")])])
     assert docs.loc[["d"], list(SituationClassifier.INDICATORS)].isna().all(axis=None)
+
+
+# ------------------------------------------------------------------ divisão do apoio (grupo B)
+@pytest.mark.parametrize("answers, expected", [
+    ([("history", *NO)] * 3, "support_reference_only"),
+    ([("romance", *NO)] * 3, "support_llm_only"),
+    ([("romance", "sim", "history"), ("romance", "sim", "history"), ("history", *NO)], "support_both"),
+    ([(YA, *NO)] * 3, "support_neither"),
+    # independe da maioria da etapa 1: sem maioria, mas a referência tem apoio 2
+    ([("history", *NO), ("romance", "sim", "history"), (YA, *NO)], "support_reference_only"),
+])
+def test_support_split(answers, expected):
+    doc = build([("d", "history", "romance", answers)]).loc["d"]
+    flags = doc[list(SituationClassifier.SUPPORT_SPLIT)]
+    assert flags.sum() == 1 and flags[expected] == 1
+
+
+def test_support_split_only_for_conflict_and_complete_documents():
+    docs = build([
+        ("c", "poetry", "poetry", [("poetry", *NO)] * 3),
+        ("i", "history", "romance", [("history", *NO)] * 2),
+    ])
+    assert docs[list(SituationClassifier.SUPPORT_SPLIT)].isna().all(axis=None)

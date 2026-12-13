@@ -30,6 +30,8 @@ MIN_SAMPLE_FOR_STOPPING = 30
 MOE_THRESHOLD = 0.05
 CONFIDENCE_LEVEL = 0.95
 PRIMARY_METRIC = "acerto_referencia"
+# κ de Fleiss também por bloco de rodadas: 1..(KAPPA_SPLIT_ROUND - 1) e KAPPA_SPLIT_ROUND em diante
+KAPPA_SPLIT_ROUND = 5
 
 # Pseudo-contagem na variância de cada estrato (0 = Wald original do artigo).
 # 0,25 escolhido por simulação: Wald subcobre no grupo C (46-69%), k=1 supercobre (~100%)
@@ -48,6 +50,12 @@ ESTIMATION_METRICS = {
     # Indicadores extras (não mudam o desfecho; denominador: documentos completos)
     "new_class_accepted": "classe fora do conflito (nem referência, nem LLMs, nem a da maioria) tem apoio da maioria",
     "third_class_majority": "maioria escolheu classe que não é a referência nem a das LLMs (só grupos A e B)",
+    # Divisão do apoio entre referência e LLMs (apoio ≥ 2, com ou sem maioria; as quatro somam 1).
+    # Exibida só para o grupo B, onde a referência é a minoria das LLMs
+    "support_reference_only": "só a referência tem apoio da maioria",
+    "support_llm_only": "só o rótulo das LLMs tem apoio da maioria",
+    "support_both": "referência e rótulo das LLMs têm apoio da maioria",
+    "support_neither": "nem a referência nem o rótulo das LLMs têm apoio da maioria",
     # Obs.: acerto_referencia e acerto_llm contam documentos sem maioria como 0
 }
 

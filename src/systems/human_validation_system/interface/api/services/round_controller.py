@@ -17,6 +17,7 @@ from src.config.human_validation import (
     EXAMPLE_MAX_CHARS,
     GUIDE_NOTES,
     INSUFFICIENT_INFO_OPTION,
+    KAPPA_SPLIT_ROUND,
     PRIMARY_METRIC,
 )
 from src.systems.human_validation_system.estimation.pipeline import (
@@ -151,16 +152,21 @@ class RoundController:
                 "kappa_fleiss": None if pd.isna(primary["kappa_fleiss"]) else float(primary["kappa_fleiss"]),
                 "acordo_unanime": None if pd.isna(primary["acordo_unanime"]) else float(primary["acordo_unanime"]),
                 "acordo_par_a_par": None if pd.isna(primary["acordo_par_a_par"]) else float(primary["acordo_par_a_par"]),
+                # κ por bloco de rodadas (resumos antigos não têm: fica None)
+                **{k: None if pd.isna(primary.get(k)) else float(primary[k])
+                   for k in ("kappa_fleiss_inicio", "kappa_fleiss_fim")},
+                **{k: None if pd.isna(primary.get(k)) else int(primary[k]) for k in ("n_kappa_inicio", "n_kappa_fim")},
                 "status": primary["status"],
                 "metricas": {
                     m: {k: float(by_metric.loc[m, k]) for k in ("theta", "ic_inferior", "ic_superior", "moe")}
                     # Resumos antigos podem não ter desfechos criados depois (ex.: unresolved_disagreement)
-                    for m in (PRIMARY_METRIC, *SituationClassifier.SITUATIONS, *SituationClassifier.INDICATORS)
+                    for m in (PRIMARY_METRIC, *SituationClassifier.SITUATIONS, *SituationClassifier.INDICATORS,
+                              *SituationClassifier.SUPPORT_SPLIT)
                     if m in by_metric.index
                 },
             }
         stopped = all(g["status"] == StoppingStatusReader.STOP for g in groups.values())
-        return {"rodada": round_number, "grupos": groups, "todos_pararam": stopped}
+        return {"rodada": round_number, "grupos": groups, "todos_pararam": stopped, "kappa_corte": KAPPA_SPLIT_ROUND}
 
     # ------------------------------------------------------------- automação
     AUTO_NEXT_KEY = "proxima_automatica"

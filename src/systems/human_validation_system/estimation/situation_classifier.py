@@ -31,6 +31,10 @@ class SituationClassifier:
       referência, nem LLMs, nem informação insuficiente) tem apoio da maioria; new_class diz qual
     - third_class_majority: a maioria escolheu uma classe que não é a referência nem a das LLMs
       (só grupos A e B; no grupo C referência = LLMs e o indicador fica vazio)
+
+    Divisão do apoio (todo documento completo com referência ≠ LLMs, com ou sem maioria): qual dos
+    dois lados do conflito tem apoio ≥ min_support — só a referência, só as LLMs, os dois ou nenhum
+    (as quatro somam 1). No grupo B a referência é a minoria das LLMs.
     """
 
     SITUATIONS = (
@@ -42,7 +46,8 @@ class SituationClassifier:
     )
     INDICATORS = ("new_class_accepted", "third_class_majority")
     # Indicadores que só existem quando referência e LLMs divergem (grupos A e B)
-    CONFLICT_ONLY = ("third_class_majority",)
+    SUPPORT_SPLIT = ("support_reference_only", "support_llm_only", "support_both", "support_neither")
+    CONFLICT_ONLY = ("third_class_majority", *SUPPORT_SPLIT)
 
     def __init__(self, n_evaluators: int, insufficient_option: str):
         self.min_support = n_evaluators // 2 + 1
@@ -105,6 +110,18 @@ class SituationClassifier:
                 "new_class_accepted": new_class is not None, "new_class": new_class or np.nan,
                 "third_class_majority": third}
 
+    def _support_split(self, doc: pd.Series, answers: pd.DataFrame) -> Dict:
+        """Apoio da referência e das LLMs e em qual das quatro situações o documento cai."""
+        reference, consolidated = doc["classe_referencia"], doc["rotulo_consolidado"]
+        if not doc["completo"] or reference == consolidated:
+            return {"support_reference": np.nan, "support_llm": np.nan, **dict.fromkeys(self.SUPPORT_SPLIT, np.nan)}
+        support = self._support(answers)
+        ref_ok = support.get(reference, 0) >= self.min_support
+        llm_ok = support.get(consolidated, 0) >= self.min_support
+        flags = (ref_ok and not llm_ok, llm_ok and not ref_ok, ref_ok and llm_ok, not (ref_ok or llm_ok))
+        return {"support_reference": support.get(reference, 0), "support_llm": support.get(consolidated, 0),
+                **{k: float(v) for k, v in zip(self.SUPPORT_SPLIT, flags)}}
+
     def classify(self, responses: pd.DataFrame, docs: pd.DataFrame) -> pd.DataFrame:
         """Acrescenta situação, lado oposto do conflito e indicadores 0/1 por situação."""
         by_doc = {i: g for i, g in responses.groupby("id_anonimo")}
@@ -113,7 +130,7 @@ class SituationClassifier:
         rows = []
         for _, doc in docs.iterrows():
             answers = by_doc.get(doc["id_anonimo"], empty)
-            rows.append(self._classify_doc(doc, answers))
+            rows.append({**self._classify_doc(doc, answers), **self._support_split(doc, answers)})
         out = pd.concat([docs.reset_index(drop=True), pd.DataFrame(rows)], axis=1)
 
         for situation in self.SITUATIONS:

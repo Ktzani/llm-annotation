@@ -254,3 +254,14 @@ def test_recompute_without_closing_adds_new_metrics(client, admin, evaluators, n
 
 def test_recompute_requires_a_closed_round(client, admin):
     assert client.post(f"/api/admin/{DATASET}/recalcular", headers=admin).status_code == 409
+
+
+def test_result_has_group_b_support_split_and_kappa_by_block(client, admin, evaluators, notifier):
+    run_round(client, admin, evaluators)
+    result = state_of(client, admin, DATASET)["resultado"]
+    b, c = result["grupos"]["B"], result["grupos"]["C"]
+    split = ("support_reference_only", "support_llm_only", "support_both", "support_neither")
+    assert sum(b["metricas"][m]["theta"] for m in split) == pytest.approx(1.0)
+    assert not any(m in c["metricas"] for m in split)  # referência = LLMs no controle
+    assert result["kappa_corte"] == 5
+    assert b["n_kappa_inicio"] == INITIAL_ROUND_SIZE and b["n_kappa_fim"] == 0 and b["kappa_fleiss_fim"] is None

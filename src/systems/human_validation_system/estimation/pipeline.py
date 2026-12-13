@@ -29,6 +29,7 @@ from src.config.human_validation import (
     ESTIMATION_METRICS,
     EVALUATORS_BY_DATASET,
     INSUFFICIENT_INFO_OPTION,
+    KAPPA_SPLIT_ROUND,
     MIN_SAMPLE_FOR_STOPPING,
     MOE_THRESHOLD,
     PRIMARY_METRIC,
@@ -119,6 +120,7 @@ class HumanValidationEstimationPipeline:
         complete_ids = group_docs.loc[group_docs["completo"], "id_anonimo"]
         kappa = self.agreement.fleiss(responses, complete_ids)
         raw_agreement = self.agreement.raw(responses, complete_ids)
+        kappa_blocks = self._kappa_by_block(group_docs, responses)
 
         summaries, details = [], []
         for metric in ESTIMATION_METRICS:
@@ -138,6 +140,7 @@ class HumanValidationEstimationPipeline:
                 "n_completos": int(group_docs["completo"].sum()),
                 **summary,
                 "kappa_fleiss": kappa,
+                **kappa_blocks,
                 **raw_agreement,
                 "status": self._status(metric, summary),
             })
@@ -146,6 +149,17 @@ class HumanValidationEstimationPipeline:
             detail.insert(3, "classe", detail["estrato"].map(self.class_names))
             details.append(detail)
         return summaries, details
+
+    def _kappa_by_block(self, group_docs: pd.DataFrame, responses: pd.DataFrame) -> dict:
+        """κ de Fleiss e nº de documentos completos nas rodadas antes e a partir de KAPPA_SPLIT_ROUND."""
+        complete = group_docs[group_docs["completo"]]
+        blocks = {"inicio": complete["rodada"] < KAPPA_SPLIT_ROUND, "fim": complete["rodada"] >= KAPPA_SPLIT_ROUND}
+        out = {}
+        for name, mask in blocks.items():
+            ids = complete.loc[mask, "id_anonimo"]
+            out[f"kappa_fleiss_{name}"] = self.agreement.fleiss(responses, ids)
+            out[f"n_kappa_{name}"] = len(ids)
+        return out
 
     def _log_primary(self, result: pd.DataFrame) -> None:
         logger.info(f"Métrica principal: {ESTIMATION_METRICS[self.config.primary_metric]}")
