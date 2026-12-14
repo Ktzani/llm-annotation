@@ -1,6 +1,6 @@
 from langchain_huggingface import data
 import pandas as pd
-from typing import Dict, List
+from typing import Callable, Dict, List, Optional
 from loguru import logger
 from datasets import Dataset
 
@@ -13,6 +13,7 @@ class CVSplitAligner:
         dataset: Dict[int, Dict[str, pd.DataFrame]],
         id_column: str = "text_id",
         allow_duplicate_ids: bool = False,
+        train_transform: Optional[Callable[[int, pd.DataFrame], pd.DataFrame]] = None,
     ):
         """
         dataset: dataset carregado do HF -> {fold: {"train": df, "val": df}}
@@ -20,10 +21,12 @@ class CVSplitAligner:
         allow_duplicate_ids: se True, permite `id_column` repetido no conjunto
             anotado (modo perspectivismo: uma linha por LLM por texto). Quando
             False (default), mantém a checagem de unicidade do modo agregado.
+        train_transform: (fold, treino anotado) → treino; alvo que depende do fold (ex.: minoria permutada)
         """
         self.dataset = dataset
         self.id_column = id_column
         self.allow_duplicate_ids = allow_duplicate_ids
+        self.train_transform = train_transform
 
         self._add_ids()
         
@@ -70,6 +73,9 @@ class CVSplitAligner:
                 aligned_df = annotated_df[
                     annotated_df[self.id_column].isin(split_ids)
                 ].copy()
+
+                if self.train_transform is not None:
+                    aligned_df = self.train_transform(fold, aligned_df)
 
                 coverage = len(aligned_df) / len(hf_df)
                 missing = split_ids - set(annotated_df[self.id_column])

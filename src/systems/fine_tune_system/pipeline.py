@@ -36,6 +36,7 @@ from src.systems.llm_annotation_system.perspectivism.perspectivism_dataset_build
 from src.systems.llm_annotation_system.soft_labels.soft_label_dataset_builder import SoftLabelDatasetBuilder
 from src.systems.llm_annotation_system.soft_labels.control_target_builder import (
     LabelSmoothingTargetBuilder,
+    PermutedMinorityTargetBuilder,
     ShuffledMinorityTargetBuilder,
 )
 from src.systems.llm_annotation_system.consensus.pipeline import ConsensusConfig, ConsensusPipeline
@@ -140,12 +141,14 @@ class FineTuningConfig:
 class FineTuningPipeline:
     """Pipeline principal para fine-tuning"""
 
-    # Regimes de treino (RQ6): majoritário, majoritário replicado, perspectivista, soft labels e controles (label smoothing, minoria embaralhada)
+    # Regimes de treino (RQ6): majoritário, majoritário replicado, perspectivista, soft labels e controles (label smoothing, minoria embaralhada, minoria permutada)
     REPLICATION_FACTOR = 3  # majoritário replicado: uma cópia por LLM anotadora
     DUPLICATE_ID_MODES = {"aggregated_replicated", "perspectivism"}
     CONTROL_MODES = {"label_smoothing", "shuffled_minority"}  # diferem de soft_labels só nos textos 2x1
-    SOFT_TARGET_MODES = {"soft_labels", *CONTROL_MODES}  # alvo em distribuição (entropia cruzada suave)
+    FOLD_CONTROL_MODES = {"permuted_minority"}  # controle aplicado ao treino de cada fold (só nos 2x1)
+    SOFT_TARGET_MODES = {"soft_labels", *CONTROL_MODES, *FOLD_CONTROL_MODES}  # alvo em distribuição (entropia cruzada suave)
     SHUFFLED_MINORITY_MAPPING = "shuffled_minority_mapping.csv"
+    PERMUTED_MINORITY_MAPPING = "permuted_minority_mapping"
     
     def __init__(self, config: FineTuningConfig):
         self.config = config
@@ -391,6 +394,7 @@ class FineTuningPipeline:
         splits: dict,
         annotated_df: pd.DataFrame,
         allow_duplicate_ids: bool = False,
+        train_transform=None,
     ) -> Dict[int, Dict[str, Dataset]]:
         """Alinha splits do HF com dados anotados.
 
@@ -402,6 +406,7 @@ class FineTuningPipeline:
             splits,
             id_column="text_id",
             allow_duplicate_ids=allow_duplicate_ids,
+            train_transform=train_transform,
         )
         aligned_splits = aligner.align_datasets_splits(annotated_df)
 
@@ -541,6 +546,7 @@ class FineTuningPipeline:
             "soft_labels": self.load_soft_label_data,
             "label_smoothing": self.load_soft_label_data,
             "shuffled_minority": self.load_soft_label_data,
+            "permuted_minority": self.load_soft_label_data,
         }
         df_annotations = self.remove_invalid_vote_instances(loaders[self.config.training_mode]())
         # Controles: o alvo é derivado da distribuição dos votos já sem textos inválidos (só 3x0 e 2x1)
@@ -557,6 +563,20 @@ class FineTuningPipeline:
             seed=self.config.seed,
             mapping_path=self.fine_tune_output_dir / self.SHUFFLED_MINORITY_MAPPING,
         )
+
+    def fold_train_transform(self):
+        """Minoria permutada: (fold, treino) → treino com a minoria permutada nos blocos (majoritária, dissidente) desse fold"""
+        if self.config.training_mode not in self.FOLD_CONTROL_MODES:
+            return None
+        consensus = self.consensus_data.assign(text_id=self.consensus_data["text"].astype(str).str.strip().apply(get_text_id_from_text))
+        votes = consensus.drop_duplicates("text_id").set_index("text_id")[self.vote_columns]
+        builder = PermutedMinorityTargetBuilder(
+            classes=SoftLabelDatasetBuilder(self.config.dataset_name).classes,
+            seed=self.config.seed,
+            votes=votes.rename(columns=lambda c: c.removesuffix("_consensus")),
+            mapping_dir=self.fine_tune_output_dir / self.PERMUTED_MINORITY_MAPPING,
+        )
+        return lambda fold, df: builder.for_fold(fold, df, column="label")
 
     @property
     def trainer_builder(self) -> type[TrainerBuilder]:
@@ -667,6 +687,7 @@ class FineTuningPipeline:
             cv_splits_hf,
             df_annotations,
             allow_duplicate_ids=training_mode in self.DUPLICATE_ID_MODES,
+            train_transform=self.fold_train_transform(),
         )
 
         # Executar fine-tuning

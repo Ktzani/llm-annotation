@@ -52,7 +52,8 @@ class FineTuningRequest(BaseModel):
     )
 
     training_mode: Literal[
-        "aggregated", "aggregated_replicated", "perspectivism", "soft_labels", "label_smoothing", "shuffled_minority"
+        "aggregated", "aggregated_replicated", "perspectivism", "soft_labels", "label_smoothing", "shuffled_minority",
+        "permuted_minority",
     ] = Field(
         default="aggregated",
         description=(
@@ -61,7 +62,8 @@ class FineTuningRequest(BaseModel):
             "'perspectivism' (uma linha por anotação de LLM), 'soft_labels' (uma linha por texto "
             "com a distribuição dos votos) e os controles 'label_smoothing' (nos 2x1, a fração da minoria "
             "dividida igualmente entre todas as outras classes) e 'shuffled_minority' (nos 2x1, a fração da "
-            "minoria numa única classe sorteada por texto, ≠ majoritária, com semente fixa). "
+            "minoria numa única classe sorteada por texto, ≠ majoritária, com semente fixa) e 'permuted_minority' "
+            "(nos 2x1 do treino de cada fold, a minoria permutada entre os textos do mesmo bloco (majoritária, LLM dissidente)). "
             "Textos com voto inválido (-1) de alguma LLM ficam de fora em todos."
         ),
     )

@@ -11,7 +11,7 @@ from src.systems.fine_tune_system.core.run_versioner import FineTuningRunVersion
 from src.systems.fine_tune_system.evaluation.paired_comparator import PairedSystemComparator
 from src.utils.get_latest_results_date import get_latest_results_date
 
-REGIMES = ["aggregated", "aggregated_replicated", "perspectivism", "soft_labels", "label_smoothing", "shuffled_minority"]
+REGIMES = ["aggregated", "aggregated_replicated", "perspectivism", "soft_labels", "label_smoothing", "shuffled_minority", "permuted_minority"]
 BENCHMARK = "benchmark"
 
 
@@ -31,6 +31,7 @@ class RegimeComparison:
         ("soft_labels", "perspectivism"),            # duas formas de preservar
         ("soft_labels", "label_smoothing"),          # minoria real × massa espalhada igualmente (só nos 2x1)
         ("soft_labels", "shuffled_minority"),        # minoria real × minoria sorteada (só nos 2x1)
+        ("soft_labels", "permuted_minority"),        # minoria real × minoria permutada no bloco (majoritária, dissidente)
     ]
     BENCHMARK_CONTRASTS = [(BENCHMARK, regime) for regime in REGIMES]
     CALIBRATION_METRICS = ["ece", "brier"]
@@ -42,8 +43,10 @@ class RegimeComparison:
         annotation_dates: Dict[str, str],
         benchmark_xlsx: Optional[Path] = None,
         conf: float = 0.95,
+        seed: int = 42,
     ):
         self.results_dir = Path(results_dir)
+        self.seed = seed  # só execuções com esta semente de treino
         self.annotation_dates = annotation_dates  # dataset → pasta da anotação (ou "latest")
         self.benchmark_xlsx = Path(benchmark_xlsx) if benchmark_xlsx else None
         self.comparator = PairedSystemComparator(conf=conf)
@@ -67,13 +70,21 @@ class RegimeComparison:
         mode = next((m for m in REGIMES[1:] if m in name), "aggregated")
         return mode, "bio-is" in name, "curva" in name
 
+    @staticmethod
+    def run_seed(run_dir: Path) -> int:
+        """Semente de treino do config.json (execuções antigas sem ele usaram 42)"""
+        config_path = run_dir / "config.json"
+        if not config_path.exists():
+            return 42
+        return json.loads(config_path.read_text(encoding="utf-8")).get("hyperparams", {}).get("seed", 42)
+
     def locate_runs(self, dataset: str) -> Dict[str, Path]:
-        """Última execução (maior vN) concluída, sem seleção de instâncias, de cada regime"""
+        """Última execução (maior vN) concluída, sem seleção de instâncias e com a semente escolhida, de cada regime"""
         runs = {}
         for results_path in (self.annotation_dir(dataset) / "finetuning").glob("v*/*_fine_tuning_results.json"):
             run_dir = results_path.parent
             mode, with_is, _ = self.run_info(run_dir)
-            if mode not in self.REGIMES or with_is:
+            if mode not in self.REGIMES or with_is or self.run_seed(run_dir) != self.seed:
                 continue
             if mode not in runs or self._version(run_dir) > self._version(runs[mode]):
                 runs[mode] = run_dir
