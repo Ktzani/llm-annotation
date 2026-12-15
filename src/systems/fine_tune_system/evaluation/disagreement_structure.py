@@ -26,7 +26,7 @@ class DisagreementStructure:
         self.comparison = comparison
 
     def votes(self, dataset: str) -> pd.DataFrame:
-        """text_id → majority, minority (só 2x1) e stratum (3x0, 2x1, 1x1x1 ou voto_invalido)"""
+        """text_id → majority, minority e dissenter (só 2x1; LLM do voto minoritário) e stratum (3x0, 2x1, 1x1x1 ou voto_invalido)"""
         consensus = pd.read_csv(self.comparison.annotation_dir(dataset) / "consensus" / "dataset_consenso.csv")
         vote_cols = [c for c in consensus.columns if self.VOTE_COLUMN.match(c)]
         votes = consensus[vote_cols].to_numpy()
@@ -38,8 +38,12 @@ class DisagreementStructure:
             next(v for v in row if v != m) if s == "2x1" else -1
             for row, m, s in zip(votes, majority, stratum)
         ]
+        dissenter = [
+            vote_cols[list(row).index(m)].removesuffix("_consensus") if s == "2x1" else None
+            for row, m, s in zip(votes, minority, stratum)
+        ]
         text_id = consensus["text"].astype(str).str.strip().apply(get_text_id_from_text)
-        df = pd.DataFrame({"majority": majority, "minority": minority, "stratum": stratum}, index=text_id)
+        df = pd.DataFrame({"majority": majority, "minority": minority, "dissenter": dissenter, "stratum": stratum}, index=text_id)
         return df[~df.index.duplicated()]
 
     def fold_metrics(self, predictions: pd.DataFrame, votes: pd.DataFrame) -> Dict[str, float]:
