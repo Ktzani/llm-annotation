@@ -91,7 +91,7 @@ class PairedSystemComparator:
     @staticmethod
     def _conclusion(a: str, b: str, lo: float, hi: float, lower_is_better: bool) -> str:
         if np.isnan(lo) or lo <= 0 <= hi:
-            return "equivalentes (IC contém 0)"
+            return "sem diferença detectada (IC contém 0)"  # IC com zero não demonstra equivalência
         a_better = (lo > 0) != lower_is_better
         return f"{a} melhor" if a_better else f"{b} melhor"
 
