@@ -7,14 +7,15 @@ Este relatório junta os resultados dos experimentos em andamento e é atualizad
 | Tarefa | Concluído | Falta |
 |---|---|---|
 | Permutação condicional preservando o dissidente | Implementada e testada (Tabela 5). Concluída nas duas bases: Seção 3, Tabelas 11 e 12 e colunas do Permuted nas Tabelas 6, 8, 9 e 10 | — |
-| Sementes adicionais (Majority, Votes e Permuted) | Semente 43 do Majority em Books (Seção 7, Tabela 13) | Votes e Permuted da semente 43 em Books; os três regimes da semente 43 em DBLP; a semente 44 nas duas bases; depois, consolidar as sementes dentro de cada fold, mantendo os resultados individuais por semente, e refazer as Tabelas 6 a 12 |
+| Sementes adicionais (Majority, Votes e Permuted) | Sementes 43 e 44 do Majority e de Votes nas duas bases (Seção 7, Tabelas 13 e 19) | Permuted das sementes 43 e 44 nas duas bases; depois, os seis testes com Holm sobre as sementes consolidadas e as Tabelas 6 a 12 refeitas |
 | Minoria × maioria por dissidente, nas três bases | Tabela 1 | — |
 | Precisão das predições salvas | Seção 4: probabilidades completas, sem necessidade de exportar logits | — |
 | Cobertura dos blocos para a AUROC intrabloco | Tabelas 3 e 4 | — |
 | 2x1 por referência = maioria / minoria / nenhuma | Os cinco regimes nas duas bases (Tabelas 2, 6, 7 e 8) | Sementes adicionais |
 | AUROC intrabloco e A_R | Os cinco regimes nas duas bases, incluindo Votes × Permuted (Tabelas 9 e 10) | Sementes adicionais |
 | Nadeau–Bengio e os seis testes planejados | Correção usada nas Tabelas 6 e 8 a 12; os seis testes planejados com Holm (Tabela 12) | Figura 2 refeita com Nadeau–Bengio |
-| IC pareado do apoio humano à maioria e à minoria | Cálculo pronto e conferido com os dados parciais (reproduz as Tabelas 4 e 8 do draft) | Fechamento da validação (20/12 ou 10ª rodada); depois, os ICs pareados finais, o κ final e a comparação entre as rodadas iniciais e as finais |
+| Interação top-2 (exploratória, fora dos seis testes) | Script de reprodução executado e conferido de forma independente a partir das predições; semente 42 nas duas bases e Votes − Majority nas sementes 43 e 44, por semente e consolidado (Seção 8, Tabela 14) | Permuted das sementes 43 e 44; depois, os contrastes com o Permuted por semente e consolidados na Tabela 14 |
+| Validação humana: ICs pareados do apoio humano, κ e rodadas iniciais × finais | DBLP fechada na 10ª rodada (Seção 9, Tabelas 15 a 18) | Books, quando a coleta fechar (20/12 ou 10ª rodada) |
 ## Tabelas para enviar
 
 | Tabela | Seção | Tema | Resultado principal | Uso no draft | Arquivo com os dados |
@@ -31,7 +32,13 @@ Este relatório junta os resultados dos experimentos em andamento e é atualizad
 | 10 | §6 | Excesso de escolha A_R | Em y = M, o excesso de escolha da alternativa do documento sobe +8,9 pp (Books) e +12,7 pp (DBLP) com Votes sobre o Majority, e +9,1 pp (Books) e +23,0 pp (DBLP) sobre o Permuted. | §5.2 e §5.3 | `data/results_new/mq/resultados_rq6/auroc_intrabloco_individual.csv`, `auroc_intrabloco_pareado.csv` e, por fold, `auroc_intrabloco_folds.csv` |
 | 11 | §3 | Macro-F1, Brier e ECE com o Permuted | Nas duas bases, o Permuted obtém sobre o Majority um ganho de calibração comparável ao de Votes. Votes − Permuted tem IC contendo zero, o que não demonstra equivalência. Nenhum regime se separa em macro-F1. | Tabela 5 e Figura 2 | `data/results_new/mq/resultados_rq6/permuted_principal_pareado.csv` e, por fold, `permuted_principal_folds.csv` |
 | 12 | §3 | Testes planejados | Com Holm sobre os seis testes, a AUROC Votes − Majority resiste nas duas bases (p = 0,009 em Books e 0,005 em DBLP). A AUROC Votes − Permuted não resiste (0,054 e 0,088), e o Brier nos 2x1 Votes − Permuted também não (0,64 nas duas). | §5.3 | `data/results_new/mq/resultados_rq6/testes_planejados.csv` |
-| 13 | §7 | Sementes adicionais | A semente 43 do Majority em Books fica próxima da 42 em todas as métricas da tabela, com todos os ICs da diferença contendo zero. As comparações entre regimes esperam Votes e Permuted na semente 43. | Apêndice D (Replication) | `data/results_new/mq/resultados_rq6/sementes_diferenca_vs_42.csv`, `sementes_medias.csv` e, por fold e semente, `sementes_folds.csv` |
+| 13 | §7 | Sementes adicionais: cada regime contra a semente 42 | O Majority e Votes (três sementes cada) ficam próximos da semente 42 nas duas bases; só duas das 64 diferenças têm IC fora de zero, ambas pequenas e no Majority. Votes varia ainda menos que o Majority entre sementes (AUROC intrabloco ±0,002). | Apêndice D (Replication) | `data/results_new/mq/resultados_rq6/sementes_diferenca_vs_42.csv`, `sementes_medias.csv` e, por fold e semente, `sementes_folds.csv` |
+| 14 | §8 | Interação top-2 (exploratória) | Votes − Permuted ganha top-2 onde algum voto acerta a referência (+4,1 Books, +5,5 DBLP, 10/10 folds) e fica perto de zero onde nenhum acerta; a interação é +5,9 [3,2; 8,5] em DBLP e tem IC contendo zero em Books. Em Votes − Majority, as sementes 43 e 44 mantêm a direção da 42; consolidada nas três, a interação é +5,9 [3,6; 8,2] em DBLP e +5,2 [0,9; 9,5] em Books. | §6.1, como análise exploratória | `data/results_new/mq/resultados_rq6/top2_interacao_resumo.csv` e, por fold e semente, `top2_interacao_folds.csv` |
+| 15 | §9 | Validação humana DBLP: coleta e concordância | O grupo A parou na rodada 7 pelo critério (margem de 4,9%); B e C foram até a 10ª rodada (margens de 7,3% e 5,6%). κ de Fleiss: 0,445 (A), 0,278 (B) e 0,626 (C). | §4.4 e Apêndice B | `data/results_new/mq/validacao_humana/concordancia_por_grupo.csv` |
+| 16 | §9 | Validação humana DBLP: desfechos por grupo | Quando as três LLMs divergem da referência (A), os avaliadores apontam erro de rótulo na referência em 66,8% [57,5; 76,0]. Quando concordam com ela (C), a referência está correta em 85,1%. Em B, os desfechos se dividem. | §4.4 | `data/results_new/mq/validacao_humana/desfechos_por_grupo.csv` |
+| 17 | §9 | Validação humana DBLP: apoio à minoria e à maioria (grupo B) | Apoio à minoria (= referência) de 38,8% e à maioria de 33,2%. A diferença pareada é +5,7 [−6,0; 17,4]: não se detecta diferença, o que não demonstra equivalência. | Tabela 4 e §4.4 | `data/results_new/mq/validacao_humana/apoio_grupo_b_fechadas.csv` |
+| 18 | §9 | Validação humana DBLP: rodadas 1–4 × finais | O κ fica estável em A e C e cai em B (0,374 → 0,185). A diferença pareada do apoio em B tem IC contendo zero nos dois períodos (+8,6 e +4,1). | Apêndice B | `data/results_new/mq/validacao_humana/periodos_rodadas_fechadas.csv` |
+| 19 | §7 | Contrastes entre regimes por semente e consolidados | Votes − Majority se repete nas sementes 43 e 44: AUROC intrabloco +0,044 e +0,033 (Books), +0,045 e +0,035 (DBLP). Consolidado nas três sementes: +0,040 e +0,042, ambos com p < 0,001; em Books, macro-F1 (+0,72 [0,27; 1,16]) e top-2 nos 2x1 (+2,2) ficam com IC acima de zero; em DBLP, o top-2 nos 2x1 fica em +1,0 com IC contendo zero. | §5.3, Tabela 5 e Apêndice D | `data/results_new/mq/resultados_rq6/sementes_contrastes_resumo.csv` e, por fold e semente, `sementes_contrastes_folds.csv` |
 
 ## 1. Acerto da minoria × maioria por dissidente
 
@@ -60,7 +67,7 @@ Taxas exatas, calculadas direto dos votos. Elas substituem a coluna M=y da Tabel
 
 ## 2. 2x1 do teste por posição da referência
 
-São as ocorrências 2x1 nos folds de teste usados pelos regimes. Em DBLP, 17 ocorrências a menos que na Tabela 1 por causa da exclusão das 43 duplicatas entre treino e teste.
+São as ocorrências 2x1 nos folds de teste usados pelos regimes. Em DBLP há 17 ocorrências a menos que na Tabela 1. O dado original tem 75 cópias repetidas de textos; 58 desses textos ficam no treino em todos os folds, e suas cópias nos folds de teste foram retiradas para não haver vazamento. Dessas ocorrências retiradas, 17 são 2x1.
 
 **Tabela 2.** 2x1 do teste por posição da referência.
 
@@ -257,9 +264,12 @@ Um bloco é elegível quando tem pelo menos duas alternativas distintas. No test
 
 ## 7. Sementes adicionais (parcial)
 
-As sementes 43 e 44 rodam para Majority, Votes e Permuted nas duas bases. Até agora terminou a semente 43 do Majority em Books. As comparações entre regimes com as sementes novas (Votes − Majority, Votes − Permuted e os seis testes planejados) dependem de Votes e Permuted na mesma semente e entram quando eles terminarem. Depois, as sementes são consolidadas pela média dentro de cada fold, e os resultados individuais por semente continuam no CSV.
+As sementes 43 e 44 rodam para Majority, Votes e Permuted nas duas bases. Até agora terminaram as sementes 43 e 44 do Majority e de Votes, nas duas bases. A Tabela 13 compara cada regime consigo mesmo entre sementes. A Tabela 19 traz os contrastes entre regimes por semente e consolidados; por enquanto, só Votes − Majority tem sementes novas (43 e 44). Os contrastes com o Permuted, os seis testes com Holm sobre as sementes consolidadas e as Tabelas 6 a 12 refeitas entram quando as sementes terminarem.
 
-**Método.** Mesmas métricas, folds e documentos de teste da semente 42. A diferença semente nova − semente 42 é pareada por fold, com t pareado clássico e IC de 95% sem correção. Ela só descreve a variação entre sementes do mesmo regime; não é um teste entre regimes.
+**Método.** Mesmas métricas, folds e documentos de teste da semente 42.
+
+- **Tabela 13 (variação entre sementes).** A diferença semente nova − semente 42 do mesmo regime é pareada por fold, com t pareado clássico e IC de 95% sem correção. Ela só descreve a variação entre sementes; não é um teste entre regimes.
+- **Tabela 19 (contrastes entre regimes).** Primeiro, a diferença A − B dentro de cada fold e semente. Depois, a média dessas diferenças entre as sementes, dentro de cada fold. Por fim, a média e o IC sobre os 10 folds, com Nadeau–Bengio (1/9). O IC segue o das tabelas da semente 42: sem Bonferroni nos testes planejados (como na Tabela 12, com p bilateral) e na AUROC intrabloco e no A_R (como nas Tabelas 9 e 10); com Bonferroni sobre as duas bases nas demais métricas (como nas Tabelas 6 e 11). A coluna da semente 42 reproduz essas tabelas. O consolidado usa as sementes já disponíveis para os dois regimes do contraste, indicadas na última coluna. O Holm sobre os seis testes entra quando os seis tiverem as três sementes.
 
 **Tabela 13.** Semente nova × semente 42, por regime e base já concluídos (média dos 10 folds).
 
@@ -273,9 +283,203 @@ As sementes 43 e 44 rodam para Majority, Votes e Permuted nas duas bases. Até a
 | Books | Majority | 43 | p(m) nos 2x1 (%) | 25,61 | 25,61 | 0,00 [−0,58; 0,58] |
 | Books | Majority | 43 | AUROC intrabloco (y = M) | 0,860 | 0,858 | −0,002 [−0,018; 0,013] |
 | Books | Majority | 43 | A_R (y = M, pp) | 25,0 | 26,7 | +1,7 [−0,7; 4,1] |
+| Books | Votes | 43 | macro-F1 | 72,97 | 72,78 | −0,19 [−0,50; 0,13] |
+| Books | Votes | 43 | macro-F1, 2x1 | 57,04 | 56,62 | −0,43 [−1,00; 0,15] |
+| Books | Votes | 43 | Brier, 2x1 | 0,595 | 0,607 | +0,012 [−0,011; 0,036] |
+| Books | Votes | 43 | ECE, 2x1 | 0,162 | 0,174 | +0,012 [−0,007; 0,031] |
+| Books | Votes | 43 | Top-2 nos 2x1 (%) | 85,91 | 85,68 | −0,23 [−0,72; 0,26] |
+| Books | Votes | 43 | p(m) nos 2x1 (%) | 28,83 | 29,15 | +0,32 [−0,27; 0,91] |
+| Books | Votes | 43 | AUROC intrabloco (y = M) | 0,902 | 0,901 | −0,001 [−0,008; 0,006] |
+| Books | Votes | 43 | A_R (y = M, pp) | 33,9 | 35,1 | +1,2 [−0,1; 2,6] |
+| DBLP | Majority | 43 | macro-F1 | 61,57 | 61,46 | −0,12 [−0,66; 0,42] |
+| DBLP | Majority | 43 | macro-F1, 2x1 | 43,74 | 42,90 | **−0,84** [−1,67; 0,00] |
+| DBLP | Majority | 43 | Brier, 2x1 | 1,026 | 1,048 | +0,022 [−0,023; 0,067] |
+| DBLP | Majority | 43 | ECE, 2x1 | 0,494 | 0,509 | +0,015 [−0,022; 0,053] |
+| DBLP | Majority | 43 | Top-2 nos 2x1 (%) | 65,08 | 64,50 | −0,58 [−1,84; 0,68] |
+| DBLP | Majority | 43 | p(m) nos 2x1 (%) | 24,04 | 24,02 | −0,02 [−0,80; 0,77] |
+| DBLP | Majority | 43 | AUROC intrabloco (y = M) | 0,911 | 0,913 | +0,002 [−0,016; 0,021] |
+| DBLP | Majority | 43 | A_R (y = M, pp) | 31,0 | 28,1 | −2,8 [−7,2; 1,6] |
+| DBLP | Votes | 43 | macro-F1 | 61,68 | 61,70 | +0,02 [−0,18; 0,23] |
+| DBLP | Votes | 43 | macro-F1, 2x1 | 43,51 | 43,56 | +0,05 [−0,73; 0,82] |
+| DBLP | Votes | 43 | Brier, 2x1 | 0,853 | 0,843 | −0,010 [−0,031; 0,011] |
+| DBLP | Votes | 43 | ECE, 2x1 | 0,301 | 0,300 | −0,001 [−0,009; 0,007] |
+| DBLP | Votes | 43 | Top-2 nos 2x1 (%) | 65,23 | 65,71 | +0,48 [−0,66; 1,62] |
+| DBLP | Votes | 43 | p(m) nos 2x1 (%) | 29,23 | 28,71 | −0,52 [−1,37; 0,33] |
+| DBLP | Votes | 43 | AUROC intrabloco (y = M) | 0,957 | 0,958 | +0,002 [−0,009; 0,013] |
+| DBLP | Votes | 43 | A_R (y = M, pp) | 43,7 | 43,8 | +0,1 [−1,1; 1,3] |
+| Books | Majority | 44 | macro-F1 | 72,27 | 72,15 | −0,13 [−0,59; 0,33] |
+| Books | Majority | 44 | macro-F1, 2x1 | 56,25 | 56,53 | +0,28 [−1,39; 1,96] |
+| Books | Majority | 44 | Brier, 2x1 | 0,757 | 0,718 | −0,039 [−0,138; 0,059] |
+| Books | Majority | 44 | ECE, 2x1 | 0,353 | 0,318 | −0,035 [−0,122; 0,052] |
+| Books | Majority | 44 | Top-2 nos 2x1 (%) | 83,37 | 83,60 | +0,23 [−1,91; 2,38] |
+| Books | Majority | 44 | p(m) nos 2x1 (%) | 25,61 | 26,24 | +0,62 [−0,35; 1,60] |
+| Books | Majority | 44 | AUROC intrabloco (y = M) | 0,860 | 0,872 | +0,012 [−0,012; 0,036] |
+| Books | Majority | 44 | A_R (y = M, pp) | 25,0 | 27,5 | +2,5 [−1,6; 6,6] |
+| Books | Votes | 44 | macro-F1 | 72,97 | 72,76 | −0,20 [−0,56; 0,15] |
+| Books | Votes | 44 | macro-F1, 2x1 | 57,04 | 57,13 | +0,08 [−0,92; 1,09] |
+| Books | Votes | 44 | Brier, 2x1 | 0,595 | 0,605 | +0,010 [−0,019; 0,039] |
+| Books | Votes | 44 | ECE, 2x1 | 0,162 | 0,170 | +0,008 [−0,012; 0,028] |
+| Books | Votes | 44 | Top-2 nos 2x1 (%) | 85,91 | 85,13 | −0,78 [−1,64; 0,09] |
+| Books | Votes | 44 | p(m) nos 2x1 (%) | 28,83 | 28,68 | −0,15 [−0,85; 0,55] |
+| Books | Votes | 44 | AUROC intrabloco (y = M) | 0,902 | 0,905 | +0,002 [−0,009; 0,014] |
+| Books | Votes | 44 | A_R (y = M, pp) | 33,9 | 33,7 | −0,2 [−1,9; 1,4] |
+| DBLP | Majority | 44 | macro-F1 | 61,57 | 61,49 | −0,09 [−0,48; 0,30] |
+| DBLP | Majority | 44 | macro-F1, 2x1 | 43,74 | 43,96 | +0,22 [−0,86; 1,29] |
+| DBLP | Majority | 44 | Brier, 2x1 | 1,026 | 0,995 | −0,032 [−0,096; 0,033] |
+| DBLP | Majority | 44 | ECE, 2x1 | 0,494 | 0,466 | −0,028 [−0,082; 0,025] |
+| DBLP | Majority | 44 | Top-2 nos 2x1 (%) | 65,08 | 64,34 | **−0,74** [−1,44; −0,03] |
+| DBLP | Majority | 44 | p(m) nos 2x1 (%) | 24,04 | 24,53 | +0,50 [−0,47; 1,46] |
+| DBLP | Majority | 44 | AUROC intrabloco (y = M) | 0,911 | 0,920 | +0,009 [−0,008; 0,025] |
+| DBLP | Majority | 44 | A_R (y = M, pp) | 31,0 | 30,9 | 0,0 [−3,5; 3,5] |
+| DBLP | Votes | 44 | macro-F1 | 61,68 | 61,77 | +0,08 [−0,22; 0,38] |
+| DBLP | Votes | 44 | macro-F1, 2x1 | 43,51 | 43,61 | +0,10 [−0,88; 1,08] |
+| DBLP | Votes | 44 | Brier, 2x1 | 0,853 | 0,844 | −0,009 [−0,038; 0,021] |
+| DBLP | Votes | 44 | ECE, 2x1 | 0,301 | 0,297 | −0,004 [−0,023; 0,015] |
+| DBLP | Votes | 44 | Top-2 nos 2x1 (%) | 65,23 | 66,08 | +0,86 [−0,51; 2,22] |
+| DBLP | Votes | 44 | p(m) nos 2x1 (%) | 29,23 | 29,18 | −0,05 [−0,60; 0,50] |
+| DBLP | Votes | 44 | AUROC intrabloco (y = M) | 0,957 | 0,955 | −0,002 [−0,010; 0,006] |
+| DBLP | Votes | 44 | A_R (y = M, pp) | 43,7 | 43,0 | −0,7 [−2,1; 0,6] |
+
+**Tabela 19.** Contrastes entre regimes por semente e consolidados (média entre sementes dentro do fold), com IC de 95%. Só os contrastes que já têm semente nova.
+
+| Base | Contraste | Métrica | Semente 42 | Semente 43 | Semente 44 | Consolidado | Sementes no consolidado |
+|---|---|---|---|---|---|---|---|
+| Books | Votes − Majority | AUROC intrabloco (y = M) (teste planejado) | **+0,042** [0,021; 0,064], p = 0,002 | **+0,044** [0,022; 0,065], p = 0,001 | **+0,033** [0,012; 0,054], p = 0,006 | **+0,040** [0,029; 0,051], p < 0,001 | 42 e 43 e 44 |
+| Books | Votes − Majority | A_R (y = M, pp) | **+8,9** [5,3; 12,5] | **+8,4** [6,2; 10,6] | **+6,2** [1,8; 10,5] | **+7,8** [6,4; 9,3] | 42 e 43 e 44 |
+| Books | Votes − Majority | macro-F1 | +0,69 [−0,12; 1,50] | **+0,84** [0,51; 1,18] | +0,61 [−0,20; 1,43] | **+0,72** [0,27; 1,16] | 42 e 43 e 44 |
+| Books | Votes − Majority | macro-F1, 2x1 | +0,79 [−1,03; 2,61] | +1,28 [−0,12; 2,69] | +0,59 [−1,79; 2,98] | **+0,89** [0,04; 1,74] | 42 e 43 e 44 |
+| Books | Votes − Majority | Brier, 2x1 | **−0,162** [−0,251; −0,074] | **−0,175** [−0,275; −0,075] | **−0,113** [−0,218; −0,009] | **−0,150** [−0,210; −0,091] | 42 e 43 e 44 |
+| Books | Votes − Majority | ECE, 2x1 | **−0,191** [−0,261; −0,120] | **−0,195** [−0,278; −0,111] | **−0,148** [−0,240; −0,055] | **−0,178** [−0,224; −0,131] | 42 e 43 e 44 |
+| Books | Votes − Majority | Top-2 nos 2x1 (%) | +2,54 [−0,38; 5,46] | **+2,40** [0,01; 4,79] | +1,53 [−0,55; 3,60] | **+2,16** [0,51; 3,80] | 42 e 43 e 44 |
+| Books | Votes − Majority | p(m) nos 2x1 (%) | **+3,21** [1,48; 4,95] | **+3,54** [2,40; 4,67] | **+2,44** [1,04; 3,84] | **+3,06** [2,10; 4,03] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | AUROC intrabloco (y = M) (teste planejado) | **+0,046** [0,025; 0,067], p < 0,001 | **+0,045** [0,030; 0,061], p < 0,001 | **+0,035** [0,014; 0,057], p = 0,005 | **+0,042** [0,030; 0,054], p < 0,001 | 42 e 43 e 44 |
+| DBLP | Votes − Majority | A_R (y = M, pp) | **+12,7** [9,3; 16,1] | **+15,6** [11,9; 19,4] | **+12,0** [7,4; 16,6] | **+13,5** [11,1; 15,9] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | macro-F1 | +0,11 [−0,48; 0,70] | +0,25 [−0,19; 0,69] | +0,28 [−0,48; 1,04] | +0,21 [−0,19; 0,61] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | macro-F1, 2x1 | −0,23 [−1,68; 1,21] | +0,65 [−1,06; 2,37] | −0,35 [−2,57; 1,87] | +0,02 [−1,22; 1,26] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | Brier, 2x1 | **−0,173** [−0,234; −0,113] | **−0,205** [−0,263; −0,147] | **−0,150** [−0,234; −0,067] | **−0,176** [−0,222; −0,130] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | ECE, 2x1 | **−0,193** [−0,240; −0,146] | **−0,209** [−0,250; −0,167] | **−0,168** [−0,246; −0,091] | **−0,190** [−0,226; −0,153] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | Top-2 nos 2x1 (%) | +0,15 [−1,97; 2,27] | +1,21 [−1,09; 3,51] | +1,74 [−0,37; 3,86] | +1,03 [−0,55; 2,62] | 42 e 43 e 44 |
+| DBLP | Votes − Majority | p(m) nos 2x1 (%) | **+5,20** [3,49; 6,91] | **+4,69** [2,97; 6,42] | **+4,65** [3,40; 5,90] | **+4,85** [3,86; 5,83] | 42 e 43 e 44 |
 
 **Leitura.**
 
-1. **No Majority de Books, a semente 43 fica próxima da 42 em todas as métricas da tabela**, com todos os ICs da diferença contendo zero: macro-F1 71,93 contra 72,27, AUROC intrabloco 0,858 contra 0,860 e top-2 nos 2x1 83,28 contra 83,37.
-2. **A AUROC do Majority, referência do teste 1, varia pouco entre sementes** (−0,002 [−0,018; 0,013]), bem menos que a diferença Votes − Majority da semente 42 (+0,042). A estabilidade dessa diferença, porém, só pode ser avaliada quando Votes terminar na semente 43.
-3. **No CSV completo, três diferenças isoladas têm IC fora de zero**, sem correção para as várias métricas e grupos: top-1 nos 2x1 (−1,1 ponto), p(m) quando y = m (−1,5) e p(m) quando y está fora dos dois votos (+2,0).
+1. **Cada regime fica próximo de si mesmo entre sementes (Tabela 13).** Das 64 diferenças da tabela, só duas têm IC fora de zero, ambas pequenas e no Majority de DBLP: o macro-F1 nos 2x1 na semente 43 (−0,84 ponto, com limite superior do IC praticamente em zero, −0,002; p = 0,0496) e o top-2 nos 2x1 na semente 44 (−0,74 [−1,44; −0,03]). O macro-F1 geral do Majority varia no máximo 0,3 ponto entre as três sementes.
+2. **Votes varia ainda menos que o Majority entre sementes.** Da semente 42 para a 43 e para a 44, a AUROC intrabloco de Votes muda −0,001 e +0,002 em Books e +0,002 e −0,002 em DBLP; o Brier nos 2x1, +0,012 e +0,010 em Books e −0,010 e −0,009 em DBLP; o macro-F1, −0,19 e −0,20 ponto em Books e +0,02 e +0,08 em DBLP. Todos os ICs contêm zero.
+3. **Votes − Majority se repete nas sementes 43 e 44 (Tabela 19).** O teste planejado da AUROC intrabloco dá +0,044 e +0,033 em Books e +0,045 e +0,035 em DBLP, contra +0,042 e +0,046 na semente 42; todos com IC fora de zero e positivos nos 10 folds. A diferença menor na semente 44 vem do Majority, que nessa semente teve a AUROC mais alta das três (0,872 e 0,920); Votes fica em 0,905 e 0,955, como nas outras sementes. Consolidado nas três sementes: +0,040 [0,029; 0,051] em Books e +0,042 [0,030; 0,054] em DBLP, ambos com p < 0,001. O A_R (+7,8 e +13,5 pontos), o Brier nos 2x1 (−0,150 e −0,176), o ECE nos 2x1 (−0,178 e −0,190) e o p(m) nos 2x1 (+3,1 e +4,9) também se repetem, com IC fora de zero nas três sementes.
+4. **Mudanças com o consolidado.** Em Books, o macro-F1 de Votes − Majority, que tinha IC contendo zero na semente 42 (+0,69 [−0,12; 1,50]), fica com IC acima de zero no consolidado das três sementes (+0,72 [0,27; 1,16], positivo nos 10 folds); sozinha, a semente 43 também fica acima de zero (+0,84) e a 44 não (+0,61). O top-2 nos 2x1 (+2,16 [0,51; 3,80]) e o macro-F1 nos 2x1 (+0,89 [0,04; 1,74]) também ficam com IC acima de zero no consolidado. Em DBLP, macro-F1 e top-2 continuam com IC contendo zero; o top-2 nos 2x1 consolidado é +1,03 [−0,55; 2,62], contra +0,15 na semente 42 (+1,21 na 43 e +1,74 na 44).
+5. **A variação do Majority entre as três sementes é menor que as diferenças Votes − Majority nas métricas centrais**, comparando a amplitude das médias (maior − menor) com o consolidado:
+   - AUROC intrabloco (y = M): amplitude de 0,014 em Books e 0,009 em DBLP, contra +0,040 e +0,042;
+   - A_R: 2,5 e 2,8 pontos, contra +7,8 e +13,5;
+   - Brier nos 2x1: 0,064 e 0,054, contra −0,150 e −0,176 (a calibração é a métrica que mais varia entre sementes; ECE nos 2x1: 0,051 e 0,044);
+   - top-2 nos 2x1: 0,3 e 0,7 ponto, contra +2,2 e +1,0. Em DBLP, a variação do Majority no top-2 é da mesma ordem que a diferença consolidada.
+
+   A variação do Permuted entre sementes, regime mais instável entre folds (Seção 3), ainda é desconhecida.
+6. **p(m) quando y está fora dos dois votos.** A diferença Votes − Majority nesse grupo varia entre sementes: +2,6, +0,9 e +2,0 pontos em Books; +5,3, +4,2 e +2,9 em DBLP. A variação vem sobretudo do Majority (Books: 21,2, 23,2 e 22,5; DBLP: 23,9, 24,2 e 25,8), enquanto Votes fica estável (Books: 23,7 a 24,6; DBLP: 28,4 a 29,2). A diferença é positiva nas três sementes das duas bases, com magnitude que depende da semente do Majority.
+7. **No CSV completo, outras diferenças isoladas entre sementes do mesmo regime têm IC fora de zero**, sem correção para as várias métricas e grupos. No Majority, semente 43: em Books, top-1 nos 2x1 (−1,1 ponto), top-1 e p(m) quando y = m (−1,9 e −1,5) e p(m) quando y está fora dos dois votos (+2,0); em DBLP, top-2 quando y = M (−0,8). No Majority, semente 44: em Books, p(m) e A_R quando y está fora dos dois votos (+1,4 e +2,0); em DBLP, p(m) quando y está fora dos dois votos (+2,0). Em Votes, semente 43: A_R quando y está fora dos dois votos em Books (+1,2) e macro-F1 nos 3x0 em DBLP (−0,19); semente 44: nenhuma. Todas são pequenas e sem direção comum entre as bases.
+
+## 8. Interação top-2 (exploratória)
+
+Análise exploratória, separada da família dos seis testes planejados (Tabela 12): não entra no Holm e não usa treino novo. Pergunta se a vantagem de top-2 de um regime sobre outro nos 2x1 se concentra nos documentos em que algum voto das LLMs coincide com a referência.
+
+**Método.**
+
+- **Grupos.** Nos 2x1 do teste, "algum voto = y" junta y = M e y = m (algum voto das LLMs coincide com a referência); "nenhum voto = y" são os documentos em que as três LLMs erraram a referência; "todos os 2x1" junta os dois.
+- **Ponderação dentro do fold.** O top-2 de "algum voto = y" é calculado sobre todos os documentos do grupo no fold, o que equivale à média de y = M e y = m ponderada pelo número de documentos de cada um.
+- **Contrastes.** Para cada fold e semente, a diferença de top-2 A − B (em pontos) em cada grupo. A interação é a diferença em "algum voto = y" menos a diferença em "nenhum voto = y", no mesmo fold.
+- **Intervalos.** Média dos 10 folds, erro-padrão de Nadeau–Bengio (razão teste/treino 1/9), t com 9 graus de liberdade e IC de 95% com Bonferroni sobre as duas bases, como na Figura 2. Não há ajuste entre os três contrastes e os quatro grupos.
+- **Sementes.** Primeiro as diferenças dentro de cada fold e semente; depois, a média entre sementes dentro de cada fold; por fim, o IC sobre os 10 folds. Os resultados por semente continuam no CSV.
+
+**Conferência.** O script de reprodução enviado reproduz os seis testes da Tabela 12 e as suas próprias saídas de top-2. Em paralelo, o top-2 de cada grupo foi recalculado direto das predições salvas e dos votos das LLMs, sem passar pelas tabelas. Os dois cálculos coincidem em todos os folds, contrastes e intervalos (diferença máxima da ordem de 10⁻¹⁴ ponto). Também foram conferidos:
+
+- os pesos dos grupos somam 1 e são os mesmos nos três regimes em cada fold;
+- o grupo "algum voto = y" calculado por documento é igual à média ponderada de y = M e y = m;
+- "algum" e "nenhum", ponderados, recompõem "todos os 2x1".
+
+Uma média simples de y = M e y = m, sem ponderar, mudaria o top-2 do grupo em até 3,9 pontos na semente 42.
+
+**Tabela 14.** Diferença de top-2 nos 2x1 (pontos), por grupo, com IC de 95% e o número de folds com diferença positiva entre parênteses. Linhas "média de": média das diferenças entre as sementes indicadas, dentro de cada fold.
+
+| Base | Contraste | Semente | Algum voto = y | Nenhum voto = y | Todos os 2x1 | Interação (algum − nenhum) |
+|---|---|---|---|---|---|---|
+| Books | Votes − Permuted | 42 | **+4,06** [1,44; 6,69] (10/10) | 0,00 [−4,69; 4,69] (6/10) | **+3,53** [1,17; 5,89] (10/10) | +4,06 [−1,37; 9,49] (8/10) |
+| Books | Votes − Majority | 42 | **+3,29** [0,75; 5,82] (10/10) | −2,39 [−10,44; 5,67] (3/10) | +2,54 [−0,38; 5,46] (9/10) | +5,67 [−1,17; 12,52] (9/10) |
+| Books | Votes − Majority | 43 | **+2,90** [1,12; 4,67] (10/10) | −0,93 [−8,36; 6,49] (4/10) | **+2,40** [0,01; 4,79] (9/10) | +3,83 [−2,29; 9,95] (7/10) |
+| Books | Votes − Majority | 44 | +2,36 [−0,23; 4,95] (9/10) | −3,81 [−8,72; 1,09] (1/10) | +1,53 [−0,55; 3,60] (9/10) | +6,17 [−0,11; 12,45] (9/10) |
+| Books | Votes − Majority | média de 42 e 43 e 44 | **+2,85** [1,50; 4,19] (10/10) | −2,38 [−7,41; 2,66] (3/10) | **+2,16** [0,51; 3,80] (9/10) | **+5,22** [0,91; 9,54] (10/10) |
+| Books | Permuted − Majority | 42 | −0,78 [−4,42; 2,87] (4/10) | −2,39 [−8,08; 3,30] (2/10) | −0,99 [−4,71; 2,72] (4/10) | +1,61 [−2,39; 5,61] (5/10) |
+| DBLP | Votes − Permuted | 42 | **+5,48** [1,70; 9,26] (10/10) | −0,39 [−3,11; 2,33] (4/10) | **+3,47** [0,25; 6,69] (8/10) | **+5,87** [3,25; 8,49] (10/10) |
+| DBLP | Votes − Majority | 42 | **+2,43** [0,42; 4,44] (9/10) | **−4,22** [−7,51; −0,94] (0/10) | +0,15 [−1,97; 2,27] (5/10) | **+6,66** [3,62; 9,70] (10/10) |
+| DBLP | Votes − Majority | 43 | **+3,74** [1,95; 5,53] (10/10) | −3,66 [−9,76; 2,44] (2/10) | +1,21 [−1,09; 3,51] (7/10) | **+7,40** [0,92; 13,88] (9/10) |
+| DBLP | Votes − Majority | 44 | **+2,99** [0,40; 5,58] (9/10) | −0,68 [−4,03; 2,66] (4/10) | +1,74 [−0,37; 3,86] (8/10) | +3,67 [−0,44; 7,79] (8/10) |
+| DBLP | Votes − Majority | média de 42 e 43 e 44 | **+3,05** [1,49; 4,62] (10/10) | **−2,86** [−5,28; −0,43] (1/10) | +1,03 [−0,55; 2,62] (9/10) | **+5,91** [3,65; 8,17] (10/10) |
+| DBLP | Permuted − Majority | 42 | −3,05 [−6,21; 0,11] (1/10) | **−3,84** [−5,33; −2,34] (0/10) | **−3,32** [−5,40; −1,24] (0/10) | +0,79 [−2,81; 4,38] (6/10) |
+
+**Leitura.**
+
+1. **Votes − Permuted: o ganho de top-2 está onde algum voto acerta a referência.** Ele é de +4,06 em Books e +5,48 em DBLP, positivo nos 10 folds das duas bases. Onde nenhum voto acerta, a diferença fica perto de zero (0,00 e −0,39). Em DBLP, a interação é +5,87 [3,25; 8,49], positiva nos 10 folds. Em Books, a interação tem a mesma direção (+4,06), mas o IC contém zero (−1,37 a 9,49): o grupo em que nenhum voto acerta tem poucos documentos por fold em Books (13,4% dos 2x1) e varia muito entre folds.
+2. **Votes − Majority: a interação mistura ganho e perda.** Votes ganha onde algum voto acerta (+3,29 em Books, +2,43 em DBLP) e perde onde nenhum acerta (−2,39 e −4,22). Em DBLP, a perda tem IC fora de zero e aparece nos 10 folds. Por isso, a interação de +6,66 em DBLP não vem só do ganho onde algum voto acerta.
+3. **Onde nenhum voto acerta, a perda em relação ao Majority é comum a Votes e Permuted.** Em DBLP, os dois ficam abaixo do Majority nesse grupo em todos os 10 folds (−4,22 e −3,84). Como a diferença Votes − Permuted nesse grupo é perto de zero, essa perda acompanha o espalhamento de massa para a minoria e não depende do pareamento entre documento e alternativa. O efeito do pareamento aparece só onde algum voto acerta.
+4. **Permuted − Majority:** em DBLP, o Permuted perde top-2 nos três grupos (total −3,32 [−5,40; −1,24]), com interação perto de zero (+0,79). Em Books, todos os ICs contêm zero.
+5. **Votes − Majority nas sementes 43 e 44 mantém a direção da semente 42.** O ganho onde algum voto acerta é +2,90 e +2,36 em Books e +3,74 e +2,99 em DBLP. A perda onde nenhum voto acerta varia mais entre sementes (Books: −0,93 e −3,81; DBLP: −3,66 e −0,68; todos com IC contendo zero). Consolidada nas três sementes, a interação é +5,91 [3,65; 8,17] em DBLP e +5,22 [0,91; 9,54] em Books, positiva nos 10 folds das duas bases; em Books, o IC passa a ficar acima de zero. Em DBLP, a perda onde nenhum voto acerta continua com IC abaixo de zero no consolidado (−2,86 [−5,28; −0,43]), mas é menor que na semente 42 (−4,22), e o total fica em +1,03 [−0,55; 2,62].
+6. **Por ser exploratória**, a análise não altera as conclusões dos seis testes planejados. Os ICs têm Bonferroni só sobre as duas bases. Os contrastes com o Permuted nas sementes novas entram quando ele terminar.
+
+## 9. Validação humana: DBLP (coleta fechada)
+
+A coleta de DBLP fechou na 10ª rodada. Books ainda está em coleta e entra nesta seção quando fechar.
+
+**Método.**
+
+- **Grupos.** A: as três LLMs concordam entre si e divergem da referência. B: 2x1 em que a minoria é a referência (m = y) e M é a maioria das LLMs. C: as três LLMs concordam com a referência. Cada documento é avaliado por três pessoas, às cegas.
+- **Regra de parada.** A coleta vai até 20/12 ou até a 10ª rodada, o que vier primeiro, sempre com rodadas completas. Um grupo para antes quando a margem de erro (meia-largura do IC de 95%) do acerto da referência fica em até 5%. Só entram documentos completos das rodadas fechadas.
+- **Estimador.** Proporções estratificadas pela classe da referência (peso de cada classe = tamanho dela no grupo), com IC de 95%; na variância das proporções, pseudo-contagem k = 0,25.
+- **Desfechos (Tabela 16).** São os do painel: referência correta, erro de rótulo na referência (os avaliadores ficam com o rótulo das LLMs), ambiguidade genuína (os dois rótulos têm apoio), desacordo não resolvido e informação insuficiente. Em cada grupo, somam 100%.
+- **Apoio (Tabela 17).** Um rótulo tem apoio quando pelo menos dois avaliadores distintos o escolhem, como primeira escolha ou como "outro rótulo possível". A diferença pareada D = apoio(m) − apoio(M) é calculada por documento (vale 0 quando os dois ou nenhum têm apoio), com a variância amostral de D em cada classe.
+- **Concordância.** κ de Fleiss e acordo unânime sobre a primeira escolha dos três avaliadores. A comparação entre períodos usa as rodadas 1–4 (60 documentos por grupo) e as rodadas seguintes até o fim da coleta do grupo.
+
+**Tabela 15.** Coleta e concordância por grupo (DBLP).
+
+| Grupo | Definição | Documentos avaliados | Fim da coleta | Margem final do acerto da referência | κ de Fleiss | Acordo unânime |
+|---|---|---|---|---|---|---|
+| A | as três LLMs concordam e divergem da referência | 90 | parou na rodada 7 (margem ≤ 5%) | 4,9% | 0,445 | 31,1% |
+| B | 2x1 com a minoria = referência (m = y) | 135 | limite de 10 rodadas | 7,3% | 0,278 | 17,8% |
+| C | as três LLMs concordam com a referência | 135 | limite de 10 rodadas | 5,6% | 0,626 | 52,6% |
+
+**Tabela 16.** Desfechos por grupo (DBLP), em %, com IC de 95%. Em B, "referência correta" significa que os avaliadores ficam com a minoria das LLMs.
+
+| Grupo | Referência correta | Erro de rótulo na referência | Ambiguidade genuína | Desacordo não resolvido | Informação insuficiente |
+|---|---|---|---|---|---|
+| A | 5,6 [0,7; 10,5] | 66,8 [57,5; 76,0] | 4,3 [0,0; 9,0] | 4,5 [0,0; 9,7] | 18,8 [11,0; 26,7] |
+| B | 27,3 [20,3; 34,3] | 21,7 [15,0; 28,3] | 9,3 [4,3; 14,4] | 21,4 [14,4; 28,4] | 20,3 [13,9; 26,7] |
+| C | 85,1 [79,2; 91,1] | 2,2 [0,0; 5,3] | 4,4 [0,6; 8,2] | 3,7 [0,0; 7,4] | 4,6 [0,7; 8,5] |
+
+**Tabela 17.** Grupo B (DBLP): apoio humano à minoria m (= referência) e à maioria M das LLMs.
+
+| Medida (grupo B) | Estimativa (%) | IC 95% |
+|---|---|---|
+| Só a minoria m (= referência) tem apoio | 30,3 | [23,2; 37,3] |
+| Só a maioria M tem apoio | 24,6 | [17,5; 31,6] |
+| As duas têm apoio | 8,6 | [3,7; 13,4] |
+| Nenhuma tem apoio | 36,6 | [29,1; 44,1] |
+| Apoio à minoria m | 38,8 | [31,6; 46,1] |
+| Apoio à maioria M | 33,2 | [25,5; 40,8] |
+| Diferença pareada: apoio(m) − apoio(M) | +5,7 | [−6,0; 17,4] |
+
+**Tabela 18.** Rodadas 1–4 × rodadas finais (DBLP).
+
+| Grupo | Período | Documentos | κ de Fleiss | Acordo unânime | Apoio(m) − apoio(M), só no grupo B (pontos, IC 95%) |
+|---|---|---|---|---|---|
+| A | rodadas 1–4 | 60 | 0,427 | 28,3% | — |
+| A | rodadas 5–7 | 30 | 0,475 | 36,7% | — |
+| B | rodadas 1–4 | 60 | 0,374 | 26,7% | +8,6 [−11,0; 28,2] |
+| B | rodadas 5–10 | 75 | 0,185 | 10,7% | +4,1 [−11,0; 19,2] |
+| C | rodadas 1–4 | 60 | 0,603 | 50,0% | — |
+| C | rodadas 5–10 | 75 | 0,643 | 54,7% | — |
+
+**Leitura.**
+
+1. **A regra de parada funcionou como previsto.** O grupo A atingiu o critério na rodada 7 (margem de 4,9%, com 90 documentos). B e C chegaram ao limite de 10 rodadas com 135 documentos cada e margens de 7,3% e 5,6%, acima dos 5%.
+2. **Quando as três LLMs divergem da referência (grupo A), a referência raramente está certa.** Os avaliadores apontam erro de rótulo na referência em 66,8% [57,5; 76,0] dos documentos, e a referência só é confirmada em 5,6% [0,7; 10,5]. Outros 18,8% ficam como informação insuficiente.
+3. **Quando as três LLMs concordam com a referência (grupo C), ela é confirmada em 85,1% [79,2; 91,1]**, com só 2,2% de erro de rótulo.
+4. **No grupo B, os avaliadores se dividem entre a minoria e a maioria.** A minoria (= referência) tem apoio em 38,8% [31,6; 46,1] dos documentos e a maioria em 33,2% [25,5; 40,8]. A diferença pareada é +5,7 [−6,0; 17,4]: não se detecta diferença, o que não demonstra equivalência. Em 36,6% dos documentos nenhuma das duas tem apoio, e em 8,6% as duas têm. Nos desfechos, B se espalha por referência correta (27,3%), erro de rótulo (21,7%), desacordo não resolvido (21,4%) e informação insuficiente (20,3%).
+5. **B é o grupo mais difícil também para os humanos.** O κ é 0,278, contra 0,445 em A e 0,626 em C.
+6. **Rodadas 1–4 × finais.** O κ fica estável ou sobe um pouco em A (0,427 → 0,475) e em C (0,603 → 0,643), e cai em B (0,374 → 0,185). Como A e C foram avaliados pelas mesmas pessoas no mesmo período e não caem, a queda em B parece vir dos documentos das rodadas finais desse grupo, e não de cansaço dos avaliadores. A diferença pareada do apoio em B tem IC contendo zero nos dois períodos (+8,6 e +4,1), sem mudança de direção.

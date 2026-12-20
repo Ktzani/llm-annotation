@@ -87,10 +87,11 @@ class PairedSupport:
 
     def periods(self, last_early_round: int = 4) -> pd.DataFrame:
         """Por grupo e período (rodadas 1–4 × posteriores completas): n, κ, acordo unânime e, no grupo B, a diferença apoio(m) − apoio(M)"""
-        late = f"rodada {self.closed_round}" if self.closed_round == last_early_round + 1 else f"rodadas {last_early_round + 1}–{self.closed_round}"
-        periods = {f"rodadas 1–{last_early_round}": range(1, last_early_round + 1), late: range(last_early_round + 1, self.closed_round + 1)}
         rows = []
         for group, docs in self.documents.groupby("grupo"):
+            last = int(docs["rodada"].max())  # última rodada do grupo (grupos que pararam antes não vão até closed_round)
+            late = f"rodada {last}" if last == last_early_round + 1 else f"rodadas {last_early_round + 1}–{last}"
+            periods = {f"rodadas 1–{last_early_round}": range(1, last_early_round + 1), late: range(last_early_round + 1, last + 1)}
             for name, rounds in periods.items():
                 ids = docs.loc[docs["rodada"].isin(rounds), "id_anonimo"]
                 if ids.empty:

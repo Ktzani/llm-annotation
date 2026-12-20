@@ -1,6 +1,6 @@
 """Split Vote Outcomes - Desfechos dos regimes nos 2x1 do teste separados pela posição da referência (y = M, y = m, nenhum) e entradas/saídas do top-2 (RQ6, Seção 6.1)"""
 
-from typing import Dict
+from typing import Dict, Optional
 
 import numpy as np
 import pandas as pd
@@ -16,11 +16,13 @@ class SplitVoteOutcomes:
     """
 
     GROUPS = {"y=M": "y == M", "y=m": "y == m", "nenhum": "(y != M) & (y != m)", "todos": "y == y"}
+    ALGUM = {"algum": "(y == M) | (y == m)"}  # grupo extra da interação top-2 (exploratória), fora das tabelas dos estratos
 
-    def __init__(self, ranking: DissentRanking, regimes: Dict[str, str], baseline: str = "aggregated"):
+    def __init__(self, ranking: DissentRanking, regimes: Dict[str, str], baseline: str = "aggregated", groups: Optional[Dict[str, str]] = None):
         self.ranking = ranking
         self.regimes = regimes  # training_mode → nome no artigo
         self.baseline = baseline
+        self.groups = groups or self.GROUPS
 
     def probabilities(self, dataset: str) -> Dict[str, Dict[int, pd.DataFrame]]:
         return self.ranking.probabilities(dataset, self.regimes)
@@ -40,7 +42,7 @@ class SplitVoteOutcomes:
                 p = probs[regime][fold].filter(like="prob_").to_numpy()[split]
                 y, m = docs["y"].to_numpy(), docs["m"].to_numpy()
                 top1 = p.argmax(axis=1) == y
-                for group, query in self.GROUPS.items():
+                for group, query in self.groups.items():
                     mask = docs.eval(query).to_numpy()
                     entra = (in_top2[regime] & ~in_top2[self.baseline])[mask].mean()
                     sai = (~in_top2[regime] & in_top2[self.baseline])[mask].mean()
