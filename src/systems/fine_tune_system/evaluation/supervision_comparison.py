@@ -108,9 +108,9 @@ class SupervisionComparison(RegimeComparison):
 
     @staticmethod
     def _system(run_dir: Path) -> Optional[str]:
-        """aggregated / aggregated_bio-is do config.json ou do nome da pasta; o voto majoritário da RQ6 (`*_regime-majoritario`, a maior vN) é o sem filtro"""
+        """aggregated / aggregated_bio-is do config.json ou do nome da pasta; o voto majoritário da RQ6 (`*_regime-majoritario`, a maior vN com semente 42) é o sem filtro"""
         mode, with_is, curve = RegimeComparison.run_info(run_dir)
-        if mode != AGGREGATED or curve:
+        if mode != AGGREGATED or curve or RegimeComparison.run_seed(run_dir) != 42:
             return None
         return AGGREGATED_IS if with_is else AGGREGATED
 

@@ -1,6 +1,6 @@
-"""Paired System Comparator - Comparação de sistemas pareada por fold (IC 95% por t de Student e t pareado com Bonferroni/BH)"""
+"""Paired System Comparator - Comparação de sistemas pareada por fold (IC 95% por t de Student e t pareado com Bonferroni/BH; opcionalmente com a correção de Nadeau–Bengio)"""
 
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -44,8 +44,14 @@ class PairedSystemComparator:
         metric: str,
         contrasts: List[Tuple[str, str]],
         lower_is_better: bool = False,
+        nb_ratio: Optional[float] = None,
+        ci_bonferroni: int = 1,
     ) -> pd.DataFrame:
-        """diff = A − B por fold, para cada dataset e contraste; correção de múltiplas comparações dentro da métrica"""
+        """diff = A − B por fold, para cada dataset e contraste; correção de múltiplas comparações dentro da métrica
+
+        nb_ratio: razão teste/treino da correção de Nadeau–Bengio (1/9 em 10 folds); None = t pareado clássico
+        ci_bonferroni: nº de comparações do ajuste de Bonferroni aplicado ao IC da diferença (1 = sem ajuste)
+        """
         data = folds[folds["metric"] == metric]
         rows = []
         for dataset, by_dataset in data.groupby("dataset"):
@@ -55,8 +61,11 @@ class PairedSystemComparator:
                     continue
                 pair = wide[[a, b]].dropna()
                 diff = pair[a] - pair[b]
-                m, lo, hi = self.mean_ci(diff)
-                p = stats.ttest_rel(pair[a], pair[b]).pvalue if len(pair) >= 2 else np.nan
+                if nb_ratio is None and ci_bonferroni == 1:
+                    m, lo, hi = self.mean_ci(diff)
+                    p = stats.ttest_rel(pair[a], pair[b]).pvalue if len(pair) >= 2 else np.nan
+                else:
+                    m, lo, hi, p = self.corrected_diff(diff, nb_ratio, ci_bonferroni)
                 rows.append({
                     "dataset": dataset, "metric": metric, "system_a": a, "system_b": b, "n_folds": len(pair),
                     "mean_a": pair[a].mean(), "mean_b": pair[b].mean(),
@@ -68,10 +77,21 @@ class PairedSystemComparator:
         result = pd.DataFrame(rows)
         return self._correct(result) if not result.empty else result
 
+    def corrected_diff(self, diff: pd.Series, nb_ratio: Optional[float], ci_bonferroni: int) -> Tuple[float, float, float, float]:
+        """Média, IC e p bilateral da diferença com EP de Nadeau–Bengio, s·√(1/k + n_teste/n_treino), e IC com Bonferroni"""
+        x = np.asarray(diff, dtype=float)
+        k, m = len(x), float(x.mean())
+        if k < 2:
+            return m, np.nan, np.nan, np.nan
+        se = x.std(ddof=1) * np.sqrt(1 / k + (nb_ratio or 0.0))  # sem nb_ratio: EP clássico s/√k
+        h = se * stats.t.ppf(1 - (1 - self.conf) / (2 * ci_bonferroni), k - 1)
+        p = 2 * stats.t.sf(abs(m) / se, k - 1) if se > 0 else np.nan
+        return m, m - h, m + h, float(p)
+
     @staticmethod
     def _conclusion(a: str, b: str, lo: float, hi: float, lower_is_better: bool) -> str:
         if np.isnan(lo) or lo <= 0 <= hi:
-            return "equivalentes (IC contém 0)"
+            return "sem diferença detectada (IC contém 0)"  # IC com zero não demonstra equivalência
         a_better = (lo > 0) != lower_is_better
         return f"{a} melhor" if a_better else f"{b} melhor"
 
