@@ -7,7 +7,7 @@ Telas:  /        login
 
 Deploy (Docker / servidor):
     uvicorn src.systems.human_validation_system.interface.api.server:create_app_from_env --factory
-com as variáveis HV_* do .env (ver docs/VALIDACAO_HUMANA_INTERFACE.md).
+com as variáveis HV_* do .env (ver docs/HUMAN_VALIDATION.md).
 """
 import asyncio
 from contextlib import asynccontextmanager
