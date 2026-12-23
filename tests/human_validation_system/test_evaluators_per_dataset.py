@@ -6,7 +6,7 @@ import shutil
 import pytest
 from fastapi.testclient import TestClient
 
-from src.config.human_validation import EVALUATOR_NAMES, EVALUATORS, EVALUATORS_BY_DATASET
+from src.config.human_validation import EVALUATORS, EVALUATORS_BY_DATASET
 from src.systems.human_validation_system.interface.api.core.settings import InterfaceSettings
 from src.systems.human_validation_system.interface.api.server import create_app
 from tests.human_validation_system.conftest import ADMIN_CODE, DATASET, DATE, login
@@ -14,13 +14,14 @@ from tests.human_validation_system.conftest import ADMIN_CODE, DATASET, DATE, lo
 OTHER = "dblp"
 TEAMS = {DATASET: ["livro_1", "livro_2", "livro_3"], OTHER: ["artigo_1", "artigo_2", "artigo_3"]}
 CODES = {name: f"code-{name}" for names in TEAMS.values() for name in names}
+NAMES = {"livro_1": "Pessoa A", "livro_2": "Pessoa B"}  # livro_3 sem nome: aparece o login
 
 
 @pytest.fixture
 def two_teams(results_dir):
     shutil.copytree(results_dir / DATASET, results_dir / OTHER)
     settings = InterfaceSettings({DATASET: DATE, OTHER: DATE}, str(results_dir), CODES, ADMIN_CODE,
-                                 evaluators_by_dataset=TEAMS)
+                                 evaluators_by_dataset=TEAMS, evaluator_names=NAMES)
     client = TestClient(create_app(settings))
     admin = login(client, "admin", ADMIN_CODE)
     for dataset in TEAMS:
@@ -68,14 +69,14 @@ def test_real_configuration_has_three_per_dataset():
     assert {d: len(names) for d, names in EVALUATORS_BY_DATASET.items()} == {"books": 3, "dblp": 3}
     assert len(set(EVALUATORS)) == 6
     assert InterfaceSettings.code_variable("books_1") == "HV_EVALUATOR_BOOKS_1_CODE"
+    assert InterfaceSettings.name_variable("books_1") == "HV_EVALUATOR_BOOKS_1_NAME"
 
 
 def test_logins_are_anonymous_and_names_only_in_admin(two_teams):
     client, admin, evaluators = two_teams
-    assert not set(EVALUATOR_NAMES.values()) & set(EVALUATORS)
-    assert not set(EVALUATOR_NAMES.values()) & set(client.get("/api/usuarios").json())
+    assert not set(NAMES.values()) & set(client.get("/api/usuarios").json())
     status = {s["dataset"]: s for s in client.get("/api/admin/status", headers=admin).json()}
-    assert set(status[DATASET]["nomes"]) == set(TEAMS[DATASET])
+    assert status[DATASET]["nomes"] == {"livro_1": "Pessoa A", "livro_2": "Pessoa B", "livro_3": "livro_3"}
     assert client.get("/api/admin/status", headers=evaluators["livro_1"]).status_code == 403
 
 
@@ -83,3 +84,14 @@ def test_missing_code_names_the_variable():
     codes = {name: "x" for name in CODES if name != "artigo_2"}
     with pytest.raises(ValueError, match="HV_EVALUATOR_ARTIGO_2_CODE"):
         InterfaceSettings({DATASET: DATE, OTHER: DATE}, "data/results", codes, ADMIN_CODE, evaluators_by_dataset=TEAMS)
+
+
+def test_names_come_from_env_not_from_code(monkeypatch, results_dir):
+    monkeypatch.setenv("HV_ADMIN_CODE", ADMIN_CODE)
+    for evaluator in EVALUATORS_BY_DATASET["books"]:
+        monkeypatch.setenv(InterfaceSettings.code_variable(evaluator), f"code-{evaluator}")
+        monkeypatch.delenv(InterfaceSettings.name_variable(evaluator), raising=False)
+    monkeypatch.setenv("HV_EVALUATOR_BOOKS_1_NAME", " Pessoa A ")
+    settings = InterfaceSettings.from_env(experiments={"books": DATE}, results_dir=str(results_dir))
+    assert settings.evaluator_name("books_1") == "Pessoa A"
+    assert settings.evaluator_name("books_2") == "books_2"

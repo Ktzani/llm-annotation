@@ -6,13 +6,13 @@ It is the code behind a paper on what majority voting discards. Three LLMs vote 
 
 ## What it does
 
-```
- dataset ──► LLM annotation ──► consensus ──► fine-tuning ──► analyses
- (HF Hub     (Ollama, HF,       (majority,     (RoBERTa on      (paired tests,
-  or local)   Groq; N votes      vote patterns, majority, votes  top-k, pairing
-              per text)          agreement)     or controls)     AUROC, calibration)
-                                      │
-                                      └──► human validation (blind, round-based web app)
+```mermaid
+flowchart LR
+    data["Dataset<br/>HF Hub or local"] --> ann["LLM annotation<br/>Ollama, HF, Groq<br/>N votes per text"]
+    ann --> cons["Consensus<br/>majority, vote patterns,<br/>agreement"]
+    cons --> ft["Fine-tuning<br/>RoBERTa on majority,<br/>votes or controls"]
+    ft --> an["Analyses<br/>paired tests, top-k,<br/>pairing AUROC, calibration"]
+    cons --> hv["Human validation<br/>blind, round-based web app"]
 ```
 
 - **Annotation:** any number of LLMs label each text zero-shot or few-shot, through Ollama, local Hugging Face weights, the Hugging Face Inference API or Groq. Answers are parsed into class indices, with invalid answers kept as `-1`. Runs checkpoint and resume.
@@ -76,24 +76,25 @@ Run any of them with `poetry run python -m src.<script>`. The same pipelines are
 ## Repository layout
 
 ```
-src/
-  run_*.py                      entry points
-  config/                       models, prompts, datasets, consensus, class filter, BiO-IS, human validation
-  systems/
-    llm_annotation_system/      annotation, response parsing, cache, consensus, vote distributions
-    class_filter_system/        two-phase annotation
-    instance_selection_system/  BiO-IS
-    fine_tune_system/           training, calibration, evaluation and comparison modules
-    human_validation_system/    sampling, estimation, outputs and the web app
-  api/                          FastAPI server, job queue and worker, schemas, services
-    experiments/                experiment JSON files (annotation, binary_annotation, consensus, fine_tuning)
-  notebooks/                    analysis notebooks (mq/ holds the results analyses)
-  utils/                        data loading, text ids, local datasets, helpers
-scripts/                        standalone analyses and the setup of GPU pods and machines
-tests/                          tests (human validation, job queue, binary annotation)
-docker/                         GPU image, human validation image, compose files
-data/                           datasets, cache and results (gitignored, except one example dataset)
-docs/                           documentation
+.
+├── src/
+│   ├── run_*.py                       # entry points
+│   ├── config/                        # models, prompts, datasets and other settings
+│   ├── systems/
+│   │   ├── llm_annotation_system/     # annotation, consensus, vote distributions
+│   │   ├── class_filter_system/       # two-phase annotation
+│   │   ├── instance_selection_system/ # BiO-IS
+│   │   ├── fine_tune_system/          # training, calibration, evaluation and comparison
+│   │   └── human_validation_system/   # sampling, estimation, outputs and the web app
+│   ├── api/                           # FastAPI server, job queue and worker
+│   │   └── experiments/               # experiment JSON files
+│   ├── notebooks/                     # analysis notebooks (mq/: results analyses)
+│   └── utils/                         # data loading, text ids, local datasets, helpers
+├── scripts/                           # standalone analyses, GPU pod and machine setup
+├── tests/                             # human validation, job queue, binary annotation
+├── docker/                            # GPU image, human validation image, compose files
+├── data/                              # datasets, cache, results (mostly gitignored)
+└── docs/                              # documentation
 ```
 
 ## Requirements

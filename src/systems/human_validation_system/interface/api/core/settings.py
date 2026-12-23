@@ -28,7 +28,7 @@ class InterfaceSettings:
 
     Responsabilidades:
     - Definir quais experimentos (dataset -> data) a interface conduz
-    - Guardar os avaliadores de cada dataset e os códigos de acesso (vindos do .env)
+    - Guardar os avaliadores de cada dataset, os códigos de acesso e os nomes (vindos do .env)
     - Resolver o caminho do banco SQLite (padrão: `data/validacao_humana/validacao_humana.db`)
     - Guardar destinatário e credenciais (Resend ou SMTP) do aviso por email (vindos do .env)
     """
@@ -51,6 +51,7 @@ class InterfaceSettings:
         resend_api_key: Optional[str] = None,
         resend_sender: str = RESEND_DEFAULT_SENDER,
         evaluators_by_dataset: Optional[Dict[str, List[str]]] = None,
+        evaluator_names: Optional[Dict[str, str]] = None,
     ):
         if not admin_code:
             raise ValueError("Código do administrador ausente (HV_ADMIN_CODE)")
@@ -68,6 +69,7 @@ class InterfaceSettings:
         self.experiments = experiments
         self.results_dir = str(results_dir)
         self.evaluator_codes = {e: evaluator_codes[e] for e in self.evaluators}
+        self.evaluator_names = {e: n for e, n in (evaluator_names or {}).items() if n}
         self.admin_code = admin_code
         self.db_path = Path(db_path) if db_path else HumanValidationPipeline.validation_root(results_dir) / INTERFACE_DB_NAME
         self.increment_size = increment_size
@@ -86,10 +88,19 @@ class InterfaceSettings:
         """Os 3 avaliadores do dataset."""
         return self.evaluators_by_dataset[dataset]
 
+    def evaluator_name(self, evaluator: str) -> str:
+        """Nome do avaliador para a tela do administrador; sem nome no .env, o próprio login."""
+        return self.evaluator_names.get(evaluator, evaluator)
+
     @staticmethod
     def code_variable(evaluator: str) -> str:
         """Variável do .env com o código do avaliador (ex.: HV_EVALUATOR_BOOKS_1_CODE)."""
         return f"HV_EVALUATOR_{evaluator.upper()}_CODE"
+
+    @staticmethod
+    def name_variable(evaluator: str) -> str:
+        """Variável do .env com o nome do avaliador (ex.: HV_EVALUATOR_BOOKS_1_NAME), fora do repositório."""
+        return f"HV_EVALUATOR_{evaluator.upper()}_NAME"
 
     @staticmethod
     def experiment_variable(dataset: str) -> str:
@@ -114,6 +125,7 @@ class InterfaceSettings:
             experiments=experiments or cls.experiments_from_env(),
             results_dir=results_dir or os.getenv("HV_RESULTS_DIR", "data/results"),
             evaluator_codes={e: os.getenv(cls.code_variable(e), "") for e in EVALUATORS},
+            evaluator_names={e: os.getenv(cls.name_variable(e), "").strip() for e in EVALUATORS},
             admin_code=os.getenv("HV_ADMIN_CODE", ""),
             db_path=os.getenv("HV_DB_PATH") or None,
             increment_size=increment_size or int(os.getenv("HV_INCREMENT_SIZE", INCREMENT_SIZE)),
