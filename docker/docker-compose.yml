@@ -12,6 +12,10 @@
 # Portas expostas:
 #   - PORT         (default 8000) → API FastAPI (fine-tuning + anotação)
 #   - OLLAMA_PORT  (default 11434) → servidor Ollama (para curl direto do host)
+#
+# Fila de jobs: o serviço `redis` guarda a fila e o status dos jobs; o worker
+# (python -m src.api.worker) roda no container da API, junto do Ollama e da GPU,
+# e executa um job por vez. Cada projeto (-p gpu1, -p gpu2) tem o seu Redis.
 # =============================================================
 name: llm-annotation
 
@@ -26,7 +30,13 @@ services:
       - "${PORT:-8000}:8000"
       - "${OLLAMA_PORT:-11434}:11434"
 
+    depends_on:
+      redis:
+        condition: service_healthy
+
     environment:
+      # Fila e status dos jobs (serviço redis abaixo)
+      REDIS_URL: "redis://redis:6379/0"
       GPU_ID: "${GPU_IDS:-0}"
       CUDA_VISIBLE_DEVICES: "${CUDA_DEVICE_IDS:-0}"
       # ENABLE_ANNOTATION=1 → sobe Ollama + pull + preload (modo anotacao)
@@ -80,7 +90,22 @@ services:
       # inicial dos modelos (~15GB no total) na primeira subida.
       start_period: 1800s
 
+  redis:
+    image: redis:7-alpine
+    # appendonly: a fila e o histórico dos jobs sobrevivem a restart/down do container
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
+  # Sem nome fixo: cada projeto (-p gpu1, -p gpu2) tem a própria fila
+  redis_data:
   ollama_models:
     # Nome fixo (sem prefixo do projeto) para que TODOS os containers
     # — gpu1, gpu2, etc. — compartilhem o mesmo cache de modelos.

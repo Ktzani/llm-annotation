@@ -59,6 +59,7 @@ torch = {version = "^2.5.1", source = "pytorch"}
 hf-transfer = "^0.1.9"
 statsmodels = "^0.14.6"
 openpyxl = "^3.1.5"
+redis = "6.0"
 
 [[tool.poetry.source]]
 name = "pytorch"
@@ -75,3 +76,4 @@ pytest = "^7.4.0"
 
 # Code quality
 pylint = "^2.17.0"
+fakeredis = "^2.41.0"

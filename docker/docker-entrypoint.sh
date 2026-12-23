@@ -8,6 +8,10 @@
 #   ENABLE_ANNOTATION=0  → pula tudo do Ollama e sobe so a API.
 #                          Modo fine-tuning (GPU 100% livre).
 #
+# Nos dois modos sobe tambem o worker da fila de jobs (um job por vez).
+# Com fila mista (anotacao + fine-tuning), use ENABLE_ANNOTATION=1: o worker
+# descarrega os modelos do Ollama da VRAM antes de cada fine-tuning.
+#
 # CUDA_VISIBLE_DEVICES é definido pelo docker-compose.yml via
 # variável GPU_IDS na subida do container.
 # =============================================================
@@ -143,6 +147,18 @@ fi
 if [ "$1" = "bash" ] || [ "$1" = "sh" ] || [ "$1" = "pytest" ]; then
     exec "$@"
 fi
+
+# ---- Worker da fila de jobs ---------------------------------
+# Executa um por vez os jobs que a API enfileira no Redis (REDIS_URL, serviço
+# redis do docker-compose). Roda fora da API: o --reload do uvicorn nao
+# interrompe o job em execucao. Se o worker cair, sobe de novo; o job que
+# estava rodando fica como failed. Os logs dele saem no `docker logs`.
+echo "[entrypoint] Iniciando o worker da fila de jobs..."
+( while true; do
+    python -m src.api.worker
+    echo "[entrypoint] worker encerrou; reiniciando em 5 s" >&2
+    sleep 5
+done ) &
 
 # ---- Sobe a API ---------------------------------------------
 echo "[entrypoint] Iniciando uvicorn na porta 8000..."

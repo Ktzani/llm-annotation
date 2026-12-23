@@ -10,9 +10,12 @@
 # /workspace (volume); o que está fora dele (apt, ~/.bashrc, Ollama, Poetry,
 # ~/.gitconfig, processos) é reinstalado a cada execução.
 #
+# Processos (tmux): ollama, redis (fila e status dos jobs), worker (executa
+# os jobs da fila um por vez) e api (só recebe e enfileira os jobs).
+#
 # Uso (como root, no pod):
 #   bash /workspace/runpod_setup.sh                  # modo anotação (padrão)
-#   MODO=finetuning bash /workspace/runpod_setup.sh  # API sem o Ollama na GPU
+#   MODO=finetuning bash /workspace/runpod_setup.sh  # sem o Ollama (fila só com fine-tuning)
 #   GPU=0  OLLAMA_NUM_THREAD=8  (opcionais)
 #
 # Guarde uma cópia em /workspace/runpod_setup.sh: num volume vazio o
@@ -51,12 +54,12 @@ available_cpus() {
 CPUS=$(available_cpus)
 
 # -------------------------------------------------------------
-step "1. Pacotes do sistema (build do Python, tmux, Ollama, pipx)"
+step "1. Pacotes do sistema (build do Python, tmux, Ollama, pipx, Redis)"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
     build-essential libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
     libncursesw5-dev xz-utils tk-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev \
-    curl git tmux pciutils zstd pipx
+    curl git tmux pciutils zstd pipx redis-server
 
 # -------------------------------------------------------------
 step "2. Volume /workspace aceita chmod e symlink (exigido pelo git e pelo .venv)"
@@ -169,17 +172,37 @@ else
 fi
 
 # -------------------------------------------------------------
-step "8. API (uvicorn no tmux 'api')"
+step "8. Redis (fila e status dos jobs, persistidos no volume)"
+# Uma pasta por pod: dois pods no mesmo volume não podem dividir os arquivos do Redis
+REDIS_DIR="$WORKSPACE/redis/${RUNPOD_POD_ID:-local}"
+mkdir -p "$REDIS_DIR"
+tmux kill-session -t redis 2>/dev/null || true
+tmux new-session -d -s redis "redis-server --dir $REDIS_DIR --appendonly yes --bind 127.0.0.1; exec bash"
+for _ in $(seq 1 30); do redis-cli ping > /dev/null 2>&1 && break; sleep 1; done
+redis-cli ping
+
+# -------------------------------------------------------------
+step "9. Worker da fila (tmux 'worker') e API (tmux 'api')"
 # Threads do PyTorch por fold (5 folds em paralelo dividem a cota)
 OMP_THREADS=$(( CPUS / 5 ))
 [ "$OMP_THREADS" -lt 1 ] && OMP_THREADS=1
+RUN_ENV="cd $REPO_DIR && source $WORKSPACE/env.sh && OMP_NUM_THREADS=$OMP_THREADS TOKENIZERS_PARALLELISM=false CUDA_VISIBLE_DEVICES=$GPU"
+
+# O worker executa os jobs, separado da API: o --reload dela (ex.: git pull) não mata o treino.
+# kill-session encerra o job em execução de forma limpa (mata os folds e marca o job como cancelado)
+tmux kill-session -t worker 2>/dev/null || true
+tmux new-session -d -s worker "$RUN_ENV .venv/bin/python -m src.api.worker; exec bash"
+
 tmux kill-session -t api 2>/dev/null || true
-tmux new-session -d -s api "cd $REPO_DIR && source $WORKSPACE/env.sh && OMP_NUM_THREADS=$OMP_THREADS TOKENIZERS_PARALLELISM=false CUDA_VISIBLE_DEVICES=$GPU .venv/bin/python -m uvicorn src.api.server:app --host 0.0.0.0 --port 8000 --reload --reload-dir src; exec bash"
+tmux new-session -d -s api "$RUN_ENV .venv/bin/python -m uvicorn src.api.server:app --host 0.0.0.0 --port 8000 --reload --reload-dir src; exec bash"
 for _ in $(seq 1 120); do curl -sf localhost:8000/health > /dev/null && break; sleep 1; done
 curl -s localhost:8000/health; echo
+curl -s localhost:8000/queue/; echo
 
 # -------------------------------------------------------------
 step "Pronto"
-echo "Logs:      tmux attach -t api   |   tmux attach -t ollama   (sair: Ctrl+B depois D)"
+echo "Logs:      tmux attach -t worker (jobs)  |  api  |  ollama  |  redis   (sair: Ctrl+B depois D)"
+echo "Fila:      curl -s localhost:8000/queue/"
 echo "Lembrete:  exponha a porta 8000 em 'Expose HTTP Ports' no painel do RunPod"
-echo "Fine-tuning com o Ollama de pé? derrube antes: tmux kill-session -t ollama"
+echo "Parada automática do pod quando a fila esvaziar:"
+echo "  tmux new-session -d -s watch \"bash $REPO_DIR/scripts/runpod_auto_stop.sh 2>&1 | tee -a $WORKSPACE/auto_stop_\$RUNPOD_POD_ID.log; exec bash\""
