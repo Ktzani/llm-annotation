@@ -1,5 +1,5 @@
 """
-Local Datasets - Registra e carrega datasets locais/proprietários (manifesto em docs/GUIA_DATASETS.md)
+Local Datasets - Registra e carrega datasets locais/proprietários (manifesto em docs/DATASETS.md)
 """
 
 import json

@@ -1,4 +1,4 @@
-# Deploy da interface web da validação humana no Railway (ver docs/VALIDACAO_HUMANA_INTERFACE.md)
+# Deploy da interface web da validação humana no Railway (ver docs/HUMAN_VALIDATION.md)
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "docker/Dockerfile.validacao"
