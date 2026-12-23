@@ -1,126 +1,126 @@
-# Human validation
+# Validação humana
 
-Three readers per dataset audit a sample of LLM votes against the benchmark label, in rounds, without ever seeing the benchmark label or the model votes. The system draws the sample, serves it through a small web app, consolidates the answers, estimates class-weighted proportions with confidence intervals and decides after each round whether a group needs more documents.
+Três avaliadores por dataset auditam, em rodadas, uma amostra dos votos das LLMs em relação ao rótulo do benchmark, sem nunca ver o rótulo do benchmark nem os votos dos modelos. O sistema sorteia a amostra, disponibiliza essa amostra em um pequeno app web, consolida as respostas, estima proporções ponderadas por classe com intervalos de confiança e decide, depois de cada rodada, se um grupo precisa de mais documentos.
 
-Code: `src/systems/human_validation_system/`. Settings: `src/config/human_validation.py`. Entry point: `src/run_human_validation.py`.
+Código: `src/systems/human_validation_system/`. Configurações: `src/config/human_validation.py`. Ponto de entrada: `src/run_human_validation.py`.
 
-The paper audits Books and DBLP. Its results use rounds 1–7 for Books and rounds 1–10 for DBLP.
+O artigo audita Books e DBLP. Os resultados usam as rodadas 1–7 em Books e as rodadas 1–10 em DBLP.
 
-## Contents
+## Conteúdo
 
-- [Protocol](#protocol)
-- [Running the web interface](#running-the-web-interface)
-- [Deployment](#deployment)
-- [Outputs](#outputs)
-- [Spreadsheet workflow (legacy)](#spreadsheet-workflow-legacy)
-- [Paired support analysis](#paired-support-analysis)
-- [Tests](#tests)
+- [Protocolo](#protocolo)
+- [Rodando a interface web](#rodando-a-interface-web)
+- [Implantação](#implantação)
+- [Saídas](#saídas)
+- [Fluxo com planilhas (legado)](#fluxo-com-planilhas-legado)
+- [Análise pareada de suporte](#análise-pareada-de-suporte)
+- [Testes](#testes)
 
-## Protocol
+## Protocolo
 
-### Sampling frame
+### Base de amostragem
 
-The input is the consensus file of an annotation run, `<results>/<dataset>/<date>/consensus/dataset_consenso.csv`. It must have three `<model>_consensus` columns, `ground_truth`, `resolved_annotation`, `text_id` and `text`. Documents with any invalid vote (`-1`) are dropped. The remaining documents fall into three groups (`sampling/agreement_grouper.py`):
+A entrada é o arquivo de consenso de uma execução de anotação, `<results>/<dataset>/<date>/consensus/dataset_consenso.csv`. Ele precisa ter três colunas `<model>_consensus`, além de `ground_truth`, `resolved_annotation`, `text_id` e `text`. Documentos com qualquer voto inválido (`-1`) são descartados. Os demais caem em três grupos (`sampling/agreement_grouper.py`):
 
-| Group | Votes | Meaning |
+| Grupo | Votos | Significado |
 |---|---|---|
-| A | unanimous, all three differ from the benchmark label | the models agree on another label |
-| B | split, only the dissenter matches the benchmark label | the majority missed the benchmark label |
-| C | unanimous, all three match the benchmark label | control |
+| A | unânime, os três diferentes do rótulo do benchmark | os modelos concordam em outro rótulo |
+| B | dividido, só o dissidente coincide com o rótulo do benchmark | a maioria errou o rótulo do benchmark |
+| C | unânime, os três iguais ao rótulo do benchmark | controle |
 
-Other patterns (all distinct, split with the majority on the benchmark label, split with nobody on it) are outside the frame.
+Os outros padrões (todos diferentes, voto dividido com a maioria no rótulo do benchmark, voto dividido sem ninguém nele) ficam fora da base.
 
-Before any draw, the guide examples are removed from the pool: for each class, 3 short texts from group C (at or below the 25% length quantile), chosen by a seeded hash (`sampling/guide_example_selector.py`). This gives 24 examples for Books and 30 for DBLP.
+Antes de qualquer sorteio, os exemplos do guia são retirados do conjunto: para cada classe, 3 textos curtos do grupo C (no quantil de 25% de tamanho ou abaixo dele), escolhidos por um hash com semente (`sampling/guide_example_selector.py`). Isso dá 24 exemplos em Books e 30 em DBLP.
 
-### Rounds
+### Rodadas
 
-- A stratum is a (group, benchmark class) pair. Each stratum has a fixed queue ordered by `sha256("<seed>|<dataset>|amostragem|<text_id>")`, so the draw does not depend on row order or library versions (`sampling/seeded_hasher.py`).
-- Round 1 draws 30 documents per group, allocated proportionally to class size with at least 2 per class (`sampling/proportional_allocator.py`).
-- Later rounds draw 30 documents split equally among the groups that have not stopped: 10, 15 or 30 per group.
-- Sampling is without replacement: each round takes the next documents from each queue (`sampling/incremental_sampler.py`).
-- Documents are shuffled across groups within a round, and all three readers see the same order.
-- Every round is recorded in an append-only ledger, `amostragem.json` (`sampling/sampling_ledger.py`). The ledger stores the seed, the source CSV's sha256, the stratum sizes `N_h` and each round's allocation and documents. It refuses to continue if the seed or the source file changes, and every new round replays the earlier ones to check them.
+- Um estrato é um par (grupo, classe do benchmark). Cada estrato tem uma fila fixa ordenada por `sha256("<seed>|<dataset>|amostragem|<text_id>")`, então o sorteio não depende da ordem das linhas nem das versões das bibliotecas (`sampling/seeded_hasher.py`).
+- A rodada 1 sorteia 30 documentos por grupo, alocados proporcionalmente ao tamanho de cada classe, com pelo menos 2 por classe (`sampling/proportional_allocator.py`).
+- As rodadas seguintes sorteiam 30 documentos divididos igualmente entre os grupos que ainda não pararam: 10, 15 ou 30 por grupo.
+- A amostragem é sem reposição: cada rodada pega os próximos documentos de cada fila (`sampling/incremental_sampler.py`).
+- Dentro de uma rodada, os documentos são embaralhados entre os grupos, e os três avaliadores veem a mesma ordem.
+- Cada rodada fica gravada em um registro append-only (ledger), `amostragem.json` (`sampling/sampling_ledger.py`). O registro guarda a semente, o sha256 do CSV de origem, os tamanhos dos estratos `N_h` e a alocação e os documentos de cada rodada. Ele se recusa a continuar se a semente ou o arquivo de origem mudar, e cada nova rodada refaz as anteriores para conferi-las.
 
-### Judgments
+### Julgamentos
 
-Each reader answers each document in two stages:
+Cada avaliador responde cada documento em duas etapas:
 
-1. Choose the best label from the class list, or the option "it is not possible to decide with this text".
-2. Say whether another label could reasonably be justified and, if yes, which one.
+1. Escolhe o melhor rótulo na lista de classes, ou a opção "Não é possível decidir com este texto".
+2. Diz se outro rótulo também poderia ser justificado de forma razoável e, se sim, qual.
 
-Readers can revise their answers until the round closes. Documents carry only an anonymous ID (`BK-XXXXXXXX`, `DB-XXXXXXXX`).
+Os avaliadores podem revisar as respostas até a rodada fechar. Os documentos levam só um ID anônimo (`BK-XXXXXXXX`, `DB-XXXXXXXX`).
 
-### Outcomes
+### Desfechos
 
-A label has **support** when at least two distinct readers chose it in either stage. A **reader majority** means at least two matching first choices. The **comparison label** is the models' majority label in groups A and B. In group C it is the most-supported class other than the majority choice and the "cannot decide" option (ties go to the larger class code).
+Um rótulo tem **suporte** quando pelo menos dois avaliadores diferentes o escolheram em qualquer uma das etapas. Há **maioria dos avaliadores** quando pelo menos duas primeiras escolhas coincidem. O **rótulo de comparação** é o rótulo majoritário dos modelos nos grupos A e B. No grupo C, é a classe com mais suporte, sem contar a escolha da maioria e a opção "Não é possível decidir" (empates vão para o maior código de classe).
 
-The rules below apply in order, and the first match decides (`estimation/situation_classifier.py`):
+As regras abaixo são aplicadas em ordem, e a primeira que se aplicar decide (`estimation/situation_classifier.py`):
 
-| # | Code name | Paper name | Rule |
+| # | Nome no código | Nome no artigo | Regra |
 |---|---|---|---|
-| 1 | `insufficient_information` | Insufficient information | the majority chose "cannot decide" |
-| 2 | `unresolved_disagreement` | Unresolved disagreement | three different first choices |
-| 3 | `genuine_ambiguity` | Ambiguity | a majority exists and the opposite label has support |
-| 4 | `benchmark_correct` | Benchmark label endorsed | the majority chose the benchmark label |
-| 5 | `benchmark_mislabeling` | Benchmark label rejected | the majority chose another class |
+| 1 | `insufficient_information` | Insufficient information | a maioria escolheu "Não é possível decidir" |
+| 2 | `unresolved_disagreement` | Unresolved disagreement | três primeiras escolhas diferentes |
+| 3 | `genuine_ambiguity` | Ambiguity | há maioria e o rótulo oposto tem suporte |
+| 4 | `benchmark_correct` | Benchmark label endorsed | a maioria escolheu o rótulo do benchmark |
+| 5 | `benchmark_mislabeling` | Benchmark label rejected | a maioria escolheu outra classe |
 
-The opposite label is the comparison label when the majority chose the benchmark label, and the benchmark label otherwise.
+O rótulo oposto é o rótulo de comparação quando a maioria escolheu o rótulo do benchmark; caso contrário, é o próprio rótulo do benchmark.
 
-Extra indicators that do not change the outcome:
-- `new_class_accepted`: a class outside the benchmark, model, majority and comparison labels has support.
-- `third_class_majority`: in groups A and B, the majority chose neither the benchmark label nor the models' label.
-- The support split for documents where the benchmark and model labels differ: `support_reference_only`, `support_llm_only`, `support_both` and `support_neither`.
+Indicadores extras, que não mudam o desfecho:
+- `new_class_accepted`: uma classe que não é o rótulo do benchmark, o dos modelos, o da maioria nem o de comparação tem suporte.
+- `third_class_majority`: nos grupos A e B, a maioria não escolheu nem o rótulo do benchmark nem o dos modelos.
+- A divisão do suporte nos documentos em que o rótulo do benchmark e o dos modelos diferem: `support_reference_only`, `support_llm_only`, `support_both` e `support_neither`.
 
-### Estimation and stopping
+### Estimação e parada
 
-Strata are benchmark classes within a group (`estimation/stratified_estimator.py`). With `N_h` the stratum size and `n_h` the cumulative sample:
+Os estratos são as classes do benchmark dentro de um grupo (`estimation/stratified_estimator.py`). Sendo `N_h` o tamanho do estrato e `n_h` a amostra acumulada:
 
-- θ̂ = Σ w_h x_h / n_h, with w_h = N_h / Σ N_j over strata with at least one sampled document.
-- Variance uses a pseudo-count k = 0.25: p̃_h = (x_h + k) / (n_h + 2k) and V̂ = Σ w_h² p̃_h(1 − p̃_h) / n_h. The correction affects only the variance.
-- Margin of error: 1.96 √V̂. The interval is clipped to [0, 1].
+- θ̂ = Σ w_h x_h / n_h, com w_h = N_h / Σ N_j sobre os estratos com pelo menos um documento amostrado.
+- A variância usa uma pseudocontagem k = 0,25: p̃_h = (x_h + k) / (n_h + 2k) e V̂ = Σ w_h² p̃_h(1 − p̃_h) / n_h. A correção afeta só a variância.
+- Margem de erro: 1,96 √V̂. O intervalo é truncado em [0, 1].
 
-The stopping statistic counts in `x_h` the documents where at least two readers chose the benchmark label first. `n_h` also includes documents with no majority. After each complete round, a group stops when n ≥ 30 and the margin of error is at most 0.05 (`estimation/pipeline.py`). Each outcome in the table above is estimated the same way, with its own count in place of `x_h`.
+A estatística de parada conta em `x_h` os documentos em que pelo menos dois avaliadores deram o rótulo do benchmark como primeira escolha. `n_h` também inclui os documentos sem maioria. Depois de cada rodada completa, um grupo para quando n ≥ 30 e a margem de erro é no máximo 0,05 (`estimation/pipeline.py`). Cada desfecho da tabela acima é estimado do mesmo jeito, com a sua própria contagem no lugar de `x_h`.
 
-The pseudo-count was chosen by simulating the sequential procedure (`poetry run python -m scripts.simulate_pseudo_count`).
+A pseudocontagem foi escolhida simulando o procedimento sequencial (`poetry run python -m scripts.simulate_pseudo_count`).
 
-Fleiss' κ is computed on first choices of complete documents, overall and split into rounds 1–4 and 5 onward (`estimation/inter_rater_agreement.py`).
+O κ de Fleiss é calculado sobre as primeiras escolhas dos documentos completos, no geral e separado em rodadas 1–4 e da 5 em diante (`estimation/inter_rater_agreement.py`).
 
-### Settings
+### Configurações
 
-All in `src/config/human_validation.py`:
+Todas em `src/config/human_validation.py`:
 
-| Setting | Value | Meaning |
+| Configuração | Valor | Significado |
 |---|---|---|
-| `HUMAN_VALIDATION_SEED` | 42 | seed for every hash |
-| `INITIAL_ROUND_SIZE` | 30 | documents per group in round 1 |
-| `INCREMENT_SIZE` | 10 | documents per group in later rounds, before redistribution |
-| `REDISTRIBUTE_STOPPED_QUOTA` | `True` | stopped groups' slots go to active groups |
-| `MIN_PER_CLASS_FIRST_ROUND` | 2 | minimum per class in round 1 |
-| `MIN_SAMPLE_FOR_STOPPING` | 30 | no stop below this sample size |
-| `MOE_THRESHOLD` | 0.05 | margin of error to stop |
-| `CONFIDENCE_LEVEL` | 0.95 | interval level |
-| `VARIANCE_PSEUDO_COUNT` | 0.25 | k in the variance |
-| `KAPPA_SPLIT_ROUND` | 5 | κ is also reported before and from this round |
-| `EXAMPLES_PER_CLASS` | 3 | guide examples per class |
-| `EVALUATORS_BY_DATASET` | 3 anonymous logins per dataset | `books_1`…`books_3`, `dblp_1`…`dblp_3` |
-| `REVIEW_WINDOW_MINUTES` | 5 | review time after the last reader finishes; 0 disables auto-close |
-| `AUTO_START_NEXT_ROUND` | `True` | open the next round automatically |
-| `INTERFACE_PORT` | 8001 | web app port |
+| `HUMAN_VALIDATION_SEED` | 42 | semente de todos os hashes |
+| `INITIAL_ROUND_SIZE` | 30 | documentos por grupo na rodada 1 |
+| `INCREMENT_SIZE` | 10 | documentos por grupo nas rodadas seguintes, antes da redistribuição |
+| `REDISTRIBUTE_STOPPED_QUOTA` | `True` | as vagas dos grupos que pararam vão para os grupos ativos |
+| `MIN_PER_CLASS_FIRST_ROUND` | 2 | mínimo por classe na rodada 1 |
+| `MIN_SAMPLE_FOR_STOPPING` | 30 | não há parada abaixo desse tamanho de amostra |
+| `MOE_THRESHOLD` | 0.05 | margem de erro para parar |
+| `CONFIDENCE_LEVEL` | 0.95 | nível do intervalo |
+| `VARIANCE_PSEUDO_COUNT` | 0.25 | k da variância |
+| `KAPPA_SPLIT_ROUND` | 5 | o κ também é reportado antes desta rodada e a partir dela |
+| `EXAMPLES_PER_CLASS` | 3 | exemplos do guia por classe |
+| `EVALUATORS_BY_DATASET` | 3 logins anônimos por dataset | `books_1`…`books_3`, `dblp_1`…`dblp_3` |
+| `REVIEW_WINDOW_MINUTES` | 5 | tempo de revisão depois que o último avaliador termina; 0 desliga o fechamento automático |
+| `AUTO_START_NEXT_ROUND` | `True` | abre a próxima rodada automaticamente |
+| `INTERFACE_PORT` | 8001 | porta do app web |
 
-`CLASS_DEFINITIONS` and `GUIDE_NOTES` hold the class descriptions and notices shown to readers.
+`CLASS_DEFINITIONS` e `GUIDE_NOTES` guardam as descrições das classes e os avisos mostrados aos avaliadores.
 
-## Running the web interface
+## Rodando a interface web
 
-The app is FastAPI plus plain HTML/JS. Its screens are in Portuguese.
+O app é FastAPI com HTML/JS puro. As telas são em português.
 
-- **Readers** (`/avaliar`) log in with their login and code. They see only the open round of their own dataset, answer in the two stages and can revise until the round closes. Each answer is saved immediately.
-- **Administrator** (`/admin`) uploads the consensus file, opens rounds, follows each reader's progress, sees the per-round dashboard and downloads the consolidated workbook.
+- **Avaliadores** (`/avaliar`) entram com seu login e código. Veem só a rodada aberta do próprio dataset, respondem nas duas etapas e podem revisar até a rodada fechar. Cada resposta é salva na hora.
+- **Administrador** (`/admin`) envia o arquivo de consenso, abre rodadas, acompanha o progresso de cada avaliador, vê o painel por rodada e baixa a planilha consolidada.
 
-Reader routes never return the benchmark label, model votes, group or class.
+As rotas dos avaliadores nunca devolvem o rótulo do benchmark, os votos dos modelos, o grupo nem a classe.
 
-### Environment
+### Ambiente
 
-Create a `.env` in the repository root (never commit it):
+Crie um `.env` na raiz do repositório (nunca faça commit dele):
 
 ```env
 HV_ADMIN_CODE=<code>
@@ -131,164 +131,164 @@ HV_EVALUATOR_DBLP_1_CODE=<code>
 HV_EVALUATOR_DBLP_2_CODE=<code>
 HV_EVALUATOR_DBLP_3_CODE=<code>
 
-# Docker or server only (locally they come from run_human_validation.py)
+# Só no Docker ou no servidor (localmente vêm do run_human_validation.py)
 HV_EXPERIMENT_BOOKS=<annotation-run-date>
 HV_EXPERIMENT_DBLP=<annotation-run-date>
 HV_RESULTS_DIR=/app/data/results
 ```
 
-| Variable | Default | Meaning |
+| Variável | Padrão | Significado |
 |---|---|---|
-| `HV_EXPERIMENT_<DATASET>` | none | annotation run (date folder) used for that dataset |
-| `HV_RESULTS_DIR` | `data/results` | root of the annotation results |
-| `HV_ADMIN_CODE` | required | administrator code |
-| `HV_EVALUATOR_<LOGIN>_CODE` | required | one code per reader login |
-| `HV_DB_PATH` | `<parent of results>/validacao_humana/validacao_humana.db` | SQLite file |
-| `HV_INCREMENT_SIZE` | 10 | per-group increment |
-| `HV_NOTIFY_EMAIL` | none | who receives the round-closed email |
-| `HV_RESEND_API_KEY`, `HV_RESEND_FROM` | none | email via Resend (HTTPS) |
-| `HV_SMTP_USER`, `HV_SMTP_PASSWORD`, `HV_SMTP_HOST`, `HV_SMTP_PORT` | Gmail host, 587 | email via SMTP |
+| `HV_EXPERIMENT_<DATASET>` | nenhum | execução de anotação (pasta da data) usada para esse dataset |
+| `HV_RESULTS_DIR` | `data/results` | raiz dos resultados de anotação |
+| `HV_ADMIN_CODE` | obrigatório | código do administrador |
+| `HV_EVALUATOR_<LOGIN>_CODE` | obrigatório | um código por login de avaliador |
+| `HV_DB_PATH` | `<parent of results>/validacao_humana/validacao_humana.db` | arquivo SQLite |
+| `HV_INCREMENT_SIZE` | 10 | incremento por grupo |
+| `HV_NOTIFY_EMAIL` | nenhum | quem recebe o e-mail de rodada fechada |
+| `HV_RESEND_API_KEY`, `HV_RESEND_FROM` | nenhum | e-mail via Resend (HTTPS) |
+| `HV_SMTP_USER`, `HV_SMTP_PASSWORD`, `HV_SMTP_HOST`, `HV_SMTP_PORT` | host do Gmail, 587 | e-mail via SMTP |
 
-The app checks the codes at startup and names any missing variable.
+Na inicialização, o app confere os códigos e aponta qualquer variável que esteja faltando.
 
-### Local run
+### Execução local
 
-In `src/run_human_validation.py`, set `mode = "interface"` and the annotation run dates in `experiments`, then run from the repository root:
+Em `src/run_human_validation.py`, defina `mode = "interface"` e as datas das execuções de anotação em `experiments`. Depois rode, a partir da raiz do repositório:
 
 ```bash
 poetry run python -m src.run_human_validation
 ```
 
-The app starts at `http://localhost:8001`.
+O app sobe em `http://localhost:8001`.
 
-### Round lifecycle
+### Ciclo de vida de uma rodada
 
-1. Run the consensus of the annotation run (`src/run_consensus.py`) once, before round 1. Do not run it again afterwards: the ledger checks the file's sha256.
-2. In `/admin`, upload `dataset_consenso.csv` for each dataset and click **Iniciar primeira rodada** (start first round).
-3. Readers answer in `/avaliar`.
-4. When the last reader finishes, everyone has `REVIEW_WINDOW_MINUTES` to revise; any edit restarts the window. A background check closes the round within about 30 s after the window ends. The administrator can also click **Fechar rodada** (close round).
-5. Closing a round:
-   - refuses if any reader has pending documents;
-   - locks the answers;
-   - re-estimates every round so far with the current rules;
-   - stores the cumulative metrics;
-   - rewrites the consolidated workbook;
-   - opens the next round for the groups that have not stopped, if automation is on;
-   - sends the email.
+1. Rode o consenso da execução de anotação (`src/run_consensus.py`) uma única vez, antes da rodada 1. Não rode de novo depois: o registro confere o sha256 do arquivo.
+2. Em `/admin`, envie o `dataset_consenso.csv` de cada dataset e clique em **Iniciar primeira rodada**.
+3. Os avaliadores respondem em `/avaliar`.
+4. Quando o último avaliador termina, todos têm `REVIEW_WINDOW_MINUTES` para revisar; qualquer edição reinicia a janela. Uma verificação em segundo plano fecha a rodada em cerca de 30 s depois que a janela acaba. O administrador também pode clicar em **Fechar rodada**.
+5. O fechamento de uma rodada:
+   - é recusado se algum avaliador tiver documentos pendentes;
+   - trava as respostas;
+   - reestima todas as rodadas até ali com as regras atuais;
+   - guarda as métricas acumuladas;
+   - regrava a planilha consolidada;
+   - abre a próxima rodada para os grupos que não pararam, se a automação estiver ligada;
+   - envia o e-mail.
 
-Other admin actions:
-- **Recalcular métricas** (recompute) re-estimates closed rounds with the current rules.
-- The automation toggles turn auto-open and auto-close on or off.
-- Reset moves a dataset's data to `validacao_humana/_backup/<dataset>_<date>_<timestamp>/` before clearing it.
+Outras ações do administrador:
+- **Recalcular métricas** reestima as rodadas fechadas com as regras atuais.
+- As chaves de automação ligam ou desligam a abertura e o fechamento automáticos.
+- O reinício move os dados de um dataset para `validacao_humana/_backup/<dataset>_<date>_<timestamp>/` antes de apagá-los.
 
-Each annotation run date has its own rounds, so test runs never mix with final ones.
+Cada data de execução de anotação tem as suas próprias rodadas, então execuções de teste nunca se misturam com as finais.
 
-### Email notification
+### Notificação por e-mail
 
-On close, the app emails the round duration, the primary metric per group and whether the next round was opened. With `HV_RESEND_API_KEY` set it uses Resend over HTTPS; this is required on hosts that block SMTP, such as Railway's Hobby plan. Otherwise it uses SMTP with STARTTLS. Without credentials, the notice only goes to the log. A failed email never blocks the close.
+No fechamento, o app manda por e-mail a duração da rodada, a métrica principal de cada grupo e se a próxima rodada foi aberta. Com `HV_RESEND_API_KEY` definida, ele usa o Resend via HTTPS; isso é obrigatório em hosts que bloqueiam SMTP, como o plano Hobby do Railway. Caso contrário, usa SMTP com STARTTLS. Sem credenciais, o aviso vai só para o log. Uma falha no e-mail nunca impede o fechamento.
 
-### Routes
+### Rotas
 
-| Method | Path | Caller |
+| Método | Caminho | Quem chama |
 |---|---|---|
-| GET | `/`, `/avaliar`, `/admin` | public (pages redirect without a session) |
-| GET | `/api/saude`, `/api/versao` | public (health, asset version) |
-| POST | `/api/login` | public |
-| GET | `/api/usuarios` | public (reader logins for the login screen) |
-| GET | `/api/avaliacao/datasets` | reader |
-| GET | `/api/avaliacao/{dataset}/opcoes` | reader (classes, descriptions, examples) |
-| GET | `/api/avaliacao/{dataset}/proximo` | reader (next unanswered document) |
-| GET | `/api/avaliacao/{dataset}/respostas` | reader (own answers) |
-| GET | `/api/avaliacao/{dataset}/documentos/{id_anonimo}` | reader |
-| PUT | `/api/avaliacao/{dataset}/respostas/{id_anonimo}` | reader (save or revise an answer) |
+| GET | `/`, `/avaliar`, `/admin` | público (as páginas redirecionam se não houver sessão) |
+| GET | `/api/saude`, `/api/versao` | público (saúde, versão dos assets) |
+| POST | `/api/login` | público |
+| GET | `/api/usuarios` | público (logins dos avaliadores para a tela de login) |
+| GET | `/api/avaliacao/datasets` | avaliador |
+| GET | `/api/avaliacao/{dataset}/opcoes` | avaliador (classes, descrições, exemplos) |
+| GET | `/api/avaliacao/{dataset}/proximo` | avaliador (próximo documento sem resposta) |
+| GET | `/api/avaliacao/{dataset}/respostas` | avaliador (as próprias respostas) |
+| GET | `/api/avaliacao/{dataset}/documentos/{id_anonimo}` | avaliador |
+| PUT | `/api/avaliacao/{dataset}/respostas/{id_anonimo}` | avaliador (salva ou revisa uma resposta) |
 | GET | `/api/admin/status` | admin |
-| POST | `/api/admin/{dataset}/rodadas` | admin (open next round) |
-| POST | `/api/admin/{dataset}/fechar` | admin (close round) |
-| POST | `/api/admin/{dataset}/recalcular` | admin (recompute) |
-| GET, PUT | `/api/admin/automacao` | admin (automation toggles) |
-| PUT | `/api/admin/{dataset}/consenso` | admin (upload consensus CSV) |
-| GET | `/api/admin/{dataset}/painel` | admin (dashboard) |
-| GET | `/api/admin/{dataset}/planilha` | admin (workbook download) |
-| POST | `/api/admin/reiniciar`, `/api/admin/{dataset}/reiniciar` | admin (reset, with confirmation) |
+| POST | `/api/admin/{dataset}/rodadas` | admin (abre a próxima rodada) |
+| POST | `/api/admin/{dataset}/fechar` | admin (fecha a rodada) |
+| POST | `/api/admin/{dataset}/recalcular` | admin (recalcula) |
+| GET, PUT | `/api/admin/automacao` | admin (chaves de automação) |
+| PUT | `/api/admin/{dataset}/consenso` | admin (envia o CSV de consenso) |
+| GET | `/api/admin/{dataset}/painel` | admin (painel) |
+| GET | `/api/admin/{dataset}/planilha` | admin (download da planilha) |
+| POST | `/api/admin/reiniciar`, `/api/admin/{dataset}/reiniciar` | admin (reinício, com confirmação) |
 
-Authentication uses a bearer token issued at login.
+A autenticação usa um bearer token emitido no login.
 
-## Deployment
+## Implantação
 
-The app keeps state in SQLite and runs the auto-close in-process, so it must run as **a single instance**.
+O app guarda o estado em SQLite e roda o fechamento automático no próprio processo, então precisa rodar como **uma única instância**.
 
 ### Railway
 
-`railway.toml` builds `docker/Dockerfile.validacao`, a slim image with only the validation dependencies, and checks health on `/api/saude`.
+O `railway.toml` faz o build do `docker/Dockerfile.validacao`, uma imagem enxuta só com as dependências da validação, e verifica a saúde em `/api/saude`.
 
-1. Create a project from the repository and select the branch.
-2. Add a volume mounted at `/app/data`. It holds the consensus files, the database, the rounds and the workbooks.
-3. Set the variables from [Environment](#environment), with `HV_RESULTS_DIR=/app/data/results` and `HV_RESEND_API_KEY` for email.
-4. Generate a public domain.
-5. In `/admin`, upload each dataset's consensus file and start round 1. Send each reader the address and only their own code.
+1. Crie um projeto a partir do repositório e selecione a branch.
+2. Adicione um volume montado em `/app/data`. Ele guarda os arquivos de consenso, o banco, as rodadas e as planilhas.
+3. Defina as variáveis de [Ambiente](#ambiente), com `HV_RESULTS_DIR=/app/data/results` e `HV_RESEND_API_KEY` para o e-mail.
+4. Gere um domínio público.
+5. Em `/admin`, envie o arquivo de consenso de cada dataset e inicie a rodada 1. Mande a cada avaliador o endereço e só o código dele.
 
-### Virtual machine
+### Máquina virtual
 
-1. Clone the repository and create the `.env`.
-2. Copy `data/results/<dataset>/<date>/consensus/dataset_consenso.csv` for each dataset. If rounds already exist, also copy `data/validacao_humana/`, which includes the database.
-3. Start: `docker compose -f docker/docker-compose.validacao.yml up -d --build`. The port is `HV_PORT`, default 8001.
-4. For HTTPS without a domain, a tunnel such as `cloudflared tunnel --url http://localhost:8001` gives a temporary public address.
+1. Clone o repositório e crie o `.env`.
+2. Copie `data/results/<dataset>/<date>/consensus/dataset_consenso.csv` de cada dataset. Se já existirem rodadas, copie também `data/validacao_humana/`, que inclui o banco.
+3. Suba com `docker compose -f docker/docker-compose.validacao.yml up -d --build`. A porta é `HV_PORT` (padrão 8001).
+4. Para ter HTTPS sem domínio, um túnel como `cloudflared tunnel --url http://localhost:8001` dá um endereço público temporário.
 
 ### Backups
 
-Everything lives in `data/validacao_humana/`, next to `data/results/`. Copy it regularly, preferably with the server stopped or with `sqlite3 validacao_humana.db ".backup copy.db"`. Download the consolidated workbook from `/admin` after each round.
+Tudo fica em `data/validacao_humana/`, ao lado de `data/results/`. Copie essa pasta com frequência, de preferência com o servidor parado ou com `sqlite3 validacao_humana.db ".backup copy.db"`. Baixe a planilha consolidada em `/admin` depois de cada rodada.
 
-## Outputs
+## Saídas
 
 ```
 data/validacao_humana/
-  validacao_humana.db                     # SQLite: rounds, documents, answers, sessions, settings, metrics
-  _backup/                                # data moved here by resets
+  validacao_humana.db                     # SQLite: rodadas, documentos, respostas, sessões, configurações, métricas
+  _backup/                                # dados movidos para cá pelos reinícios
   <dataset>/<date>/
-    amostragem.json                       # sampling ledger
-    exemplos_guia.csv, guia_avaliador.md  # guide examples and reader guide
-    rodada_XX/documentos_rodada.csv       # documents of round XX
-    rodada_XX/gabarito.csv                # answer key (benchmark label, model votes, group)
-    estimativas/                          # estimates (see below)
-    validacao_consolidada_<dataset>.xlsx  # consolidated workbook
+    amostragem.json                       # registro da amostragem (ledger)
+    exemplos_guia.csv, guia_avaliador.md  # exemplos do guia e guia do avaliador
+    rodada_XX/documentos_rodada.csv       # documentos da rodada XX
+    rodada_XX/gabarito.csv                # gabarito (rótulo do benchmark, votos dos modelos, grupo)
+    estimativas/                          # estimativas (veja abaixo)
+    validacao_consolidada_<dataset>.xlsx  # planilha consolidada
 ```
 
-The database never stores the answer key, and the answers hold only the anonymous logins.
+O banco nunca guarda o gabarito, e as respostas têm só os logins anônimos.
 
 `estimativas/`:
-- `estimativa_ate_rodada_XX.csv`: one row per group and metric, with n, θ̂, variance, margin of error, interval, κ, agreement and stopping status.
-- `estratos_ate_rodada_XX.csv`: `N_h`, `n_h`, θ̂_h, variance and weight per stratum.
-- `documentos_ate_rodada_XX.csv`: per-document human label, outcome and support.
-- `historico.csv`: one row per round.
-- `metricas_por_rodada.csv`: cumulative metrics per round.
+- `estimativa_ate_rodada_XX.csv`: uma linha por grupo e métrica, com n, θ̂, variância, margem de erro, intervalo, κ, concordância e status de parada.
+- `estratos_ate_rodada_XX.csv`: `N_h`, `n_h`, θ̂_h, variância e peso por estrato.
+- `documentos_ate_rodada_XX.csv`: rótulo humano, desfecho e suporte de cada documento.
+- `historico.csv`: uma linha por rodada.
+- `metricas_por_rodada.csv`: métricas acumuladas por rodada.
 
-Consolidated workbook sheets:
-- `respostas_individuais`: every answer.
-- `consolidado_documentos`: per-document consolidation, with the answer key.
-- `resumo`: estimates up to the last round.
-- `historico`: one row per round.
+Abas da planilha consolidada:
+- `respostas_individuais`: todas as respostas.
+- `consolidado_documentos`: consolidação por documento, com o gabarito.
+- `resumo`: estimativas até a última rodada.
+- `historico`: uma linha por rodada.
 
-## Spreadsheet workflow (legacy)
+## Fluxo com planilhas (legado)
 
-Before the web app, rounds ran with spreadsheets. `src/run_human_validation.py` still has two modes for this:
+Antes do app web, as rodadas eram feitas com planilhas. O `src/run_human_validation.py` ainda tem dois modos para isso:
 
-- `mode = "rodada"` draws the next round (or regenerates round `round_number`). It writes the round files and one `planilha_avaliacao_<login>.xlsx` per reader.
-- `mode = "estimativa"` reads the filled spreadsheets and writes `estimativas/`.
+- `mode = "rodada"` sorteia a próxima rodada (ou regera a rodada `round_number`). Grava os arquivos da rodada e uma `planilha_avaliacao_<login>.xlsx` por avaliador.
+- `mode = "estimativa"` lê as planilhas preenchidas e grava `estimativas/`.
 
-Do not run `estimativa` on rounds collected through the web app: those rounds have no spreadsheets, so every document would count as pending and the estimates would be overwritten. For web data, use **Recalcular métricas** in `/admin`.
+Não rode `estimativa` em rodadas coletadas pelo app web: essas rodadas não têm planilhas, então todo documento contaria como pendente e as estimativas seriam sobrescritas. Para dados do app web, use **Recalcular métricas** em `/admin`.
 
-## Paired support analysis
+## Análise pareada de suporte
 
-`analysis/paired_support.py` measures, in group B, how often readers support the dissenter's label m versus the majority label M. It reports stratified proportions for m only, M only, both and neither, plus the paired difference between support for m and support for M, overall and by period (rounds 1–4 versus 5 onward). It reads the consolidated workbook and the ledger, and is used by `src/notebooks/mq/validacao_apoio_pareado.ipynb`.
+O `analysis/paired_support.py` mede, no grupo B, com que frequência os avaliadores dão suporte ao rótulo do dissidente, m, em comparação com o rótulo da maioria, M. Ele reporta as proporções estratificadas de só m, só M, ambos e nenhum, além da diferença pareada entre o suporte a m e o suporte a M, no geral e por período (rodadas 1–4 contra da 5 em diante). Ele lê a planilha consolidada e o registro (ledger) e é usado por `src/notebooks/mq/validacao_apoio_pareado.ipynb`.
 
-## Tests
+## Testes
 
 ```bash
 poetry run pytest tests/human_validation_system
 ```
 
-The tests use a synthetic consensus file and cover:
-- the round lifecycle, including that incomplete rounds never close and that answers lock on close;
-- the majority rule and the five outcomes, with boundary cases;
-- that no reader route, page or table exposes labels, votes or groups;
-- consensus upload and locking, the review window, automation, reset, the workbook, the dashboard and the email.
+Os testes usam um arquivo de consenso sintético e cobrem:
+- o ciclo de vida da rodada, incluindo que rodadas incompletas nunca fecham e que as respostas travam no fechamento;
+- a regra da maioria e os cinco desfechos, com casos de fronteira;
+- que nenhuma rota, página ou tabela de avaliador expõe rótulos, votos ou grupos;
+- o envio e o travamento do consenso, a janela de revisão, a automação, o reinício, a planilha, o painel e o e-mail.

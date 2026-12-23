@@ -1,27 +1,27 @@
 # Datasets
 
-A dataset is referenced everywhere by its name (`dataset_name`): in annotation, consensus, two-phase annotation, fine-tuning and human validation. It can come from the Hugging Face Hub or from a local folder.
+Um dataset é referenciado em todo lugar pelo nome (`dataset_name`): na anotação, no consenso, na anotação em duas fases, no fine-tuning e na validação humana. Ele pode vir do Hugging Face Hub ou de uma pasta local.
 
-## Hugging Face datasets
+## Datasets do Hugging Face
 
-Hub datasets are registered in `src/config/datasets_collected.py`, in two dictionaries.
+Os datasets do Hub são registrados em `src/config/datasets_collected.py`, em dois dicionários.
 
-`DATASETS` says where the data is and how to read it:
+`DATASETS` diz onde estão os dados e como lê-los:
 
 ```python
 DATASETS = {
     "books": {
-        "path": "waashk/books",         # Hub repository
+        "path": "waashk/books",         # repositório no Hub
         "text_column": "text",
-        "label_column": "label",        # None if there is no ground truth
-        "categories": None,             # None = take the classes from LABEL_MEANINGS
-        "description": "...",           # free text
-        "prompt": "Book Review",        # how the text is called in the prompt
+        "label_column": "label",        # None se não houver rótulo verdadeiro
+        "categories": None,             # None = pega as classes de LABEL_MEANINGS
+        "description": "...",           # texto livre
+        "prompt": "Book Review",        # como o texto é chamado no prompt
     },
 }
 ```
 
-`LABEL_MEANINGS` gives the class names, which are what the models see in the prompt:
+`LABEL_MEANINGS` dá os nomes das classes, que são o que os modelos veem no prompt:
 
 ```python
 LABEL_MEANINGS = {
@@ -29,35 +29,35 @@ LABEL_MEANINGS = {
 }
 ```
 
-The paper uses the Books, DBLP and AGNews collections of a public text classification benchmark (`waashk/books`, `waashk/dblp`, `waashk/agnews`). Each repository has the full data in `data.parquet` and ten cross-validation folds in `train_fold_{k}.parquet` and `test_fold_{k}.parquet`. Many other collections from the same benchmark are pre-registered.
+O artigo usa as coleções Books, DBLP e AGNews de um benchmark público de classificação de textos (`waashk/books`, `waashk/dblp`, `waashk/agnews`). Cada repositório tem os dados completos em `data.parquet` e dez folds de validação cruzada em `train_fold_{k}.parquet` e `test_fold_{k}.parquet`. Muitas outras coleções do mesmo benchmark já vêm registradas.
 
-Downloads are cached under `data/.cache/` (set `cache.dir` in the experiment).
+Os downloads ficam em cache em `data/.cache/` (defina `cache.dir` no experimento).
 
-### Choosing files and samples
+### Escolhendo arquivos e amostras
 
-The experiment file picks what to load, under `dataset_config`:
+O arquivo de experimento escolhe o que carregar, em `dataset_config`:
 
-| Field | Meaning |
+| Campo | Significado |
 |---|---|
-| `hf_file` | a single file in the repository, e.g. `"data.parquet"` (used in the paper) |
-| `split` | a single split, e.g. `"train"` |
-| `combine_splits` | several splits concatenated, e.g. `["train", "test"]` |
-| `sample_size` | annotate only N texts (`null` = all) |
-| `random_state` | seed for the sample |
-| `remove_texts` | skip texts already in the dataset's checkpoint (see [Annotation](ANNOTATION.md#checkpoints-and-resuming)) |
+| `hf_file` | um único arquivo do repositório, por exemplo `"data.parquet"` (usado no artigo) |
+| `split` | um único split, por exemplo `"train"` |
+| `combine_splits` | vários splits concatenados, por exemplo `["train", "test"]` |
+| `sample_size` | anota só N textos (`null` = todos) |
+| `random_state` | semente da amostra |
+| `remove_texts` | pula os textos que já estão no checkpoint do dataset (veja [Anotação](ANNOTATION.md#checkpoints-e-retomada)) |
 
-Start with a small `sample_size` before annotating a full collection.
+Comece com um `sample_size` pequeno antes de anotar uma coleção inteira.
 
-## Local or private datasets
+## Datasets locais ou privados
 
-Any folder `data/datasets/<name>/` with a `dataset.json` manifest is registered automatically, with no code change or API restart. The folder name is the `dataset_name`. `data/` is gitignored, so private data stays out of the repository; inside Docker it is mounted at `/app/data`. Set `LOCAL_DATASETS_DIR` to use another root folder.
+Toda pasta `data/datasets/<name>/` que tiver um manifesto `dataset.json` é registrada sozinha, sem mudar código nem reiniciar a API. O nome da pasta é o `dataset_name`. A pasta `data/` está no gitignore, então os dados privados ficam fora do repositório; no Docker, ela é montada em `/app/data`. Defina `LOCAL_DATASETS_DIR` para usar outra pasta raiz.
 
 ```
 data/datasets/
   tickets/
     dataset.json
-    data.csv              # texts to annotate
-    train_fold_0.csv      # optional: folds for fine-tuning and two-phase annotation
+    data.csv              # textos a anotar
+    train_fold_0.csv      # opcional: folds para fine-tuning e anotação em duas fases
     test_fold_0.csv
 ```
 
@@ -75,33 +75,33 @@ data/datasets/
 }
 ```
 
-| Field | Required | Meaning |
+| Campo | Obrigatório | Significado |
 |---|---|---|
-| `text_column` | yes | column with the texts |
-| `label_meanings` | yes | code → class name, shown in the prompt |
-| `label_column` | no | ground-truth column; `null` to annotate from scratch |
-| `path` | no | file or folder, relative to the manifest (default: the folder itself) |
-| `prompt` | no | how the text is called in the prompt (default `"Text"`) |
-| `read_kwargs` | no | passed to `pandas.read_csv`, e.g. `sep`, `encoding` |
+| `text_column` | sim | coluna com os textos |
+| `label_meanings` | sim | código → nome da classe, mostrado no prompt |
+| `label_column` | não | coluna com o rótulo verdadeiro; `null` para anotar do zero |
+| `path` | não | arquivo ou pasta, relativo ao manifesto (padrão: a própria pasta) |
+| `prompt` | não | como o texto é chamado no prompt (padrão `"Text"`) |
+| `read_kwargs` | não | repassado a `pandas.read_csv`, por exemplo `sep`, `encoding` |
 
-- **Formats:** `.csv`, `.tsv`, `.parquet`, `.json`, `.jsonl`, `.xlsx`, `.xls`.
-- **Labels:** either the codes (`0`, `1`) or the names in `label_meanings`, case-insensitive. A value outside `label_meanings`, or an empty one, raises an error listing the offending values.
-- **File selection:** `hf_file`, `split` and `combine_splits` point to files in the folder. If the requested extension does not exist, the same name with another extension is used, so `train_fold_0.parquet` finds `train_fold_0.csv`. Without any of them, the loader uses `path`, then `data.*`, then the only data file in the folder.
-- **Fine-tuning and two-phase annotation** need `train_fold_{k}` and `test_fold_{k}` files, as on the Hub.
-- **Without ground truth,** the valid classes come from the keys of `label_meanings`, and accuracy metrics are skipped.
-- **Binary annotation** also needs a `class_prompts.json` next to the manifest, with one prompt per class; see [Annotation](ANNOTATION.md#binary-annotation). It is not read as data.
-- A name that already exists in `datasets_collected.py` is not overwritten; a warning is logged.
+- **Formatos:** `.csv`, `.tsv`, `.parquet`, `.json`, `.jsonl`, `.xlsx`, `.xls`.
+- **Rótulos:** podem ser os códigos (`0`, `1`) ou os nomes de `label_meanings`, sem diferenciar maiúsculas de minúsculas. Um valor fora de `label_meanings`, ou vazio, gera um erro que lista os valores problemáticos.
+- **Escolha de arquivos:** `hf_file`, `split` e `combine_splits` apontam para arquivos da pasta. Se a extensão pedida não existir, usa-se o mesmo nome com outra extensão, então `train_fold_0.parquet` encontra `train_fold_0.csv`. Sem nenhum deles, o carregador usa `path`, depois `data.*` e, por fim, o único arquivo de dados da pasta.
+- **Fine-tuning e anotação em duas fases** precisam dos arquivos `train_fold_{k}` e `test_fold_{k}`, como no Hub.
+- **Sem rótulo verdadeiro,** as classes válidas vêm das chaves de `label_meanings`, e as métricas de acurácia são puladas.
+- **A anotação binária** também precisa de um `class_prompts.json` ao lado do manifesto, com um prompt por classe; veja [Anotação](ANNOTATION.md#anotação-binária). Esse arquivo não é lido como dado.
+- Um nome que já existe em `datasets_collected.py` não é sobrescrito; um aviso vai para o log.
 
-The tracked example `data/datasets/exemplo_tickets/` (30 tickets, three classes, two folds) and the experiments in `src/api/experiments/annotation/general_dataset/` show the full setup, and `src/api/experiments/binary_annotation/exemplo_tickets.json` runs binary annotation on the same data. Each folder has a `README.md` guide.
+O exemplo versionado `data/datasets/exemplo_tickets/` (30 tickets, três classes, dois folds) e os experimentos em `src/api/experiments/annotation/general_dataset/` mostram a configuração completa, e `src/api/experiments/binary_annotation/exemplo_tickets.json` roda a anotação binária sobre os mesmos dados. Cada pasta tem um guia `README.md`.
 
-## Text identity and leakage
+## Identidade dos textos e vazamento
 
-Every text is identified by `text_id = md5(text.strip())` (`src/utils/get_text_id_from_text.py`). Annotations, folds, predictions and human validation are all joined on this key.
+Todo texto é identificado por `text_id = md5(text.strip())` (`src/utils/get_text_id_from_text.py`). Anotações, folds, predições e validação humana são todos cruzados por essa chave.
 
-Before training, fine-tuning removes from each test fold every text whose `text_id` also appears in that fold's training set. In the paper this removes 118 test occurrences of 58 DBLP texts that appear in more than one fold.
+Antes do treino, o fine-tuning remove de cada fold de teste todo texto cujo `text_id` também aparece no conjunto de treino daquele fold. No artigo, isso remove 118 ocorrências de teste de 58 textos do DBLP que aparecem em mais de um fold.
 
-## Troubleshooting
+## Problemas comuns
 
-- **Column not found:** check the columns with `datasets.load_dataset("<repo>")["train"].column_names` and adjust `text_column` and `label_column`.
-- **Dataset not found:** private repositories need `huggingface-cli login` or a token in `.env`.
-- **Missing split:** list them with `list(datasets.load_dataset("<repo>").keys())` and use only those in `combine_splits`.
+- **Coluna não encontrada:** confira as colunas com `datasets.load_dataset("<repo>")["train"].column_names` e ajuste `text_column` e `label_column`.
+- **Dataset não encontrado:** repositórios privados precisam de `huggingface-cli login` ou de um token no `.env`.
+- **Split ausente:** liste os splits com `list(datasets.load_dataset("<repo>").keys())` e use só esses em `combine_splits`.

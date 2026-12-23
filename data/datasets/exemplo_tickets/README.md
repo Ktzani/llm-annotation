@@ -1,89 +1,89 @@
-# Example local dataset: `exemplo_tickets`
+# Dataset local de exemplo: `exemplo_tickets`
 
-30 support tickets in Portuguese (10 per class), labeled **financeiro** (billing), **suporte técnico** (technical support) and **comercial** (sales). It is a template for registering a proprietary dataset, or any dataset that is not on the Hugging Face Hub.
+30 tickets de atendimento em português (10 por classe), rotulados como **financeiro**, **suporte técnico** e **comercial**. Serve de modelo para registrar um dataset proprietário, ou qualquer dataset que não está no Hugging Face Hub.
 
-## Folder layout
+## Estrutura da pasta
 
 ```
-data/datasets/exemplo_tickets/     ← the folder name becomes the dataset_name
-├── dataset.json                   ← manifest: says how to read the files
-├── data.csv                       ← all texts (what annotation uses)
-├── class_prompts.json             ← one prompt per class, for binary annotation (optional)
-├── train_fold_0.csv / test_fold_0.csv   ← folds (fine-tuning and two-phase annotation only)
+data/datasets/exemplo_tickets/     ← o nome da pasta vira o dataset_name
+├── dataset.json                   ← manifesto: diz como ler os arquivos
+├── data.csv                       ← todos os textos (é o que a anotação usa)
+├── class_prompts.json             ← um prompt por classe, para a anotação binária (opcional)
+├── train_fold_0.csv / test_fold_0.csv   ← folds (só para fine-tuning e anotação em duas fases)
 └── train_fold_1.csv / test_fold_1.csv
 ```
 
-Every folder in `data/datasets/` with a `dataset.json` is registered automatically. No code change or API restart is needed.
+Toda pasta em `data/datasets/` que tiver um `dataset.json` é registrada sozinha. Não é preciso editar código nem reiniciar a API.
 
-## The manifest (`dataset.json`)
+## O manifesto (`dataset.json`)
 
 ```jsonc
 {
-    "path": "data.csv",                  // main file (relative to this folder)
-    "text_column": "texto",              // column with the text to classify
-    "label_column": "classe",            // column with the true label; null if there is none
-    "label_meanings": {                  // code → name of each class
+    "path": "data.csv",                  // arquivo principal (relativo a esta pasta)
+    "text_column": "texto",              // coluna com o texto a classificar
+    "label_column": "classe",            // coluna com o rótulo verdadeiro; null se não houver
+    "label_meanings": {                  // código → nome de cada classe
         "0": "financeiro",
         "1": "suporte técnico",
         "2": "comercial"
     },
-    "prompt": "Support ticket",          // how the text is called in the prompt
-    "description": "...",                // free text, documentation only
-    "read_kwargs": {"sep": ";"}          // pandas.read_csv options (here: ; separator)
+    "prompt": "Support ticket",          // como o texto é chamado no prompt
+    "description": "...",                // texto livre, só documentação
+    "read_kwargs": {"sep": ";"}          // opções do pandas.read_csv (aqui: separador ;)
 }
 ```
 
-(JSON does not allow `//` comments; they are here only to explain.)
+(Comentários `//` não são permitidos em JSON; eles estão aqui só para explicar.)
 
-- **`label_meanings`** is what the LLM sees in the prompt; it answers with the code:
+- **`label_meanings`** é o que a LLM vê no prompt; ela responde com o código:
   ```
   - 0: financeiro
   - 1: suporte técnico
   - 2: comercial
   ```
-- **Label column:** it may hold the class **name** (as in this example, case-insensitive) or the **code** (`0`, `1`, `2`). Both are converted to the code. A value outside `label_meanings` makes loading fail and lists those values.
-- **No ground truth?** Use `"label_column": null`. The valid classes come from `label_meanings` and accuracy metrics are skipped.
-- **CSV exported from Excel** with broken accents: `"read_kwargs": {"sep": ";", "encoding": "latin-1"}`.
-- Accepted formats: `.csv`, `.tsv`, `.parquet`, `.json`, `.jsonl`, `.xlsx`, `.xls`.
+- **Coluna de rótulo:** pode ter o **nome** da classe (como neste exemplo, sem diferenciar maiúsculas) ou o **código** (`0`, `1`, `2`). Os dois formatos são convertidos para o código. Um valor que não está em `label_meanings` faz o carregamento falhar e lista esses valores.
+- **Sem ground truth?** Use `"label_column": null`. As classes válidas saem de `label_meanings` e as métricas de acurácia são puladas.
+- **CSV exportado do Excel** com acentos quebrados: `"read_kwargs": {"sep": ";", "encoding": "latin-1"}`.
+- Formatos aceitos: `.csv`, `.tsv`, `.parquet`, `.json`, `.jsonl`, `.xlsx`, `.xls`.
 
-## Running the annotation
+## Rodando a anotação
 
-The ready-made experiments are in `src/api/experiments/annotation/general_dataset/` (`basico.json`, `completo.json`, `few_shot.json`, `custom_prompt.json`). The only field that differs from a Hugging Face dataset is `"dataset_name": "exemplo_tickets"`.
+Os experimentos prontos estão em `src/api/experiments/annotation/general_dataset/` (`basico.json`, `completo.json`, `few_shot.json`, `custom_prompt.json`). O único campo que muda em relação a um dataset do Hugging Face é `"dataset_name": "exemplo_tickets"`.
 
-**Script:** in `src/run_annotation.py`, set
+**Script:** em `src/run_annotation.py`, defina
 ```python
 run_type = "dataset"
 experiment = "general_dataset/basico"
 ```
-and run `poetry run python -m src.run_annotation`.
+e rode `poetry run python -m src.run_annotation`.
 
-**API:** `POST /annotation/` with the JSON content as body. In Docker, change `cache.dir` and `results.dir` to `/app/data/.cache` and `/app/data/results`; the dataset is already at `/app/data/datasets` through the mounted volume.
+**API:** faça `POST /annotation/` com o conteúdo do JSON no corpo. No Docker, troque `cache.dir` e `results.dir` para `/app/data/.cache` e `/app/data/results`; o dataset já está em `/app/data/datasets` pelo volume montado.
 
-Results are written to `data/results/exemplo_tickets/<date>/annotations.csv`, with metrics against the `classe` column.
+Os resultados saem em `data/results/exemplo_tickets/<date>/annotations.csv`, com as métricas contra a coluna `classe`.
 
-For binary annotation (one yes/no question per class), see `src/api/experiments/binary_annotation/exemplo_tickets.json`, which uses `class_prompts.json`.
+Para a anotação binária (uma pergunta sim/não por classe), veja `src/api/experiments/binary_annotation/exemplo_tickets.json`, que usa o `class_prompts.json`.
 
-## Fine-tuning and two-phase annotation
+## Fine-tuning e anotação em duas fases
 
-These flows look for `train_fold_{k}` and `test_fold_{k}` in the folder. Folds are discovered in sequence (0, 1, ...) until one is missing. This example has 2 stratified folds: each `test_fold` has 5 texts per class, and the `train_fold` with the same k has the other 15.
+Esses fluxos procuram `train_fold_{k}` e `test_fold_{k}` na pasta. Os folds são descobertos em sequência (0, 1, ...) até faltar um. Este exemplo tem 2 folds estratificados: cada `test_fold` tem 5 textos por classe, e o `train_fold` do mesmo k tem os outros 15.
 
-- The fold texts must be **identical** to those in `data.csv`, because they are aligned by the text hash.
-- If the experiment asks for `train_fold_0.parquet`, the folder may have `train_fold_0.csv`: the same name with any accepted extension works.
-- Without folds, annotation works normally, but fine-tuning has nothing to train on.
+- Os textos dos folds precisam ser **idênticos** aos de `data.csv`, porque o alinhamento é feito pelo hash do texto.
+- Se o experimento pedir `train_fold_0.parquet`, a pasta pode ter `train_fold_0.csv`: vale o mesmo nome com qualquer extensão aceita.
+- Sem folds, a anotação funciona normalmente, mas o fine-tuning não tem com o que treinar.
 
-After annotating, use `"dataset_name": "exemplo_tickets"` in the fine-tuning JSON (see `src/api/experiments/fine_tuning/local_job.json`).
+Depois de anotar, use `"dataset_name": "exemplo_tickets"` no JSON de fine-tuning (veja `src/api/experiments/fine_tuning/local_job.json`).
 
-## Registering your own dataset
+## Registrando seu próprio dataset
 
-1. Copy this folder under another name, e.g. `data/datasets/my_contracts/`.
-2. Add your files and adjust `text_column`, `label_column`, `label_meanings` and `prompt`.
-3. Check that it was recognized:
+1. Copie esta pasta com outro nome, ex.: `data/datasets/my_contracts/`.
+2. Coloque seus arquivos e ajuste `text_column`, `label_column`, `label_meanings` e `prompt`.
+3. Confira se foi reconhecido:
    ```python
    from src.utils.data_loader import load_hf_dataset
    from src.api.schemas.annotation_experiment.dataset import DatasetConfig
    texts, categories, gt = load_hf_dataset("my_contracts", "data/.cache", DatasetConfig())
    ```
-   or call `GET /datasets/` on the API.
-4. Use `"sample_size": 10` in the experiment for a quick first test.
+   ou chame `GET /datasets/` na API.
+4. Use `"sample_size": 10` no experimento para um primeiro teste rápido.
 
-The `data/` folder is in `.gitignore`, so proprietary data does not go into the repository. The only exception is this example, allowed in `.gitignore`. New datasets in `data/datasets/` are ignored automatically.
+A pasta `data/` está no `.gitignore`, então dados proprietários não vão para o repositório. A única exceção é este exemplo, liberado no `.gitignore`. Datasets novos em `data/datasets/` ficam ignorados automaticamente.

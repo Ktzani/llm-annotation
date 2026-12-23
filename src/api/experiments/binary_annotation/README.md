@@ -1,10 +1,10 @@
-# Binary annotation experiments
+# Experimentos de anotação binária
 
-Experiments for binary annotation: each model answers yes or no for each class. The full guide (class prompts, experiment fields, running, consensus, outputs and troubleshooting) is in [`docs/ANNOTATION.md`](../../../../docs/ANNOTATION.md#binary-annotation).
+Experimentos de anotação binária: cada modelo responde sim ou não para cada classe. O guia completo (prompts das classes, campos do experimento, execução, consenso, saídas e problemas comuns) está em [`docs/ANNOTATION.md`](../../../../docs/ANNOTATION.md#anotação-binária).
 
-| File | Purpose |
+| Arquivo | Para que serve |
 |---|---|
-| `exemplo_tickets.json` | 10 texts of the example dataset `exemplo_tickets`, with the prompts in `data/datasets/exemplo_tickets/class_prompts.json` |
-| `cenario_*.json` | one per scenario of a content-rating study (`data/datasets/CENARIO_*`, not in the repository), with `keep_columns: ["message_id"]` |
+| `exemplo_tickets.json` | 10 textos do dataset de exemplo `exemplo_tickets`, com os prompts de `data/datasets/exemplo_tickets/class_prompts.json` |
+| `cenario_*.json` | um por cenário de um estudo de classificação indicativa de conteúdo (`data/datasets/CENARIO_*`, fora do repositório), com `keep_columns: ["message_id"]` |
 
-Run: `POST /binary-annotation/` with the file's content as body, or set `mode = "binary"` and `experiment = "<file>"` (without `.json`) in `src/run_annotation.py`. Then run the consensus with `POST /binary-annotation/consensus`, or `mode = "binary"` in `src/run_consensus.py`.
+Para rodar: faça `POST /binary-annotation/` com o conteúdo do arquivo no corpo, ou defina `mode = "binary"` e `experiment = "<file>"` (sem `.json`) em `src/run_annotation.py`. Depois rode o consenso com `POST /binary-annotation/consensus`, ou com `mode = "binary"` em `src/run_consensus.py`.

@@ -1,25 +1,25 @@
 # Fine-tuning
 
-The fine-tuning pipeline trains a student classifier (RoBERTa-base by default) on LLM annotations with cross-validation on the dataset's folds, and evaluates it on the benchmark labels of each held-out fold. The training target can be the majority label, the distribution of votes or one of several controls.
+O pipeline de fine-tuning treina um classificador estudante (RoBERTa-base por padrão) com as anotações das LLMs, em validação cruzada sobre os folds do dataset, e o avalia nos rótulos do benchmark de cada fold de teste. O alvo de treino pode ser o rótulo majoritário, a distribuição de votos ou um entre vários controles.
 
-Code: `src/systems/fine_tune_system/`. Entry point: `src/run_fine_tunning.py`. Schemas: `src/api/schemas/fine_tuning/`.
+Código: `src/systems/fine_tune_system/`. Ponto de entrada: `src/run_fine_tunning.py`. Schemas: `src/api/schemas/fine_tuning/`.
 
-## Contents
+## Conteúdo
 
-- [Running](#running)
-- [Experiment files](#experiment-files)
-- [Training targets](#training-targets)
-- [What the pipeline does](#what-the-pipeline-does)
-- [Outputs](#outputs)
-- [Instance selection](#instance-selection)
-- [Evaluation and comparison modules](#evaluation-and-comparison-modules)
-- [Statistics](#statistics)
+- [Execução](#execução)
+- [Arquivos de experimento](#arquivos-de-experimento)
+- [Alvos de treino](#alvos-de-treino)
+- [O que o pipeline faz](#o-que-o-pipeline-faz)
+- [Saídas](#saídas)
+- [Seleção de instâncias](#seleção-de-instâncias)
+- [Módulos de avaliação e comparação](#módulos-de-avaliação-e-comparação)
+- [Estatística](#estatística)
 
-## Running
+## Execução
 
-Fine-tuning needs CUDA; cross-validation refuses to start without it.
+O fine-tuning precisa de CUDA; a validação cruzada se recusa a começar sem ela.
 
-Script: set `job` in `src/run_fine_tunning.py` to a file under `src/api/experiments/fine_tuning/`, without `.json`, then run:
+Script: defina `job` em `src/run_fine_tunning.py` com um arquivo de `src/api/experiments/fine_tuning/`, sem o `.json`, e rode:
 
 ```python
 job = "final_experiments/02_books_regime_soft_labels_seed43"
@@ -29,9 +29,9 @@ job = "final_experiments/02_books_regime_soft_labels_seed43"
 poetry run python -m src.run_fine_tunning
 ```
 
-API: `POST /fine-tuning/` with the same JSON. The job enters the same queue as the annotations and waits for any job ahead of it, since jobs run one at a time (see [API](API.md#job-queue)). Before it starts, the worker unloads any Ollama models from GPU memory. Training runs in a child process of the worker, and `POST /fine-tuning/{id}/cancel` kills it and frees the GPU.
+API: `POST /fine-tuning/` com o mesmo JSON. O job entra na mesma fila das anotações e espera os jobs que estiverem à frente, já que os jobs rodam um de cada vez (veja [API](API.md#fila-de-jobs)). Antes de começar, o worker descarrega da memória da GPU os modelos do Ollama que estiverem carregados. O treino roda em um processo filho do worker, e `POST /fine-tuning/{id}/cancel` encerra esse processo e libera a GPU.
 
-## Experiment files
+## Arquivos de experimento
 
 ```json
 {
@@ -54,97 +54,97 @@ API: `POST /fine-tuning/` with the same JSON. The job enters the same queue as t
 }
 ```
 
-| Key | Meaning |
+| Chave | Significado |
 |---|---|
-| `dataset.specific_date` | annotation run folder whose consensus is used; `"latest"` takes the most recently modified one, so pin the date |
-| `model_name` | any Hugging Face sequence-classification checkpoint |
-| `run_type` | `cross-validation` (all folds) or `single` (a quick test) |
-| `training_mode` | the training target; see below |
-| `hyperparams` | learning rate, epochs, batch sizes, weight decay, max length, seed |
-| `instance_selection` | optional BiO-IS before training. **Enabled by default in the schema**: set `"enabled": false` unless you want it |
-| `max_parallel_folds` | folds trained at once, as separate processes on the same GPU |
-| `run_name` | output folder name |
-| `resume_from` | an existing run folder to resume from its last checkpoints |
+| `dataset.specific_date` | pasta da execução de anotação cujo consenso é usado; `"latest"` pega a modificada mais recentemente, então fixe a data |
+| `model_name` | qualquer checkpoint de classificação de sequências do Hugging Face |
+| `run_type` | `cross-validation` (todos os folds) ou `single` (um teste rápido) |
+| `training_mode` | o alvo de treino; veja abaixo |
+| `hyperparams` | taxa de aprendizado, épocas, tamanhos de batch, weight decay, comprimento máximo, semente |
+| `instance_selection` | BiO-IS opcional antes do treino. **Vem ativado por padrão no schema**: defina `"enabled": false`, a menos que queira usá-lo |
+| `max_parallel_folds` | folds treinados ao mesmo tempo, como processos separados na mesma GPU |
+| `run_name` | nome da pasta de saída |
+| `resume_from` | uma pasta de execução existente, para retomar a partir dos últimos checkpoints |
 
-Schema defaults: learning rate 5e-5, 20 epochs, batch sizes 32 and 64, weight decay 0.01, max length 256, seed 42, 4 parallel folds. The paper uses batch sizes 64 and 128 and 5 parallel folds.
+Padrões do schema: taxa de aprendizado 5e-5, 20 épocas, tamanhos de batch 32 e 64, weight decay 0,01, comprimento máximo 256, semente 42, 4 folds em paralelo. O artigo usa tamanhos de batch 64 e 128 e 5 folds em paralelo.
 
-## Training targets
+## Alvos de treino
 
-| `training_mode` | Paper name | Target for each training text |
+| `training_mode` | Nome no artigo | Alvo de cada texto de treino |
 |---|---|---|
-| `aggregated` | Majority | the majority label (`resolved_annotation`) |
-| `soft_labels` | Votes | the distribution of valid votes, e.g. 2/3 and 1/3 for a split vote |
-| `label_smoothing` | Smooth | split votes: 2/3 on the majority, the remaining 1/3 spread evenly over the other classes |
-| `shuffled_minority` | Random | split votes: the 1/3 goes to a random class other than the majority, drawn per text |
-| `permuted_minority` | Permuted | split votes: the dissenting labels are permuted among the training texts of the same block (same majority label and same dissenting model), within each fold |
-| `aggregated_replicated` | not in the paper | the majority label repeated three times, to match the size of `perspectivism` |
-| `perspectivism` | not in the paper | one training row per model vote |
+| `aggregated` | Majority | o rótulo majoritário (`resolved_annotation`) |
+| `soft_labels` | Votes | a distribuição dos votos válidos, por exemplo 2/3 e 1/3 em um voto dividido |
+| `label_smoothing` | Smooth | votos divididos: 2/3 na classe majoritária e o 1/3 restante repartido igualmente entre as outras classes |
+| `shuffled_minority` | Random | votos divididos: o 1/3 vai para uma classe aleatória diferente da majoritária, sorteada por texto |
+| `permuted_minority` | Permuted | votos divididos: os rótulos discordantes são permutados entre os textos de treino do mesmo bloco (mesmo rótulo majoritário e mesmo modelo discordante), dentro de cada fold |
+| `aggregated_replicated` | fora do artigo | o rótulo majoritário repetido três vezes, para igualar o tamanho de `perspectivism` |
+| `perspectivism` | fora do artigo | uma linha de treino por voto de modelo |
 
-- Unanimous texts keep a one-hot target in every mode.
-- Soft targets are trained with cross-entropy against the target distribution (`SoftLabelTrainer`). Hard targets use the standard Hugging Face loss.
-- The random draws are seeded by the run seed: Random by text, Permuted by fold and block. Their mappings are saved in the run folder (`shuffled_minority_mapping.csv`, `permuted_minority_mapping/fold_k.csv`).
+- Textos unânimes mantêm um alvo one-hot em todos os regimes.
+- Alvos suaves (soft) são treinados com entropia cruzada contra a distribuição-alvo (`SoftLabelTrainer`). Alvos rígidos (hard) usam a loss padrão do Hugging Face.
+- Os sorteios usam a semente da execução: no Random, por texto; no Permuted, por fold e bloco. Os mapeamentos ficam salvos na pasta da execução (`shuffled_minority_mapping.csv`, `permuted_minority_mapping/fold_k.csv`).
 
-The builders are in `src/systems/llm_annotation_system/soft_labels/`.
+O código que monta esses alvos fica em `src/systems/llm_annotation_system/soft_labels/`.
 
-## What the pipeline does
+## O que o pipeline faz
 
 `FineTuningPipeline.run()` (`pipeline.py`):
 
-1. Loads `consensus/dataset_consenso.csv` from the annotation run, computing it if missing.
-2. Removes texts with any invalid vote, the texts in `consensus/problematic_cases.csv` and, for Majority, texts with an invalid majority. In the paper this leaves 32,617 training-eligible texts in Books and 36,868 in DBLP.
-3. Loads the folds (`train_fold_k`, `test_fold_k`) until one is missing.
-4. Optionally applies instance selection.
-5. For each fold:
-   - the training set is the eligible annotated texts in the training fold, with LLM-derived targets;
-   - the test set is the full test fold with **benchmark labels**, including texts with invalid or all-distinct votes;
-   - every test text whose `text_id` also appears in the training set is removed;
-   - the model is trained, evaluated after each epoch, and the checkpoint with the best macro-F1 is kept.
-6. Computes metrics by agreement stratum, saves the results and deletes checkpoint weights, keeping only their JSON files.
+1. Carrega `consensus/dataset_consenso.csv` da execução de anotação e o calcula se ele não existir.
+2. Remove os textos com algum voto inválido, os textos de `consensus/problematic_cases.csv` e, no Majority, os textos com maioria inválida. No artigo, sobram 32.617 textos elegíveis para treino em Books e 36.868 em DBLP.
+3. Carrega os folds (`train_fold_k`, `test_fold_k`) até faltar um.
+4. Aplica a seleção de instâncias, se estiver ativada.
+5. Para cada fold:
+   - o conjunto de treino são os textos anotados elegíveis do fold de treino, com alvos derivados das LLMs;
+   - o conjunto de teste é o fold de teste completo, com os **rótulos do benchmark**, incluindo textos com votos inválidos ou todos diferentes;
+   - todo texto de teste cujo `text_id` também aparece no conjunto de treino é removido;
+   - o modelo é treinado e avaliado ao fim de cada época, e fica o checkpoint com o melhor macro-F1.
+6. Calcula as métricas por estrato de concordância, salva os resultados e apaga os pesos dos checkpoints, mantendo só os arquivos JSON.
 
-Within a fold and seed, all targets share the starting checkpoint, documents and hyperparameters. The seed sets the Trainer seed (initialization and data order) and the random draws of Random and Permuted. The folds are fixed by the dataset.
+Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inicial, os documentos e os hiperparâmetros. A semente define a seed do Trainer (inicialização e ordem dos dados) e os sorteios do Random e do Permuted. Os folds são fixos, definidos pelo dataset.
 
-## Outputs
+## Saídas
 
-`<results_dir>/<dataset>/<date>/finetuning/v<N>_<run_name>/`, where N grows with each run of the same annotation, e.g. `v14_roberta-base_regime-soft-labels_seed43`:
+`<results_dir>/<dataset>/<date>/finetuning/v<N>_<run_name>/`, onde N cresce a cada execução sobre a mesma anotação, por exemplo `v14_roberta-base_regime-soft-labels_seed43`:
 
-- `config.json`: the full request.
-- `training_data_summary.json`: annotated and kept texts.
+- `config.json`: a requisição completa.
+- `training_data_summary.json`: textos anotados e mantidos.
 - `<model>[_<training_mode>]_fine_tuning_results.json`:
-  - per fold, the best epoch's `eval_accuracy`, `eval_f1_macro`, `eval_ece`, `eval_brier` and `eval_loss`;
-  - `cv`, with mean and standard deviation;
+  - por fold, `eval_accuracy`, `eval_f1_macro`, `eval_ece`, `eval_brier` e `eval_loss` da melhor época;
+  - `cv`, com média e desvio padrão;
   - `calibration_by_agreement`.
-- `calibration_by_agreement.json`: macro-F1, accuracy, ECE and Brier per fold for the strata `3x0`, `2x1`, `1x1x1` and `voto_invalido`.
-- `<model>/fold_<k>/predictions.csv`: one row per test text, with `text_id`, `label` (benchmark label) and `prob_0` … `prob_{K-1}`.
-- `<model>/fold_<k>/checkpoint-*/`: `config.json` and `trainer_state.json` of the best and last checkpoints.
-- The Random and Permuted mappings, when applicable.
+- `calibration_by_agreement.json`: macro-F1, acurácia, ECE e Brier por fold nos estratos `3x0`, `2x1`, `1x1x1` e `voto_invalido`.
+- `<model>/fold_<k>/predictions.csv`: uma linha por texto de teste, com `text_id`, `label` (rótulo do benchmark) e `prob_0` … `prob_{K-1}`.
+- `<model>/fold_<k>/checkpoint-*/`: `config.json` e `trainer_state.json` do melhor e do último checkpoint.
+- Os mapeamentos do Random e do Permuted, quando se aplicam.
 
-Without `run_name`, the folder is named `<model>_<training_mode>[_<selection method>][_single]`.
+Sem `run_name`, a pasta se chama `<model>_<training_mode>[_<selection method>][_single]`.
 
-## Instance selection
+## Seleção de instâncias
 
-With `instance_selection.enabled`, BiO-IS filters each training fold before training (see [Annotation](ANNOTATION.md#instance-selection-bio-is)). `instance_selection.sweep` (`{"param": "beta", "values": [...]}`) trains one model per value and writes `curve.csv`.
+Com `instance_selection.enabled`, o BiO-IS filtra cada fold de treino antes do treino (veja [Anotação](ANNOTATION.md#seleção-de-instâncias-bio-is)). `instance_selection.sweep` (`{"param": "beta", "values": [...]}`) treina um modelo por valor e grava `curve.csv`.
 
-## Evaluation and comparison modules
+## Módulos de avaliação e comparação
 
 `src/systems/fine_tune_system/evaluation/`:
 
-| Module | Purpose |
+| Módulo | Função |
 |---|---|
-| `regime_comparison.py` | finds the runs of each target for a dataset and seed (`locate_runs`: highest `vN` per target, seed read from `config.json`) and compares them paired by fold |
-| `paired_comparator.py` | paired statistics (see below) |
-| `seed_contrasts.py` | target contrasts per seed and fold, consolidated by averaging seeds within each fold |
-| `split_vote_outcomes.py` | top-1, top-2 and probabilities on split-vote test texts, grouped by whether the benchmark label is the majority, the dissenting label or neither |
-| `dissent_ranking.py` | the within-block pairing test: AUROC of log p(c) − log p(c′) between texts whose dissenting labels differ, within blocks of the same majority label and dissenting model |
-| `top2_interaction.py` | exploratory top-2 interaction between groups |
-| `disagreement_structure.py` | majority, minority, dissenting model and stratum of each text |
-| `supervision_comparison.py` | benchmark labels versus LLM labels, with and without BiO-IS |
+| `regime_comparison.py` | encontra as execuções de cada alvo para um dataset e uma semente (`locate_runs`: o maior `vN` por alvo, com a semente lida do `config.json`) e as compara pareadas por fold |
+| `paired_comparator.py` | estatística pareada (veja abaixo) |
+| `seed_contrasts.py` | contrastes entre alvos por semente e fold, consolidados pela média das sementes dentro de cada fold |
+| `split_vote_outcomes.py` | top-1, top-2 e probabilidades nos textos de teste com voto dividido, agrupados conforme o rótulo do benchmark seja o majoritário, o discordante ou nenhum dos dois |
+| `dissent_ranking.py` | o teste de pareamento dentro do bloco: AUROC de log p(c) − log p(c′) entre textos cujos rótulos discordantes diferem, dentro de blocos com o mesmo rótulo majoritário e o mesmo modelo discordante |
+| `top2_interaction.py` | interação exploratória no top-2 entre grupos |
+| `disagreement_structure.py` | maioria, minoria, modelo discordante e estrato de cada texto |
+| `supervision_comparison.py` | rótulos do benchmark versus rótulos das LLMs, com e sem BiO-IS |
 
-`src/systems/fine_tune_system/training/calibration.py` defines ECE (15 equal-width bins on the top probability) and the multiclass Brier score.
+`src/systems/fine_tune_system/training/calibration.py` define o ECE (15 bins de mesma largura sobre a maior probabilidade) e o Brier score multiclasse.
 
-## Statistics
+## Estatística
 
-The test fold is the unit of analysis.
+O fold de teste é a unidade de análise.
 
-- **Paired difference:** targets are compared on the same test texts within each seed and fold. Seeds are averaged within fold, and the ten fold differences are the sample.
-- **Corrected t test:** the standard error uses the Nadeau–Bengio correction for overlapping training sets, s·√(1/10 + 1/9), with nine degrees of freedom (`PairedSystemComparator.corrected_diff`).
-- **Multiplicity:** Bonferroni and Benjamini–Hochberg are available in `PairedSystemComparator`. The paper applies Holm to its six planned tests and Bonferroni-adjusted intervals across the two collections for exploratory contrasts; both are computed in `src/notebooks/mq/resultados_acl.ipynb`.
+- **Diferença pareada:** os alvos são comparados nos mesmos textos de teste dentro de cada semente e fold. Tira-se a média das sementes dentro de cada fold, e as dez diferenças por fold formam a amostra.
+- **Teste t corrigido:** o erro padrão usa a correção de Nadeau–Bengio para conjuntos de treino sobrepostos, s·√(1/10 + 1/9), com nove graus de liberdade (`PairedSystemComparator.corrected_diff`).
+- **Multiplicidade:** Bonferroni e Benjamini–Hochberg estão disponíveis no `PairedSystemComparator`. O artigo aplica Holm aos seus seis testes planejados e, nos contrastes exploratórios, intervalos ajustados por Bonferroni entre as duas coleções; ambos são calculados em `src/notebooks/mq/resultados_acl.ipynb`.
