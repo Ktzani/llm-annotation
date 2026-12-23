@@ -6,14 +6,13 @@ Um framework para rotular textos com várias LLMs abertas, estudar onde elas dis
 
 ## O que faz
 
-```
- dataset ──► anotação com LLMs ──► consenso ──► fine-tuning ──► análises
- (HF Hub     (Ollama, HF,          (maioria,    (RoBERTa com    (testes pareados,
-  ou local)   Groq; N votos         padrões de   maioria, votos  top-k, AUROC de
-              por texto)            voto,        ou controles)   pareamento,
-                                    concordância)                calibração)
-                                      │
-                                      └──► validação humana (às cegas, app web em rodadas)
+```mermaid
+flowchart LR
+    data["Dataset<br/>HF Hub ou local"] --> ann["Anotação com LLMs<br/>Ollama, HF, Groq<br/>N votos por texto"]
+    ann --> cons["Consenso<br/>maioria, padrões de voto,<br/>concordância"]
+    cons --> ft["Fine-tuning<br/>RoBERTa com maioria,<br/>votos ou controles"]
+    ft --> an["Análises<br/>testes pareados, top-k,<br/>AUROC de pareamento, calibração"]
+    cons --> hv["Validação humana<br/>às cegas, app web em rodadas"]
 ```
 
 - **Anotação:** qualquer número de LLMs rotula cada texto em zero-shot ou few-shot, via Ollama, pesos locais do Hugging Face, Hugging Face Inference API ou Groq. As respostas são convertidas em índices de classe, e as respostas inválidas ficam como `-1`. As execuções salvam checkpoints e podem ser retomadas.
@@ -77,24 +76,25 @@ Rode qualquer um deles com `poetry run python -m src.<script>`. Os mesmos pipeli
 ## Estrutura do repositório
 
 ```
-src/
-  run_*.py                      pontos de entrada
-  config/                       modelos, prompts, datasets, consenso, filtro de classes, BiO-IS, validação humana
-  systems/
-    llm_annotation_system/      anotação, extração das respostas, cache, consenso, distribuições de votos
-    class_filter_system/        anotação em duas fases
-    instance_selection_system/  BiO-IS
-    fine_tune_system/           treino, calibração, módulos de avaliação e comparação
-    human_validation_system/    amostragem, estimação, saídas e o app web
-  api/                          servidor FastAPI, fila de jobs e worker, schemas, services
-    experiments/                arquivos JSON de experimento (annotation, binary_annotation, consensus, fine_tuning)
-  notebooks/                    notebooks de análise (mq/ guarda as análises dos resultados)
-  utils/                        carregamento de dados, ids dos textos, datasets locais, utilitários
-scripts/                        análises avulsas e a configuração de pods e máquinas com GPU
-tests/                          testes (validação humana, fila de jobs, anotação binária)
-docker/                         imagem de GPU, imagem da validação humana, arquivos compose
-data/                           datasets, cache e resultados (ignorados pelo git, exceto um dataset de exemplo)
-docs/                           documentação
+.
+├── src/
+│   ├── run_*.py                       # pontos de entrada
+│   ├── config/                        # configurações: modelos, prompts, datasets
+│   ├── systems/
+│   │   ├── llm_annotation_system/     # anotação, consenso, distribuição de votos
+│   │   ├── class_filter_system/       # anotação em duas fases
+│   │   ├── instance_selection_system/ # BiO-IS
+│   │   ├── fine_tune_system/          # treino, calibração, avaliação e comparação
+│   │   └── human_validation_system/   # amostragem, estimação, saídas e o app web
+│   ├── api/                           # servidor FastAPI, fila de jobs e worker
+│   │   └── experiments/               # arquivos JSON dos experimentos
+│   ├── notebooks/                     # notebooks de análise (mq/: resultados)
+│   └── utils/                         # carga de dados, text ids, datasets locais
+├── scripts/                           # análises avulsas e preparo de máquinas de GPU
+├── tests/                             # validação humana, fila de jobs, anotação binária
+├── docker/                            # imagens de GPU e da validação humana, compose
+├── data/                              # datasets, cache, resultados (maioria fora do git)
+└── docs/                              # documentação
 ```
 
 ## Requisitos
