@@ -13,7 +13,6 @@ from loguru import logger
 from src.config.datasets_collected import LABEL_MEANINGS
 from src.config.human_validation import (
     CLASS_DEFINITIONS,
-    EVALUATOR_NAMES,
     EXAMPLE_MAX_CHARS,
     GUIDE_NOTES,
     INSUFFICIENT_INFO_OPTION,
@@ -253,7 +252,7 @@ class RoundController:
             "fechada_em": info["fechada_em"],
             "duracao_segundos": info["duracao_segundos"],
             "progresso": progress,
-            "nomes": {e: EVALUATOR_NAMES.get(e, e) for e in progress},
+            "nomes": {e: self.settings.evaluator_name(e) for e in progress},
             "pode_fechar": state == "aberta" and complete,
             "pode_iniciar": state == "fechada" and not (result and result["todos_pararam"]),
             "proxima_automatica": self.automation()[self.AUTO_NEXT_KEY],

@@ -131,6 +131,9 @@ HV_EVALUATOR_DBLP_1_CODE=<code>
 HV_EVALUATOR_DBLP_2_CODE=<code>
 HV_EVALUATOR_DBLP_3_CODE=<code>
 
+# Optional: reader names, shown only on the administrator screen
+# HV_EVALUATOR_BOOKS_1_NAME=<name>
+
 # Docker or server only (locally they come from run_human_validation.py)
 HV_EXPERIMENT_BOOKS=<annotation-run-date>
 HV_EXPERIMENT_DBLP=<annotation-run-date>
@@ -143,6 +146,7 @@ HV_RESULTS_DIR=/app/data/results
 | `HV_RESULTS_DIR` | `data/results` | root of the annotation results |
 | `HV_ADMIN_CODE` | required | administrator code |
 | `HV_EVALUATOR_<LOGIN>_CODE` | required | one code per reader login |
+| `HV_EVALUATOR_<LOGIN>_NAME` | the login | reader name, shown only on the administrator screen; names are kept out of the repository |
 | `HV_DB_PATH` | `<parent of results>/validacao_humana/validacao_humana.db` | SQLite file |
 | `HV_INCREMENT_SIZE` | 10 | per-group increment |
 | `HV_NOTIFY_EMAIL` | none | who receives the round-closed email |

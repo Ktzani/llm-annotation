@@ -74,11 +74,7 @@ EVALUATORS_BY_DATASET = {
     "books": ["books_1", "books_2", "books_3"],
     "dblp": ["dblp_1", "dblp_2", "dblp_3"],
 }
-# Quem é quem: aparece só na tela do administrador
-EVALUATOR_NAMES = {
-    "books_1": "Serufo", "books_2": "Botelho", "books_3": "Gestefane",
-    "dblp_1": "Kenia", "dblp_2": "Liziane", "dblp_3": "Luciano",
-}
+# Quem é quem (só na tela do administrador): HV_EVALUATOR_<LOGIN>_NAME no .env; sem ela aparece o login
 # Todos os avaliadores (login e códigos de acesso)
 EVALUATORS = [name for names in EVALUATORS_BY_DATASET.values() for name in names]
 
