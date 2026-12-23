@@ -24,15 +24,14 @@ async def run_fine_tuning_background(
     job_id: str,
     config: FineTuningRequest,
 ) -> None:
-    # Processo separado: o treino não trava a API e o cancelamento mata o processo (libera a GPU)
+    # Processo separado: o treino não trava o worker e o cancelamento mata o processo (libera a GPU)
+    update = lambda **fields: fine_tuning_jobs.update(job_id, **fields)
     process = JobProcess(run_fine_tuning_job, config)
     run_info: dict = {}
     results: dict = {}
 
     try:
-        fine_tuning_jobs[job_id].status = "running"
-        fine_tuning_jobs[job_id].started_at = datetime.now()
-        fine_tuning_jobs[job_id].message = "Inicializando pipeline de fine-tuning..."
+        update(status="running", started_at=datetime.now(), message="Inicializando pipeline de fine-tuning...")
 
         logger.info(
             f"[{job_id}] Iniciando fine-tuning — dataset={config.dataset.dataset_name}, "
@@ -42,47 +41,47 @@ async def run_fine_tuning_background(
 
         process.start()
 
-        fine_tuning_jobs[job_id].progress = 0.1
-        fine_tuning_jobs[job_id].message = "Processo de fine-tuning iniciado. Carregando dados..."
+        update(progress=0.1, message="Processo de fine-tuning iniciado. Carregando dados...")
 
         async for kind, payload in process.messages():
             if kind == "progress":
                 run_info = payload
-                fine_tuning_jobs[job_id].progress = 0.2
-                fine_tuning_jobs[job_id].message = f"Pipeline criado ({run_info['run_name']}). Executando run_type='{config.run_type}'..."
+                update(
+                    progress=0.2,
+                    message=f"Pipeline criado ({run_info['run_name']}). Executando run_type='{config.run_type}'...",
+                )
             else:
                 results = payload
 
-        fine_tuning_jobs[job_id].status = "completed"
-        fine_tuning_jobs[job_id].completed_at = datetime.now()
-        fine_tuning_jobs[job_id].progress = 1.0
-        fine_tuning_jobs[job_id].message = "Fine-tuning concluído com sucesso"
-        fine_tuning_jobs[job_id].results = {
-            "dataset_name": config.dataset.dataset_name,
-            "run_name": run_info.get("run_name"),
-            "output_dir": run_info.get("output_dir"),
-            "model_name": config.model_name,
-            "run_type": config.run_type,
-            "max_parallel_folds": config.max_parallel_folds,
-            "instance_selection": config.instance_selection.model_dump(),
-            "metrics": results,
-        }
+        update(
+            status="completed",
+            completed_at=datetime.now(),
+            progress=1.0,
+            message="Fine-tuning concluído com sucesso",
+            results={
+                "dataset_name": config.dataset.dataset_name,
+                "run_name": run_info.get("run_name"),
+                "output_dir": run_info.get("output_dir"),
+                "model_name": config.model_name,
+                "run_type": config.run_type,
+                "max_parallel_folds": config.max_parallel_folds,
+                "instance_selection": config.instance_selection.model_dump(),
+                "metrics": results,
+            },
+        )
 
         logger.success(f"[{job_id}] Fine-tuning concluído!")
 
     except asyncio.CancelledError:
         await process.kill()
         logger.warning(f"[{job_id}] Fine-tuning cancelado")
-        fine_tuning_jobs[job_id].status = "cancelled"
-        fine_tuning_jobs[job_id].completed_at = datetime.now()
-        fine_tuning_jobs[job_id].message = "Fine-tuning cancelado"
+        message = "Fine-tuning cancelado"
         if run_info:
-            fine_tuning_jobs[job_id].message += f" (arquivos parciais em {run_info['output_dir']})"
+            message += f" (arquivos parciais em {run_info['output_dir']}; para retomar: resume_from='{run_info['run_name']}')"
+        update(status="cancelled", completed_at=datetime.now(), message=message)
         raise
 
     except Exception as e:
         await process.kill()
         logger.exception(f"[{job_id}] Erro no fine-tuning: {e}")
-        fine_tuning_jobs[job_id].status = "failed"
-        fine_tuning_jobs[job_id].completed_at = datetime.now()
-        fine_tuning_jobs[job_id].message = f"Erro: {str(e)}"
+        update(status="failed", completed_at=datetime.now(), message=f"Erro: {str(e)}")

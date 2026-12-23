@@ -52,3 +52,20 @@ Acompanhar:
 LIMPAR OS MODELOS BAIXADOS (forca re-download)
 ==================================================================
 docker volume rm llm-annotation_ollama_models
+
+==================================================================
+FILA DE JOBS (REDIS)
+==================================================================
+O compose sobe um serviço `redis` por projeto (-p gpu1, -p gpu2) e o
+entrypoint sobe o worker (python -m src.api.worker) no container da API.
+Anotações e fine-tunings enviados à API entram numa fila única e rodam
+UM POR VEZ. A fila e o histórico ficam no volume <projeto>_redis_data.
+
+Depois de atualizar o código, rebuild (o pacote redis entrou no pyproject):
+docker build -f docker/Dockerfile -t llm-annotation:latest .
+
+Ver a fila:
+curl -s localhost:8000/queue/
+
+Fila mista (anotação + fine-tuning): suba com ENABLE_ANNOTATION=1. O
+worker descarrega os modelos do Ollama da VRAM antes de cada fine-tuning.

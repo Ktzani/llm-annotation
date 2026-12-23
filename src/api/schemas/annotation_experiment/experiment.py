@@ -148,7 +148,7 @@ class AnnotationStatus(BaseModel):
     status: str = Field(
         description=(
             "Estado atual da anotação. "
-            "Valores possíveis: 'pending', 'running', 'cancelling', 'cancelled', 'completed', 'failed'."
+            "Valores possíveis: 'queued', 'running', 'cancelling', 'cancelled', 'completed', 'failed'."
         )
     )
 

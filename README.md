@@ -123,7 +123,9 @@ poetry run python run_fine_tunning.py
 ### Iniciar API REST
 
 ```bash
-poetry run uvicorn src.api.server:app --reload
+redis-server                                      # fila e status dos jobs
+poetry run python -m src.api.worker               # executa os jobs da fila, um por vez
+poetry run uvicorn src.api.server:app --reload    # recebe e enfileira os jobs
 ```
 
 ### Notebook Jupyter
@@ -230,26 +232,37 @@ WARNING: 42 instâncias do teste aparecem no treino e foram removidas (data leak
 O projeto inclui um servidor FastAPI para gerenciar experimentos via HTTP.
 
 ```bash
+redis-server                                      # ou: docker run -d -p 6379:6379 redis:7-alpine
+poetry run python -m src.api.worker
 poetry run uvicorn src.api.server:app --reload
 # Docs: http://localhost:8000/docs
 ```
+
+**Fila de jobs:** anotações e fine-tunings entram numa fila única no Redis (`REDIS_URL`, padrão
+`redis://localhost:6379/0`) e o worker executa **um job por vez**, nunca dois juntos (uma trava no
+Redis impede um segundo worker de consumir a mesma fila). Dá para enviar vários experimentos de uma vez:
+cada um fica `queued` até o anterior terminar. O worker roda fora da API, então o `--reload` não
+interrompe o job em execução, e o status dos jobs sobrevive a reinícios. Antes de cada fine-tuning,
+o worker descarrega os modelos do Ollama da VRAM. O consenso (CPU) não passa pela fila.
 
 ### Endpoints
 
 | Método | Rota | Descrição |
 |--------|------|-----------|
-| POST | `/annotation` | Criar anotação |
+| POST | `/annotation` | Enfileirar anotação |
 | GET | `/annotation/{id}` | Status da anotação |
-| POST | `/annotation/{id}/cancel` | Cancelar anotação em execução |
-| POST | `/fine-tuning` | Iniciar job de fine-tuning |
+| POST | `/annotation/{id}/cancel` | Cancelar anotação (na fila ou em execução) |
+| POST | `/fine-tuning` | Enfileirar job de fine-tuning |
 | GET | `/fine-tuning/{id}` | Status do fine-tuning |
-| POST | `/fine-tuning/{id}/cancel` | Cancelar fine-tuning em execução |
+| POST | `/fine-tuning/{id}/cancel` | Cancelar fine-tuning (na fila ou em execução) |
+| GET | `/queue` | Job em execução, fila em ordem e se o worker está de pé |
 | POST | `/consensus` | Aplicar consenso sobre as anotações de um experimento |
 | GET | `/consensus/{id}` | Status do job de consenso |
 | GET | `/datasets` | Listar datasets disponíveis |
 | GET | `/health` | Health check |
 
-**Cancelamento:** o status passa por `cancelling` → `cancelled`, sem precisar reiniciar a API.
+**Cancelamento:** na fila, o job sai dela na hora (`cancelled`). Em execução, o status passa por
+`cancelling` → `cancelled` (o worker interrompe o job em até ~2 s), sem precisar reiniciar nada.
 - **Anotação:** as chamadas aos modelos são interrompidas (o Ollama para de gerar; os modelos
   continuam carregados na VRAM) e os textos já anotados são salvos no checkpoint. Na 2 fases,
   `results.resume_from` indica a execução para retomar via `class_filter.resume_from`.

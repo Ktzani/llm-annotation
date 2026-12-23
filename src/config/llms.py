@@ -275,6 +275,7 @@ LLM_CONFIGS = {
         "model_name": "deepseek-r1:8b",
         "description": "DeepSeek R1 8B - Raciocínio muito acima da média",
         "params": {},
+        "binary_params": {"reasoning": False},  # Só a anotação binária: thinking desligado (o multiclasse usa o padrão do modelo)
         "alternative_params": {
             "alt1": {"temperature": 0, "num_predict": 4096},
             "alt2": {"temperature": 0.5, "num_predict": 4096},  # mais criativo
@@ -384,6 +385,7 @@ LLM_CONFIGS = {
         "model_name": "qwen3:8b",
         "description": "Qwen 3 8B - Novo modelo com melhorias significativas",
         "params": {},
+        "binary_params": {"reasoning": False},  # Só a anotação binária: thinking desligado (o multiclasse usa o padrão do modelo)
         "alternative_params": {
             "alt1": {"temperature": 0.2, "num_predict": 4096},
             "alt2": {"temperature": 0.4, "num_predict": 4096},
