@@ -112,6 +112,7 @@ As análises usam o fold de teste como unidade: os contrastes são agregados pel
 | Can a student match votes to texts? | AUROC do pareamento dentro do bloco, cobertura, escolha em excesso | `evaluation/dissent_ranking.py` |
 | What changes in classification? | entradas e saídas no top-1 e no top-2, macro-F1, ECE e Brier por estrato | `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
 | Uncertainty and status of the evidence | diferenças pareadas por fold, consolidação das sementes, Holm sobre seis testes, interação exploratória | `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
+| Offering a second label selectively (Appendix F) | cobertura com um segundo rótulo nos 10% dos registros de teste em que a segunda escolha é mais provável, por 1.000 registros | `evaluation/second_label_budget.py` |
 
 Os caminhos da coluna Código são relativos a `src/systems/fine_tune_system/`, exceto os que começam com `src/` ou `scripts/`. O notebook chama esses módulos para cada semente em `SEEDS`.
 
