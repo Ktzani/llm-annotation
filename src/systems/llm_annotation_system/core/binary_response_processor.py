@@ -1,5 +1,5 @@
 """
-Binary Response Processor - Processa as respostas sim/não das LLMs
+Binary Response Processor - Processes the LLMs' yes/no answers
 """
 
 from typing import Optional
@@ -12,19 +12,19 @@ from src.systems.llm_annotation_system.core.response_processor import ResponsePr
 
 class BinaryResponseProcessor(ResponseProcessor):
     """
-    Processa respostas sim/não das LLMs
-    Responsabilidades: extrair a resposta (1 = sim, 0 = não, -1 = inválida), sua confiança e o P(sim)
+    Processes the LLMs' yes/no answers
+    Responsibilities: extract the answer (1 = yes, 0 = no, -1 = invalid), its confidence and P(yes)
     """
 
     YES = ("sim", "yes", "true", "verdadeiro", "s", "y", "1")
     NO = ("não", "nao", "no", "false", "falso", "n", "0")
 
-    # Raciocínio: tudo até o último fechamento e qualquer bloco aberto sem fechamento (cortado) fica de fora
+    # Reasoning: everything up to the last closing tag and any open block without a closing tag (cut off) is left out
     _THINK_CLOSE = re.compile(r"</(?:think|thinking|reasoning)>", re.IGNORECASE)
     _THINK_OPEN = re.compile(r"<(?:think|thinking|reasoning)>.*", re.DOTALL | re.IGNORECASE)
     _UNICODE_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
 
-    # Chave + separador + valor: {"resposta": "SIM"}, Resposta: SIM, **Resposta final:** NAO, a resposta é SIM
+    # Key + separator + value: {"resposta": "SIM"}, Resposta: SIM, **Resposta final:** NAO, a resposta é SIM
     _KEY_VALUE = (
         r"""(?<!\w)[\\"'“”*]*(?:KEYS)(?:[\s_]*final)?[\\"'“”*]*\s*(?::|=|é|is|->|→)"""
         r"""\s*[\\"'“”*]*\s*([^"'“”,;}\]\n\\]*)"""
@@ -34,16 +34,16 @@ class BinaryResponseProcessor(ResponseProcessor):
         _KEY_VALUE.replace("KEYS", "r[oó]tulo|label|decis[aã]o|veredito|verdict|resultado|result|classifica[cç][aã]o"),
         re.IGNORECASE,
     )
-    # Sem campo: só uma resposta curta e isolada no começo ("SIM", "**Não.**", "Sim, ...", "SIM - ...")
+    # No field: only a short, isolated answer at the start ("SIM", "**Não.**", "Sim, ...", "SIM - ...")
     _ALONE = re.compile(r"""^\W*(\w+)[ \t*_`"'“”.!?)\]}]*(?:$|[,;:\n—–-])""")
     _VALUE_TRIM = " \t*_`.!?\"'“”"
 
-    # Palavras inteiras procuradas nos logprobs (letras soltas casariam com pedaços de outros tokens)
+    # Whole words searched in the logprobs (single letters would match pieces of other tokens)
     _CONFIDENCE_WORDS = {1: ("yes", "sim", "true"), 0: ("no", "não", "nao", "false")}
 
     @classmethod
     def parse_answer(cls, response: Optional[str]) -> int:
-        """Resposta do campo de resposta (JSON ou "Resposta: X") ou, sem ele, uma resposta curta e isolada: 1, 0 ou -1"""
+        """Answer from the answer field (JSON or "Resposta: X") or, without it, a short isolated answer: 1, 0 or -1"""
         if response is None:
             return -1
 
@@ -60,20 +60,20 @@ class BinaryResponseProcessor(ResponseProcessor):
 
     @classmethod
     def _field_label(cls, text: str) -> Optional[int]:
-        """Rótulo pelos campos de resposta; None quando o texto não tem nenhum"""
+        """Label from the answer fields; None when the text has none"""
         labels = [cls._to_label(value) for value in cls._ANSWER_FIELD.findall(text)]
         if not labels:
-            # Outras chaves só valem com valor sim/não ("rotulo": "ABORTO" é só eco do rótulo)
+            # Other keys only count with a yes/no value ("rotulo": "ABORTO" is just an echo of the label)
             labels = [label for label in map(cls._to_label, cls._OTHER_FIELD.findall(text)) if label != -1]
         if not labels:
             return None
 
-        # Valores diferentes (ex.: o modelo repetiu o formato "SIM ou NAO") são ambíguos
+        # Different values (e.g. the model repeated the format "SIM ou NAO") are ambiguous
         return labels[0] if len(set(labels)) == 1 else -1
 
     @classmethod
     def _to_label(cls, token: str) -> int:
-        """sim/yes/true → 1, não/no/false → 0, outra coisa (ex.: "talvez", "N/A") → -1"""
+        """sim/yes/true → 1, não/no/false → 0, anything else (e.g. "talvez", "N/A") → -1"""
         token = token.strip(cls._VALUE_TRIM).lower()
         if token in cls.YES:
             return 1
@@ -91,7 +91,7 @@ class BinaryResponseProcessor(ResponseProcessor):
         return {"label": label, "confidence": confidence}
 
     def _answer_confidence(self, logprobs, label: int) -> Optional[float]:
-        """Probabilidade do token da resposta, ignorando o raciocínio (mesma lógica do ResponseProcessor)"""
+        """Probability of the answer token, ignoring the reasoning (same logic as ResponseProcessor)"""
         if not logprobs or label == -1:
             return None
 
@@ -117,7 +117,7 @@ class BinaryResponseProcessor(ResponseProcessor):
 
     @staticmethod
     def p_yes(label: int, confidence: Optional[float]) -> Optional[float]:
-        """P(sim) da resposta: a confiança do sim ou o complemento da confiança do não"""
+        """P(yes) of the answer: the confidence of the yes or the complement of the confidence of the no"""
         if confidence is None or label == -1:
             return None
         return confidence if label == 1 else 1.0 - confidence

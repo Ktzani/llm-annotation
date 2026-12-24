@@ -1,17 +1,17 @@
 """
-Estima um LIMITE INFERIOR do ruído de rótulo (ground-truth) por classe.
+Estimates a LOWER BOUND of the (ground-truth) label noise per class.
 
-Sinal: concordância UNÂNIME dos modelos independentes contra o GT. Usa as
-anotações do BASELINE (espaço completo de classes) — ali cada modelo viu TODAS
-as classes, inclusive a do GT, e ainda assim os N modelos escolheram, por
-unanimidade, a MESMA outra classe. A chance de N modelos de arquiteturas
-diferentes errarem juntos, na mesma classe, é baixa → forte indício de que o
-rótulo é que está errado.
+Signal: UNANIMOUS agreement of the independent models against the GT. Uses the
+BASELINE annotations (full class space) — there each model saw ALL
+the classes, including the GT one, and still the N models chose,
+unanimously, the SAME other class. The chance of N models with different
+architectures erring together, on the same class, is low → strong evidence
+that the label itself is wrong.
 
-É um LIMITE INFERIOR: casos de rótulo errado onde os modelos discordam entre si
-não são contados.
+It is a LOWER BOUND: wrong-label cases where the models disagree among themselves
+are not counted.
 
-Uso:
+Usage:
     python -m scripts.estimate_label_noise --dataset books
     python -m scripts.estimate_label_noise --dataset books --baseline <dir>
     python -m scripts.estimate_label_noise --dataset books --show history:romance:15
@@ -56,7 +56,7 @@ def main():
     print(f"Baseline: {baseline_dir}")
     print(f"Modelos ({len(models)}): {models} | textos: {len(df)}\n")
 
-    # unânime = todos os modelos concordam na mesma classe (!= -1)
+    # unanimous = all models agree on the same class (!= -1)
     preds = df[cons_cols].to_numpy()
     unanime_cls, is_unanime = [], []
     for row in preds:
@@ -69,7 +69,7 @@ def main():
     df["_unanime_cls"] = [int(x) for x in unanime_cls]
 
     gt = df["ground_truth"]
-    # discordância unânime = unânime numa classe != GT (e GT válido)
+    # unanimous disagreement = unanimous on a class != GT (and GT valid)
     disagree = df["_unanime"] & (df["_unanime_cls"] != gt) & (gt != -1)
 
     rows = []

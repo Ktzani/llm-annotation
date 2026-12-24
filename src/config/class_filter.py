@@ -1,17 +1,17 @@
 """
-Configuração do Filtro de Classes (Fase 1 da anotação em 2 fases).
+Class Filter configuration (Phase 1 of the 2-phase annotation).
 
-Um classificador leve, treinado nos dados anotados (nesta versão, o ground-truth
-do conjunto de treino), reduz o espaço de classes apresentado ao LLM: em vez de
-todas as classes, apenas as top-k mais prováveis por texto. O LLM permanece
-zero-shot — a única mudança é o tamanho da lista de classes.
+A lightweight classifier, trained on the annotated data (in this version, the ground truth
+of the training set), reduces the class space shown to the LLM: instead of
+all classes, only the top-k most likely ones per text. The LLM stays
+zero-shot — the only change is the size of the class list.
 
-Toda a supervisão vive aqui, no classificador. Nenhuma probabilidade, ranking ou
-exemplo rotulado é injetado no prompt.
+All supervision lives here, in the classifier. No probability, ranking or
+labeled example is injected into the prompt.
 """
 
 # -----------------------------------------------------------------------------
-# Estratégias de filtro de classes (plugáveis via factory.get_class_filter)
+# Class filter strategies (pluggable via factory.get_class_filter)
 # -----------------------------------------------------------------------------
 CLASS_FILTER_STRATEGIES = {
     "logistic_regression": {
@@ -20,30 +20,30 @@ CLASS_FILTER_STRATEGIES = {
             "prováveis por texto (predict_proba). Primeira implementação do "
             "filtro plugável."
         ),
-        # Hiperparâmetros do LogisticRegression (mesmos do classificador fraco do
-        # biO-IS, para consistência com o restante do repositório).
+        # LogisticRegression hyperparameters (same as the weak classifier of
+        # biO-IS, for consistency with the rest of the repository).
         "C": 1.0,
         "solver": "lbfgs",
         "max_iter": 1000,
     },
 }
 
-# Método padrão do filtro.
+# Default filter method.
 DEFAULT_CLASS_FILTER_METHOD = "logistic_regression"
 
-# k padrão (nº de classes candidatas apresentadas ao LLM na Fase 2).
+# Default k (no. of candidate classes shown to the LLM in Phase 2).
 DEFAULT_K = 3
 
-# k's varridos no relatório de recall@k (validação — não envolve o LLM).
+# k values swept in the recall@k report (validation — does not involve the LLM).
 DEFAULT_K_SWEEP = [2, 3, 4, 5]
 
-# Divisão interna do conjunto de treino (Fase 1): nº de pedaços e qual fica
-# held-out (o LLM anota esse pedaço; o classificador treina nos demais).
+# Internal split of the training set (Phase 1): no. of chunks and which one is
+# held out (the LLM annotates that chunk; the classifier trains on the others).
 DEFAULT_N_INNER_FOLDS = 5
 DEFAULT_HOLDOUT_FOLD_INDEX = 0
 
-# Padrão dos arquivos de fold externo no HF Hub (mesma convenção do fine-tuning).
+# Pattern of the outer fold files on the HF Hub (same convention as fine-tuning).
 DEFAULT_TRAIN_FOLD_PATTERN = "train_fold_{fold}.parquet"
 
-# Semente para reprodutibilidade (split interno e classificador).
+# Seed for reproducibility (internal split and classifier).
 RANDOM_STATE = 42

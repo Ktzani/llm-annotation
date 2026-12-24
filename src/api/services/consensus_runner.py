@@ -12,7 +12,7 @@ from src.systems.llm_annotation_system.consensus.pipeline import ConsensusConfig
 
 
 def _jsonify(obj: Any) -> Any:
-    """Converte DataFrames / tipos numpy do relatório em estruturas JSON-safe."""
+    """Converts the report's DataFrames / numpy types into JSON-safe structures."""
     if isinstance(obj, pd.DataFrame):
         return json.loads(obj.to_json(orient="records"))
     if isinstance(obj, pd.Series):
@@ -24,7 +24,7 @@ async def run_consensus_background(
     job_id: str,
     config: ConsensusRequest,
 ) -> None:
-    """Executa o mesmo fluxo do entry point `src/run_consensus.py`, em background."""
+    """Runs the same flow as the `src/run_consensus.py` entry point, in the background."""
     try:
         consensus_jobs[job_id].status = "running"
         consensus_jobs[job_id].started_at = datetime.now()
@@ -53,10 +53,10 @@ async def run_consensus_background(
         consensus_jobs[job_id].progress = 0.2
         consensus_jobs[job_id].message = "Pipeline criado. Aplicando consenso..."
 
-        # pipeline.run() é síncrono — rodamos direto (já estamos numa background task)
+        # pipeline.run() is synchronous — run it directly (we are already in a background task)
         result = pipeline.run()
 
-        # Estatísticas do relatório sobre todas as anotações (o dataset exclui os problemáticos)
+        # Report statistics over all annotations (the dataset excludes the problematic ones)
         df = result["df_full"]
         report = result["report"]
         problematic = report.get("problematic_cases")
@@ -64,8 +64,8 @@ async def run_consensus_background(
         results_path = pipeline.results_dataset_path
         dataset_path = ConsensusPipeline.dataset_path(results_path)
 
-        # O sumário completo já é materializado pelo pipeline — devolvemos junto
-        # para evitar uma segunda chamada só para ler o JSON no servidor.
+        # The full summary is already materialized by the pipeline — return it along
+        # to avoid a second call just to read the JSON on the server.
         summary_path = pipeline.summary_dir / "sumario_experimento.json"
         summary = None
         if summary_path.exists():

@@ -1,14 +1,14 @@
 """
-Pipeline de geração do dataset de PERSPECTIVISMO.
+Pipeline that generates the PERSPECTIVISM dataset.
 
-Gera o dataset de perspectivismo (uma linha por anotação de LLM) a partir do
-`annotations.csv` de um experimento (anotações brutas com os votos por LLM nas
-colunas `<modelo>_consensus`), de forma independente do consenso agregado e do
-fine-tuning. Assim o dataset pode ser materializado uma única vez e reutilizado
-pelo fine-tuning (que pula a geração caso o arquivo já exista).
+Generates the perspectivism dataset (one row per LLM annotation) from an
+experiment's `annotations.csv` (raw annotations with the per-LLM votes in the
+`<model>_consensus` columns), independently of the aggregated consensus and of the
+fine-tuning. This way the dataset can be materialized only once and reused
+by the fine-tuning (which skips the generation if the file already exists).
 
-Estrutura de saída (em ``<results>/<dataset>/<date>/perspectivismo/``):
-    dataset_perspectivismo.csv   Dataset longo: text_id, text, label, llm, label_description
+Output structure (in ``<results>/<dataset>/<date>/perspectivismo/``):
+    dataset_perspectivismo.csv   Long dataset: text_id, text, label, llm, label_description
 """
 from pathlib import Path
 
@@ -22,7 +22,7 @@ DEFAULT_RESULTS_DIR = "C:\\Users\\gabri\\Documents\\GitHub\\llm-annotation\\data
 
 
 class PerspectivismConfig:
-    """Configurações da geração do dataset de perspectivismo."""
+    """Settings for generating the perspectivism dataset."""
 
     def __init__(
         self,
@@ -35,14 +35,14 @@ class PerspectivismConfig:
         self.dataset_name = dataset_name
         self.results_dir = results_dir
         self.specific_date = specific_date
-        # Sufixo das colunas de rótulo por LLM (ex.: `<modelo>_consensus`).
+        # Suffix of the per-LLM label columns (e.g. `<model>_consensus`).
         self.label_suffix = label_suffix
-        # Regenera mesmo se o dataset já existir.
+        # Regenerates even if the dataset already exists.
         self.force = force
 
 
 class PerspectivismPipeline:
-    """Pipeline principal de geração do dataset de perspectivismo."""
+    """Main pipeline that generates the perspectivism dataset."""
 
     def __init__(self, config: PerspectivismConfig):
         self.config = config
@@ -78,7 +78,7 @@ class PerspectivismPipeline:
 
         output_path = builder.output_path(self.output_dir)
 
-        # Evita carregar o CSV completo se já houver dataset materializado.
+        # Avoids loading the full CSV if there is already a materialized dataset.
         if output_path.exists() and not self.config.force:
             df = pd.read_csv(output_path)
             logger.info(

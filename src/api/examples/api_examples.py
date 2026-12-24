@@ -1,5 +1,5 @@
 """
-Exemplos de uso do cliente da API
+API client usage examples
 """
 
 import requests
@@ -8,27 +8,27 @@ import json
 from typing import Dict, Any
 
 # =============================================================================
-# CONFIGURAÇÃO
+# CONFIGURATION
 # =============================================================================
 
 API_BASE_URL = "http://localhost:8000"
 
 # =============================================================================
-# FUNÇÕES AUXILIARES
+# HELPER FUNCTIONS
 # =============================================================================
 
 def pretty_print(data: Dict[Any, Any]):
-    """Imprime JSON de forma formatada"""
+    """Pretty-prints JSON"""
     print(json.dumps(data, indent=2, default=str))
 
 def wait_for_anotacao(annotation_id: str, check_interval: int = 5, timeout: int = 3600):
     """
-    Aguarda a conclusão de uma anotação
+    Waits for an annotation to complete
     
     Args:
-        annotation_id: ID da anotação
-        check_interval: Intervalo entre verificações (segundos)
-        timeout: Timeout máximo (segundos)
+        annotation_id: Annotation ID
+        check_interval: Interval between checks (seconds)
+        timeout: Maximum timeout (seconds)
     """
     start_time = time.time()
     
@@ -59,11 +59,11 @@ def wait_for_anotacao(annotation_id: str, check_interval: int = 5, timeout: int 
     return None
 
 # =============================================================================
-# EXEMPLO 1: EXPERIMENTO BÁSICO
+# EXAMPLE 1: BASIC EXPERIMENT
 # =============================================================================
 
 def exemplo_basico():
-    """Experimento básico com configuração mínima"""
+    """Basic experiment with minimal configuration"""
     print("=" * 70)
     print("EXEMPLO 1: EXPERIMENTO BÁSICO")
     print("=" * 70)
@@ -84,7 +84,7 @@ def exemplo_basico():
         annotation_id = data["annotation_id"]
         print(f"Anotação criada: {annotation_id}")
         
-        # Aguardar conclusão
+        # Wait for completion
         result = wait_for_anotacao(annotation_id)
         
         if result and result["status"] == "completed":
@@ -95,11 +95,11 @@ def exemplo_basico():
         print(response.text)
 
 # =============================================================================
-# EXEMPLO 2: EXPERIMENTO AVANÇADO
+# EXAMPLE 2: ADVANCED EXPERIMENT
 # =============================================================================
 
 def exemplo_avancado():
-    """Experimento avançado com múltiplos modelos e repetições"""
+    """Advanced experiment with multiple models and repetitions"""
     print("\n" + "=" * 70)
     print("EXEMPLO 2: EXPERIMENTO AVANÇADO")
     print("=" * 70)
@@ -149,11 +149,11 @@ def exemplo_avancado():
         print(response.text)
 
 # =============================================================================
-# EXEMPLO 3: PROMPT CUSTOMIZADO
+# EXAMPLE 3: CUSTOM PROMPT
 # =============================================================================
 
 def exemplo_prompt_customizado():
-    """Experimento com prompt customizado"""
+    """Experiment with a custom prompt"""
     print("\n" + "=" * 70)
     print("EXEMPLO 3: PROMPT CUSTOMIZADO")
     print("=" * 70)
@@ -198,11 +198,11 @@ Resposta:"""
         print(response.text)
 
 # =============================================================================
-# EXEMPLO 4: LISTAR E MONITORAR ANOTAÇÕES
+# EXAMPLE 4: LIST AND MONITOR ANNOTATIONS
 # =============================================================================
 
 def exemplo_listar_anotacoes():
-    """Lista todas as anotações"""
+    """Lists all annotations"""
     print("\n" + "=" * 70)
     print("EXEMPLO 4: LISTAR ANOTAÇÕES")
     print("=" * 70)
@@ -225,11 +225,11 @@ def exemplo_listar_anotacoes():
         print(response.text)
 
 # =============================================================================
-# EXEMPLO 5: DATASETS DISPONÍVEIS
+# EXAMPLE 5: AVAILABLE DATASETS
 # =============================================================================
 
 def exemplo_listar_datasets():
-    """Lista datasets disponíveis"""
+    """Lists available datasets"""
     print("\n" + "=" * 70)
     print("EXEMPLO 5: DATASETS DISPONÍVEIS")
     print("=" * 70)
@@ -246,11 +246,11 @@ def exemplo_listar_datasets():
         print(response.text)
 
 # =============================================================================
-# EXEMPLO 6: COMPARAÇÃO DE PROMPTS
+# EXAMPLE 6: PROMPT COMPARISON
 # =============================================================================
 
 def exemplo_comparacao_prompts():
-    """Compara diferentes tipos de prompts"""
+    """Compares different prompt types"""
     print("\n" + "=" * 70)
     print("EXEMPLO 6: COMPARAÇÃO DE PROMPTS")
     print("=" * 70)
@@ -258,7 +258,7 @@ def exemplo_comparacao_prompts():
     prompt_types = ["base", "few_shot", "chain_of_thought", "simpler"]
     annotation_ids = []
     
-    # Criar anotações para cada tipo de prompt
+    # Create annotations for each prompt type
     for prompt_type in prompt_types:
         config = {
             "dataset_name": "sst2",
@@ -281,7 +281,7 @@ def exemplo_comparacao_prompts():
         else:
             print(f"  ✗ Erro: {response.status_code}")
     
-    # Aguardar todas as anotações
+    # Wait for all annotations
     print("\n" + "=" * 70)
     print("AGUARDANDO CONCLUSÃO DAS ANOTAÇÕES...")
     print("=" * 70)
@@ -294,7 +294,7 @@ def exemplo_comparacao_prompts():
         if result and result["status"] == "completed":
             results[prompt_type] = result.get("results", {})
     
-    # Comparar resultados
+    # Compare results
     print("\n" + "=" * 70)
     print("COMPARAÇÃO DE RESULTADOS")
     print("=" * 70)
@@ -311,7 +311,7 @@ def exemplo_comparacao_prompts():
 # =============================================================================
 
 def main():
-    """Executa todos os exemplos"""
+    """Runs all examples"""
     print("\n" + "=" * 70)
     print("API CLIENT - EXEMPLOS DE USO")
     print("=" * 70)

@@ -1,5 +1,5 @@
 """
-Evaluator Guide Writer - Gera o guia do avaliador em Markdown
+Evaluator Guide Writer - Generates the evaluator guide in Markdown
 """
 from pathlib import Path
 from typing import Dict
@@ -10,12 +10,12 @@ from loguru import logger
 
 class EvaluatorGuideWriter:
     """
-    Gera o guia do avaliador de um dataset.
+    Generates the evaluator guide of a dataset.
 
-    Responsabilidades:
-    - Instrução das duas etapas e do preenchimento da planilha
-    - Lista das classes (nome canônico + definição complementar)
-    - Exemplos por classe, vindos dos documentos reservados
+    Responsibilities:
+    - Instructions for the two steps and for filling in the spreadsheet
+    - List of the classes (canonical name + complementary definition)
+    - Examples per class, taken from the reserved documents
     """
 
     FILE_NAME = "guia_avaliador.md"

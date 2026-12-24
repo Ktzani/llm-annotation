@@ -1,62 +1,62 @@
 """
-Human Validation Configurations - Amostragem incremental e materiais da validação humana
+Human Validation Configurations - Incremental sampling and human validation materials
 """
 
 # =============================================================================
-# AMOSTRAGEM
+# SAMPLING
 # =============================================================================
 
 HUMAN_VALIDATION_SEED = 42
 
-# Documentos por grupo de concordância na 1ª rodada e em cada rodada seguinte
+# Documents per agreement group in round 1 and in each following round
 INITIAL_ROUND_SIZE = 30
 INCREMENT_SIZE = 10
 
-# Quando um grupo para, suas vagas vão para os ativos: a carga da rodada fica em
-# INCREMENT_SIZE x 3 grupos (3 ativos: 10 cada; 2 ativos: 15 cada; 1 ativo: 30)
+# When a group stops, its slots go to the active ones: the round load stays at
+# INCREMENT_SIZE x 3 groups (3 active: 10 each; 2 active: 15 each; 1 active: 30)
 REDISTRIBUTE_STOPPED_QUOTA = True
 
-# Mínimo por classe na 1ª rodada (o estimador de variância estratificado exige n_h >= 2)
+# Minimum per class in round 1 (the stratified variance estimator requires n_h >= 2)
 MIN_PER_CLASS_FIRST_ROUND = 2
 
 # =============================================================================
-# ESTIMAÇÃO (critério de parada)
+# ESTIMATION (stopping criterion)
 # =============================================================================
 
-# n mínimo por grupo antes de checar a parada (regra do TLC, Merlo et al., CIKM'25)
+# Minimum n per group before checking for stopping (CLT rule, Merlo et al., CIKM'25)
 MIN_SAMPLE_FOR_STOPPING = 30
 
-# Para quando a MoE do IC de Wald da métrica principal fica <= MOE_THRESHOLD
+# Stops when the MoE of the Wald CI of the primary metric is <= MOE_THRESHOLD
 MOE_THRESHOLD = 0.05
 CONFIDENCE_LEVEL = 0.95
 PRIMARY_METRIC = "acerto_referencia"
-# κ de Fleiss também por bloco de rodadas: 1..(KAPPA_SPLIT_ROUND - 1) e KAPPA_SPLIT_ROUND em diante
+# Fleiss' κ also per block of rounds: 1..(KAPPA_SPLIT_ROUND - 1) and KAPPA_SPLIT_ROUND onward
 KAPPA_SPLIT_ROUND = 5
 
-# Pseudo-contagem na variância de cada estrato (0 = Wald original do artigo).
-# 0,25 escolhido por simulação: Wald subcobre no grupo C (46-69%), k=1 supercobre (~100%)
+# Pseudo-count in the variance of each stratum (0 = original Wald from the paper).
+# 0.25 chosen by simulation: Wald undercovers in group C (46-69%), k=1 overcovers (~100%)
 VARIANCE_PSEUDO_COUNT = 0.25
 
 ESTIMATION_METRICS = {
     "acerto_referencia": "rótulo humano (maioria) = rótulo de referência",
     "acerto_llm": "rótulo humano (maioria) = rótulo consolidado das LLMs",
     "outro_rotulo_possivel": "maioria dos avaliadores indicou outro rótulo possível",
-    # Situações do RQ4 (denominador: todos os documentos completos)
+    # RQ4 situations (denominator: all complete documents)
     "benchmark_correct": "humanos convergem para o rótulo de referência",
     "benchmark_mislabeling": "humanos convergem para outra classe",
     "genuine_ambiguity": "maioria escolheu um rótulo e também considera o lado oposto do conflito adequado",
     "unresolved_disagreement": "sem maioria: os três avaliadores escolheram rótulos distintos",
     "insufficient_information": "maioria escolheu 'informação insuficiente'",
-    # Indicadores extras (não mudam o desfecho; denominador: documentos completos)
+    # Extra indicators (do not change the outcome; denominator: complete documents)
     "new_class_accepted": "classe fora do conflito (nem referência, nem LLMs, nem a da maioria) tem apoio da maioria",
     "third_class_majority": "maioria escolheu classe que não é a referência nem a das LLMs (só grupos A e B)",
-    # Divisão do apoio entre referência e LLMs (apoio ≥ 2, com ou sem maioria; as quatro somam 1).
-    # Exibida só para o grupo B, onde a referência é a minoria das LLMs
+    # Split of support between reference and LLMs (support ≥ 2, with or without majority; the four sum to 1).
+    # Shown only for group B, where the reference is the LLM minority
     "support_reference_only": "só a referência tem apoio da maioria",
     "support_llm_only": "só o rótulo das LLMs tem apoio da maioria",
     "support_both": "referência e rótulo das LLMs têm apoio da maioria",
     "support_neither": "nem a referência nem o rótulo das LLMs têm apoio da maioria",
-    # Obs.: acerto_referencia e acerto_llm contam documentos sem maioria como 0
+    # Note: acerto_referencia and acerto_llm count documents without majority as 0
 }
 
 AGREEMENT_GROUPS = {
@@ -66,26 +66,26 @@ AGREEMENT_GROUPS = {
 }
 
 # =============================================================================
-# MATERIAIS
+# MATERIALS
 # =============================================================================
 
-# Avaliadores de cada dataset (3 por dataset; a maioria é calculada entre eles); logins anônimos
+# Evaluators of each dataset (3 per dataset; the majority is computed among them); anonymous logins
 EVALUATORS_BY_DATASET = {
     "books": ["books_1", "books_2", "books_3"],
     "dblp": ["dblp_1", "dblp_2", "dblp_3"],
 }
-# Quem é quem (só na tela do administrador): HV_EVALUATOR_<LOGIN>_NAME no .env; sem ela aparece o login
-# Todos os avaliadores (login e códigos de acesso)
+# Who is who (only on the administrator screen): HV_EVALUATOR_<LOGIN>_NAME in .env; without it the login is shown
+# All evaluators (login and access codes)
 EVALUATORS = [name for names in EVALUATORS_BY_DATASET.values() for name in names]
 
-# Opção extra de rotulo_escolhido para texto sem informação suficiente / fora da taxonomia
+# Extra rotulo_escolhido option for text without enough information / outside the taxonomy
 INSUFFICIENT_INFO_OPTION = "não é possível decidir com este texto"
 
 # =============================================================================
-# INTERFACE WEB
+# WEB INTERFACE
 # =============================================================================
 
-# Avisos do guia mostrados ao avaliador (vieram do feedback do piloto)
+# Guide notes shown to the evaluator (from the pilot feedback)
 GUIDE_NOTES = {
     "books": [
         "Avalie só pelo que está escrito no texto. Se você só reconheceria o rótulo por já conhecer o livro, "
@@ -103,42 +103,42 @@ GUIDE_NOTES = {
     ],
 }
 
-# Datasets conduzidos pela interface; a data de cada experimento vem do .env
-# (HV_EXPERIMENT_<DATASET>, ex.: HV_EXPERIMENT_BOOKS=2026-09-13_07-19-54)
+# Datasets run through the interface; the date of each experiment comes from .env
+# (HV_EXPERIMENT_<DATASET>, e.g., HV_EXPERIMENT_BOOKS=2026-09-13_07-19-54)
 VALIDATION_DATASETS = ["books", "dblp"]
 
-# Banco SQLite da interface (respostas, rodadas e sessões), em data/validacao_humana/
+# Interface SQLite database (answers, rounds and sessions), in data/validacao_humana/
 INTERFACE_DB_NAME = "validacao_humana.db"
-# Ao fechar uma rodada, abre a próxima sozinha se algum grupo ainda não parou
+# When a round closes, opens the next one automatically if some group has not stopped yet
 AUTO_START_NEXT_ROUND = True
-# Com os três completos, a rodada fecha sozinha após esta janela sem novas respostas
-# (tempo para revisão; 0 desliga o fechamento automático)
+# With all three complete, the round closes automatically after this window without new answers
+# (time for review; 0 disables automatic closing)
 REVIEW_WINDOW_MINUTES = 5
 AUTO_CLOSE_CHECK_SECONDS = 30
-# Aviso por email ao fechar uma rodada (credenciais no .env: HV_NOTIFY_EMAIL + HV_RESEND_* ou HV_SMTP_*)
+# Email notice when a round closes (credentials in .env: HV_NOTIFY_EMAIL + HV_RESEND_* or HV_SMTP_*)
 SMTP_DEFAULT_HOST = "smtp.gmail.com"
 SMTP_DEFAULT_PORT = 587
-# Resend (HTTPS): usado quando HV_RESEND_API_KEY existe, pois o Railway Hobby bloqueia SMTP.
-# O remetente de teste só entrega para o email dono da conta Resend
+# Resend (HTTPS): used when HV_RESEND_API_KEY exists, since Railway Hobby blocks SMTP.
+# The test sender only delivers to the email that owns the Resend account
 RESEND_API_URL = "https://api.resend.com/emails"
 RESEND_DEFAULT_SENDER = "Validação humana <onboarding@resend.dev>"
 INTERFACE_HOST = "0.0.0.0"
 INTERFACE_PORT = 8001
-# Códigos de acesso vêm do .env (nunca do repositório):
-#   HV_ADMIN_CODE=<código do administrador>
-#   HV_EVALUATOR_<LOGIN>_CODE=<código>  (uma variável por avaliador, ex.: HV_EVALUATOR_BOOKS_1_CODE)
+# Access codes come from .env (never from the repository):
+#   HV_ADMIN_CODE=<administrator code>
+#   HV_EVALUATOR_<LOGIN>_CODE=<code>  (one variable per evaluator, e.g., HV_EVALUATOR_BOOKS_1_CODE)
 ADMIN_USER = "admin"
 
-# Prefixo do id_anonimo (fallback: duas primeiras letras do dataset)
+# id_anonimo prefix (fallback: first two letters of the dataset)
 ID_PREFIXES = {"books": "BK", "dblp": "DB"}
 
-# Exemplos do guia: N por classe, sorteados entre os textos mais curtos do grupo C
+# Guide examples: N per class, drawn from the shortest texts of group C
 EXAMPLES_PER_CLASS = 3
 EXAMPLE_LENGTH_QUANTILE = 0.25
 EXAMPLE_MAX_CHARS = 500
 
-# Descrições de apoio do guia, redigidas a partir do nome da classe em
-# LABEL_MEANINGS (não extraídas da documentação); o rótulo usado é sempre o nome canônico
+# Supporting descriptions in the guide, written from the class name in
+# LABEL_MEANINGS (not taken from the documentation); the label used is always the canonical name
 CLASS_DEFINITIONS = {
     "books": {
         "0": "Livros infantis: histórias, contos ou livros ilustrados voltados a crianças, com linguagem simples.",

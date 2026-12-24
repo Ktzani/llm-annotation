@@ -1,21 +1,21 @@
 # =============================================================
 # docker/docker-compose.yml — llm-annotation
 #
-# Cada pesquisador sobe sua própria instância com:
+# Each researcher starts their own instance with:
 #   GPU_IDS=<n> PORT=<p> docker compose -f docker/docker-compose.yml up -d
 #
-# Exemplos:
-#   GPU única  → GPU_IDS=0 PORT=8000 OLLAMA_PORT=11434 docker compose -f docker/docker-compose.yml up -d
+# Examples:
+#   Single GPU → GPU_IDS=0 PORT=8000 OLLAMA_PORT=11434 docker compose -f docker/docker-compose.yml up -d
 #   Multi-GPU  → GPU_IDS=0,1,2 PORT=8001 OLLAMA_PORT=11435 docker compose -f docker/docker-compose.yml up -d
-#   Todas GPUs → GPU_IDS=all PORT=8002 OLLAMA_PORT=11436 docker compose -f docker/docker-compose.yml up -d
+#   All GPUs   → GPU_IDS=all PORT=8002 OLLAMA_PORT=11436 docker compose -f docker/docker-compose.yml up -d
 #
-# Portas expostas:
-#   - PORT         (default 8000) → API FastAPI (fine-tuning + anotação)
-#   - OLLAMA_PORT  (default 11434) → servidor Ollama (para curl direto do host)
+# Exposed ports:
+#   - PORT         (default 8000) → FastAPI API (fine-tuning + annotation)
+#   - OLLAMA_PORT  (default 11434) → Ollama server (for direct curl from the host)
 #
-# Fila de jobs: o serviço `redis` guarda a fila e o status dos jobs; o worker
-# (python -m src.api.worker) roda no container da API, junto do Ollama e da GPU,
-# e executa um job por vez. Cada projeto (-p gpu1, -p gpu2) tem o seu Redis.
+# Job queue: the `redis` service stores the queue and the job status; the worker
+# (python -m src.api.worker) runs in the API container, alongside Ollama and the GPU,
+# and runs one job at a time. Each project (-p gpu1, -p gpu2) has its own Redis.
 # =============================================================
 name: llm-annotation
 
@@ -35,27 +35,27 @@ services:
         condition: service_healthy
 
     environment:
-      # Fila e status dos jobs (serviço redis abaixo)
+      # Job queue and status (redis service below)
       REDIS_URL: "redis://redis:6379/0"
       GPU_ID: "${GPU_IDS:-0}"
       CUDA_VISIBLE_DEVICES: "${CUDA_DEVICE_IDS:-0}"
-      # ENABLE_ANNOTATION=1 → sobe Ollama + pull + preload (modo anotacao)
-      # ENABLE_ANNOTATION=0 → nao inicia Ollama (modo fine-tuning, GPU livre)
+      # ENABLE_ANNOTATION=1 → starts Ollama + pull + preload (annotation mode)
+      # ENABLE_ANNOTATION=0 → does not start Ollama (fine-tuning mode, GPU free)
       ENABLE_ANNOTATION: "${ENABLE_ANNOTATION:-0}"
-      # Configuração do Ollama (lida pelo docker-entrypoint.sh)
+      # Ollama configuration (read by docker-entrypoint.sh)
       OLLAMA_NUM_PARALLEL: "${OLLAMA_NUM_PARALLEL:-15}"
       OLLAMA_FLASH_ATTENTION: "${OLLAMA_FLASH_ATTENTION:-1}"
       OLLAMA_KV_CACHE_TYPE: "${OLLAMA_KV_CACHE_TYPE:-q8_0}"
-      # Contexto maior para acomodar o reasoning.
-      # Overridável na subida: OLLAMA_CONTEXT_LENGTH=16384 docker compose ... up -d
+      # Larger context to fit the reasoning.
+      # Overridable at startup: OLLAMA_CONTEXT_LENGTH=16384 docker compose ... up -d
       OLLAMA_CONTEXT_LENGTH: "${OLLAMA_CONTEXT_LENGTH:-12288}"
       OLLAMA_KEEP_ALIVE: "${OLLAMA_KEEP_ALIVE:-24h}"
-      # Vazio = trinca default do docker-entrypoint.sh
+      # Empty = default trio from docker-entrypoint.sh
       OLLAMA_ANNOTATION_MODELS: "${OLLAMA_ANNOTATION_MODELS:-}"
-      # Threads de CPU por modelo. Vazio = automatico (cota de CPU / nº de modelos);
-      # 0 = padrao do Ollama (todos os nucleos do host — lento em container com cota)
+      # CPU threads per model. Empty = automatic (CPU quota / no. of models);
+      # 0 = Ollama default (all host cores — slow in a container with a quota)
       OLLAMA_NUM_THREAD: "${OLLAMA_NUM_THREAD:-}"
-      # Saida do ollama; defina um arquivo para depurar
+      # ollama output; set a file to debug
       OLLAMA_LOG: "${OLLAMA_LOG:-/dev/null}"
     
     deploy:
@@ -63,22 +63,22 @@ services:
         reservations:
           devices:
             - driver: nvidia
-              # Aceita "0", "0,1,2" ou "all"
+              # Accepts "0", "0,1,2" or "all"
               device_ids: ["${GPU_IDS:-0}"]
               capabilities: [gpu]
 
     volumes:
       - ../data:/app/data
       - ../src:/app/src
-      # Persiste modelos do Ollama entre rebuilds (~5GB por modelo).
-      # Sem isso, os 3 modelos seriam re-baixados toda vez que o
-      # container subisse pela primeira vez.
+      # Persists Ollama models across rebuilds (~5GB per model).
+      # Without it, the 3 models would be re-downloaded every time the
+      # container started for the first time.
       - ollama_models:/root/.ollama
 
     restart: unless-stopped
 
-    # Aloca um pseudo-TTY pro container. Sem isso, tqdm (e qualquer
-    # output baseado em \r) detecta non-TTY e fica mudo nos `docker logs`.
+    # Allocates a pseudo-TTY for the container. Without it, tqdm (and any
+    # \r-based output) detects non-TTY and stays silent in `docker logs`.
     tty: true
 
     healthcheck:
@@ -86,13 +86,13 @@ services:
       interval: 120s
       timeout: 10s
       retries: 3
-      # O start_period precisa ser longo o suficiente para o pull
-      # inicial dos modelos (~15GB no total) na primeira subida.
+      # start_period must be long enough for the initial pull
+      # of the models (~15GB in total) on first startup.
       start_period: 1800s
 
   redis:
     image: redis:7-alpine
-    # appendonly: a fila e o histórico dos jobs sobrevivem a restart/down do container
+    # appendonly: the queue and job history survive a container restart/down
     command: ["redis-server", "--appendonly", "yes"]
     volumes:
       - redis_data:/data
@@ -104,12 +104,12 @@ services:
       retries: 5
 
 volumes:
-  # Sem nome fixo: cada projeto (-p gpu1, -p gpu2) tem a própria fila
+  # No fixed name: each project (-p gpu1, -p gpu2) has its own queue
   redis_data:
   ollama_models:
-    # Nome fixo (sem prefixo do projeto) para que TODOS os containers
-    # — gpu1, gpu2, etc. — compartilhem o mesmo cache de modelos.
-    # Sem isso, cada `docker compose -p <projeto>` criaria um volume
-    # separado (gpu1_ollama_models, gpu2_ollama_models) e cada um
-    # baixaria os ~15 GB de modelos do zero.
+    # Fixed name (no project prefix) so that ALL containers
+    # — gpu1, gpu2, etc. — share the same model cache.
+    # Without it, each `docker compose -p <projeto>` would create a
+    # separate volume (gpu1_ollama_models, gpu2_ollama_models) and each one
+    # would download the ~15 GB of models from scratch.
     name: ollama_models

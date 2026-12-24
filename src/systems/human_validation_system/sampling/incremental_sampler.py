@@ -1,5 +1,5 @@
 """
-Incremental Sampler - Sorteia rodadas sucessivas estratificadas por grupo e classe
+Incremental Sampler - Draws successive rounds stratified by group and class
 """
 from typing import Dict, List, Sequence, Set, Tuple
 
@@ -14,20 +14,20 @@ Allocation = Dict[str, Dict[int, int]]
 
 class IncrementalStratifiedSampler:
     """
-    Sorteia rodadas sucessivas sem repetir documentos.
+    Draws successive rounds without repeating documents.
 
-    Desenho: cada estrato (grupo, classe) tem uma fila fixa, a ordem dada por
-    SeededHasher. Cada rodada consome os próximos documentos da fila de cada
-    estrato, na quantidade decidida pelo ProportionalAllocator. Assim:
-    - nenhuma rodada repete documento (a fila só avança)
-    - a rodada k é sempre o mesmo trecho da fila (o entregue não muda)
-    - toda a sequência é função de (dados, semente, tamanhos das rodadas),
-      o que permite reproduzi-la com `replay`
+    Design: each stratum (group, class) has a fixed queue, ordered by
+    SeededHasher. Each round consumes the next documents of the queue of each
+    stratum, in the amount decided by the ProportionalAllocator. Thus:
+    - no round repeats a document (the queue only moves forward)
+    - round k is always the same stretch of the queue (what was delivered does not change)
+    - the whole sequence is a function of (data, seed, round sizes),
+      which allows reproducing it with `replay`
 
-    Responsabilidades:
-    - Ordenar cada estrato pela fila da semente
-    - Selecionar a próxima rodada dado o que já foi entregue
-    - Embaralhar a rodada misturando os grupos (ordem da planilha)
+    Responsibilities:
+    - Sort each stratum by the seed queue
+    - Select the next round given what has already been delivered
+    - Shuffle the round mixing the groups (spreadsheet order)
     """
 
     GROUPS = ("A", "B", "C")
@@ -39,7 +39,7 @@ class IncrementalStratifiedSampler:
         logger.debug(f"IncrementalStratifiedSampler inicializado (seed={hasher.seed})")
 
     def _queue(self, pool: pd.DataFrame) -> pd.DataFrame:
-        """Pool ordenado pela fila de cada estrato."""
+        """Pool sorted by the queue of each stratum."""
         ranked = pool.assign(_rank=self.hasher.keys("amostragem", pool["text_id"]).values)
         return ranked.sort_values(["grupo", self.class_column, "_rank"]).reset_index(drop=True)
 
@@ -51,7 +51,7 @@ class IncrementalStratifiedSampler:
         min_per_class: int = 0,
         groups: Sequence[str] = GROUPS,
     ) -> Tuple[pd.DataFrame, Allocation]:
-        """Próxima rodada: `size` documentos por grupo ativo (`groups`), dado o conjunto já entregue."""
+        """Next round: `size` documents per active group (`groups`), given the set already delivered."""
         queue = self._queue(pool)
         is_delivered = queue["text_id"].isin(delivered_ids)
         picked, allocation = [], {}
@@ -81,12 +81,12 @@ class IncrementalStratifiedSampler:
         return selected, allocation
 
     def shuffle(self, selected: pd.DataFrame, round_number: int) -> pd.DataFrame:
-        """Ordem da planilha: embaralha a rodada inteira, misturando os grupos."""
+        """Spreadsheet order: shuffles the whole round, mixing the groups."""
         keys = self.hasher.keys(f"ordem_rodada_{round_number}", selected["text_id"]).values
         return selected.assign(_order=keys).sort_values("_order").drop(columns="_order").reset_index(drop=True)
 
     def strata_sizes(self, pool: pd.DataFrame) -> Dict[str, Dict[int, int]]:
-        """N_h de cada estrato (grupo -> classe -> tamanho), base dos pesos do estimador."""
+        """N_h of each stratum (group -> class -> size), basis of the estimator weights."""
         counts = pool.groupby(["grupo", self.class_column]).size()
         return {g: {int(c): int(n) for c, n in counts[g].items()} for g in self.GROUPS if g in counts.index}
 
@@ -97,7 +97,7 @@ class IncrementalStratifiedSampler:
         min_per_class: int,
         groups_per_round: List[List[str]],
     ) -> List[List[str]]:
-        """Recalcula do zero os text_ids (na ordem da planilha) das rodadas com tamanhos e grupos dados."""
+        """Recomputes from scratch the text_ids (in spreadsheet order) of the rounds with the given sizes and groups."""
         delivered: Set[str] = set()
         rounds = []
         for round_number, (size, groups) in enumerate(zip(sizes, groups_per_round), start=1):

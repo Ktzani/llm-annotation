@@ -1,4 +1,4 @@
-"""Thinking: a anotação binária o desliga (binary_params de llms.py); a multiclasse mantém o padrão do modelo"""
+"""Thinking: binary annotation turns it off (binary_params in llms.py); multiclass keeps the model default"""
 
 from langchain_core.messages import HumanMessage
 
@@ -11,7 +11,7 @@ CATEGORIES = [0, 1, 2]
 
 
 def think(llm):
-    """Valor de think que o ChatOllama manda ao Ollama (None = padrão do modelo)"""
+    """think value that ChatOllama sends to Ollama (None = model default)"""
     return llm._chat_params([HumanMessage("oi")])["think"]
 
 

@@ -1,5 +1,5 @@
 """
-Rota de login (nome + código de acesso) da interface.
+Login route (name + access code) of the interface.
 """
 from typing import List
 
@@ -20,5 +20,5 @@ def login(body: LoginRequest, request: Request):
 
 @router.get("/usuarios", response_model=List[str])
 def list_evaluators(request: Request):
-    """Nomes dos avaliadores para a tela de login."""
+    """Evaluator names for the login screen."""
     return request.app.state.settings.evaluators

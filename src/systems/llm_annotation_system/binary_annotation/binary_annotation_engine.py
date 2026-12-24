@@ -1,5 +1,5 @@
 """
-Binary Annotation Engine - Motor da anotação binária (uma pergunta sim/não por classe)
+Binary Annotation Engine - Binary annotation engine (one yes/no question per class)
 """
 
 from typing import Dict, List
@@ -18,8 +18,8 @@ from src.config.prompts import BINARY_CLASS_PROMPT
 
 class BinaryAnnotationEngine(AnnotationEngine):
     """
-    Motor de anotação binária
-    Responsabilidades: montar o prompt de cada classe e perguntar à LLM se o texto pertence a ela
+    Binary annotation engine
+    Responsibilities: build each class's prompt and ask the LLM whether the text belongs to it
     """
 
     _PLACEHOLDER = re.compile(r"\{(\w+)\}")
@@ -36,10 +36,10 @@ class BinaryAnnotationEngine(AnnotationEngine):
     ):
         """
         Args:
-            class_prompts: {código ou nome da classe: ClassPrompt}, uma entrada por classe do dataset
-            prompt_template: Template das classes descritas por description/examples
+            class_prompts: {class code or name: ClassPrompt}, one entry per dataset class
+            prompt_template: Template for classes described by description/examples
         """
-        # A classe-mãe popula self._categories_indexed (o template multiclasse dela não é usado aqui)
+        # The parent class fills self._categories_indexed (its multiclass template is not used here)
         super().__init__(llm_provider, cache_manager, response_processor, dataset_name)
 
         self.class_names = {int(code): name for code, name in self._categories_indexed.items()}
@@ -47,7 +47,7 @@ class BinaryAnnotationEngine(AnnotationEngine):
         logger.info(f"Templates binários preparados: {len(self.class_templates)} classes")
 
     async def annotate(self, text: str, class_code: int, model: str, llm: any) -> dict:
-        """Pergunta à LLM se o texto pertence à classe (uma chamada, sem cache nem repetições)"""
+        """Asks the LLM whether the text belongs to the class (one call, no cache or repetitions)"""
         template = self.class_templates[class_code]
 
         if isinstance(llm, dict) and llm.get("provider") == "ollama":
@@ -63,12 +63,12 @@ class BinaryAnnotationEngine(AnnotationEngine):
             
             return self.response_processor.extract_label_and_confidence(response)
         except Exception as e:
-            # Degrada para resposta inválida (-1) em vez de quebrar o run inteiro
+            # Degrades to an invalid answer (-1) instead of breaking the whole run
             logger.error(f"Erro em {model} classe {class_code}: {str(e)}", exc_info=True)
             return {"label": -1, "confidence": None}
 
     def _prepare_class_templates(self, class_prompts: Dict, prompt_template: str) -> Dict[int, str]:
-        """Um template por classe do dataset (com {text} ainda como placeholder)"""
+        """One template per dataset class (with {text} still as a placeholder)"""
         name_to_code = {str(name).strip().lower(): code for code, name in self.class_names.items()}
 
         by_code = {}
@@ -91,7 +91,7 @@ class BinaryAnnotationEngine(AnnotationEngine):
         return {code: self._render_class_template(code, by_code[code], prompt_template) for code in self.class_names}
 
     def _render_class_template(self, code: int, class_prompt, prompt_template: str) -> str:
-        """Preenche os marcadores com os dados da classe; o resto do texto (inclusive chaves de JSON) fica literal"""
+        """Fills the markers with the class data; the rest of the text (including JSON braces) stays literal"""
         description = DATASETS.get(self.dataset_name, {}).get("prompt", "Text")
         values = {
             "description": description,
@@ -117,11 +117,11 @@ class BinaryAnnotationEngine(AnnotationEngine):
         if self._TEXT_SLOT not in rendered:
             raise ValueError(f"Prompt da classe {code} ({self.class_names[code]}) sem o marcador {{text}}")
 
-        # Só o {text} fica como variável do ChatPromptTemplate: as demais chaves viram literais
+        # Only {text} stays a ChatPromptTemplate variable: the other braces become literals
         return rendered.replace("{", "{{").replace("}", "}}").replace(self._TEXT_SLOT, "{text}")
 
     def _render_binary_examples(self, examples: List) -> str:
-        """Um exemplo por linha: o texto como escrito ou 'Mensagem: ... → Resposta: ...'"""
+        """One example per line: the text as written or 'Mensagem: ... → Resposta: ...'"""
         return "\n".join(
             f"- {example}" if isinstance(example, str) else f"- Mensagem: {example.text} → Resposta: {example.answer}"
             for example in examples

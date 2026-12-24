@@ -11,8 +11,8 @@ def evaluate_class_metrics(
         ground_truth_col: str = "ground_truth",
     ) -> pd.DataFrame:
         """
-        Precisão, recall e F1 de cada classe (um contra todos) para cada modelo; ground_truth do item é 1/0.
-        Resposta inválida (-1) conta como "não" no F1; a taxa de inválidas sai em invalid_rate.
+        Precision, recall and F1 of each class (one-vs-rest) for each model; the item's ground_truth is 1/0.
+        An invalid answer (-1) counts as "no" in the F1; the invalid rate goes to invalid_rate.
         """
 
         logger.info("Calculando métricas por classe...")

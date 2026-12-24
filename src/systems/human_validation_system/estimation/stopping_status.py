@@ -1,5 +1,5 @@
 """
-Stopping Status - Convenção de arquivos da estimativa e leitura do status de parada
+Stopping Status - Estimate file convention and reading of the stopping status
 """
 from pathlib import Path
 from typing import List
@@ -10,12 +10,12 @@ from loguru import logger
 
 class StoppingStatusReader:
     """
-    Lê quais grupos já atingiram o critério de parada.
+    Reads which groups have already met the stopping criterion.
 
-    Responsabilidades:
-    - Centralizar onde a estimativa de cada rodada é salva
-    - Informar ao sorteio os grupos com status `parar` na estimativa da última rodada
-    - Recusar a decisão se a estimativa ainda tem documentos pendentes (rodada incompleta)
+    Responsibilities:
+    - Centralize where the estimate of each round is saved
+    - Tell the draw which groups have status `parar` in the estimate of the last round
+    - Refuse the decision if the estimate still has pending documents (incomplete round)
     """
 
     OUTPUT_SUBDIR = "estimativas"
@@ -30,7 +30,7 @@ class StoppingStatusReader:
         return Path(validation_dir) / cls.OUTPUT_SUBDIR / cls.SUMMARY_PATTERN.format(n_rounds)
 
     def stopped_groups(self, validation_dir: Path, n_rounds: int) -> List[str]:
-        """Grupos com status `parar` na métrica principal após `n_rounds` rodadas."""
+        """Groups with status `parar` on the main metric after `n_rounds` rounds."""
         path = self.summary_path(validation_dir, n_rounds)
         if not path.exists():
             raise FileNotFoundError(

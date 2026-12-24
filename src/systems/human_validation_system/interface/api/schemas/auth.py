@@ -1,5 +1,5 @@
 """
-Schemas de autenticação da interface
+Authentication schemas of the interface
 """
 from typing import Literal
 

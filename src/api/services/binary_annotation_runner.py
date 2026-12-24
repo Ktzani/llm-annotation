@@ -46,7 +46,7 @@ async def run_binary_annotation_background(
         logger.success(f"[{annotation_id}] Anotação binária concluída!")
 
     except asyncio.CancelledError:
-        # As chamadas aos modelos já foram interrompidas e o que foi anotado está no checkpoint
+        # The model calls were already stopped and what was annotated is in the checkpoint
         checkpoint = Path(config.results.dir) / config.dataset_name / BinaryLLMAnnotator.RESULTS_SUBDIR / "intermediate.csv"
         logger.warning(f"[{annotation_id}] Anotação binária cancelada")
         update(

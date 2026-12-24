@@ -1,8 +1,8 @@
 """
-Fine-tuning controlado de RoBERTa (GT vs Consenso LLM)
+Controlled fine-tuning of RoBERTa (GT vs LLM Consensus)
 
-Este script realiza fine-tuning de modelos RoBERTa comparando resultados
-entre ground truth e consenso de anotações LLM.
+This script fine-tunes RoBERTa models comparing results
+between the ground truth and the consensus of LLM annotations.
 """
 
 import sys
@@ -17,7 +17,7 @@ from loguru import logger
 from transformers import TrainingArguments
 
 
-# Configuração do logger
+# Logger configuration
 logger.remove()
 logger.add(
     sys.stdout,
@@ -25,7 +25,7 @@ logger.add(
     level="INFO"
 )
 
-# Imports do projeto
+# Project imports
 
 from src.utils.data_loader import load_hf_dataset_as_dataframe, add_label_description
 from src.utils.get_text_id_from_text import get_text_id_from_text
@@ -64,27 +64,27 @@ from src.systems.instance_selection_system.pipeline import InstanceSelectionConf
 
 class FineTuningConfig:
     """
-    Configurações do experimento de fine-tuning.
+    Fine-tuning experiment settings.
 
-    O parâmetro `experiment_config` aceita duas formas de entrada, escolhidas
-    conforme o contexto de execução (mesmo padrão de `AnnotationConfig`):
+    The `experiment_config` parameter accepts two input forms, chosen
+    according to the execution context (same pattern as `AnnotationConfig`):
 
-    1) **Path para JSON** (`str`): usado em execuções via CLI/script. O arquivo
-       é lido e validado como `FineTuningRequest`.
+    1) **Path to JSON** (`str`): used in CLI/script runs. The file
+       is read and validated as `FineTuningRequest`.
 
-       Exemplo:
+       Example:
            config = FineTuningConfig(
                experiment_config="src/api/experiments/fine_tuning/local_job.json",
            )
 
-    2) **Objeto `FineTuningRequest`**: usado quando o request já foi construído
-       em memória — tipicamente pela API (FastAPI) após validar o payload.
+    2) **`FineTuningRequest` object**: used when the request has already been built
+       in memory — typically by the API (FastAPI) after validating the payload.
 
-       Exemplo:
+       Example:
            config = FineTuningConfig(experiment_config=request)
 
-    Em ambos os casos `_apply_experiment` popula os mesmos atributos, então o
-    `FineTuningPipeline` opera de forma idêntica independente da origem.
+    In both cases `_apply_experiment` populates the same attributes, so the
+    `FineTuningPipeline` behaves identically regardless of the source.
     """
 
     def __init__(
@@ -99,7 +99,7 @@ class FineTuningConfig:
             self._load_from_experiment(experiment_config)
 
     def _load_from_experiment(self, config_path: str) -> None:
-        """Carrega as configurações a partir de um arquivo de experimento JSON."""
+        """Loads the settings from a JSON experiment file."""
         with open(config_path, "r", encoding="utf-8") as f:
             config_dict = json.load(f)
 
@@ -113,7 +113,7 @@ class FineTuningConfig:
         self.cache_dir = req.dataset.cache_dir
         self.results_dir = Path(req.dataset.results_dir)
         self.specific_date = req.dataset.specific_date
-        # Modelo / execução
+        # Model / run
         self.request = req
         self.model_name = req.model_name
         self.run_name = req.run_name
@@ -121,7 +121,7 @@ class FineTuningConfig:
         self.run_type = req.run_type
         self.training_mode = req.training_mode
         self.max_parallel_folds = req.max_parallel_folds
-        # Hiperparâmetros
+        # Hyperparameters
         self.learning_rate = req.hyperparams.learning_rate
         self.num_epochs = req.hyperparams.num_epochs
         self.train_batch_size = req.hyperparams.train_batch_size
@@ -129,7 +129,7 @@ class FineTuningConfig:
         self.weight_decay = req.hyperparams.weight_decay
         self.max_length = req.hyperparams.max_length
         self.seed = req.hyperparams.seed
-        # Seleção de instâncias (biO-IS)
+        # Instance selection (biO-IS)
         self.use_instance_selection = req.instance_selection.enabled
         self.is_method = req.instance_selection.method
         self.is_params = req.instance_selection.params
@@ -139,14 +139,14 @@ class FineTuningConfig:
         )
 
 class FineTuningPipeline:
-    """Pipeline principal para fine-tuning"""
+    """Main fine-tuning pipeline"""
 
-    # Regimes de treino (RQ6): majoritário, majoritário replicado, perspectivista, soft labels e controles (label smoothing, minoria embaralhada, minoria permutada)
-    REPLICATION_FACTOR = 3  # majoritário replicado: uma cópia por LLM anotadora
+    # Training regimes (RQ6): majority, replicated majority, perspectivist, soft labels and controls (label smoothing, shuffled minority, permuted minority)
+    REPLICATION_FACTOR = 3  # replicated majority: one copy per annotator LLM
     DUPLICATE_ID_MODES = {"aggregated_replicated", "perspectivism"}
-    CONTROL_MODES = {"label_smoothing", "shuffled_minority"}  # diferem de soft_labels só nos textos 2x1
-    FOLD_CONTROL_MODES = {"permuted_minority"}  # controle aplicado ao treino de cada fold (só nos 2x1)
-    SOFT_TARGET_MODES = {"soft_labels", *CONTROL_MODES, *FOLD_CONTROL_MODES}  # alvo em distribuição (entropia cruzada suave)
+    CONTROL_MODES = {"label_smoothing", "shuffled_minority"}  # differ from soft_labels only on 2x1 texts
+    FOLD_CONTROL_MODES = {"permuted_minority"}  # control applied to each fold's training set (2x1 only)
+    SOFT_TARGET_MODES = {"soft_labels", *CONTROL_MODES, *FOLD_CONTROL_MODES}  # distribution target (soft cross-entropy)
     SHUFFLED_MINORITY_MAPPING = "shuffled_minority_mapping.csv"
     PERMUTED_MINORITY_MAPPING = "permuted_minority_mapping"
     
@@ -159,7 +159,7 @@ class FineTuningPipeline:
 
     @cached_property
     def fine_tune_output_dir(self) -> Path:
-        """Cria a pasta versionada da execução (vN_<nome>) no primeiro acesso e salva a config usada"""
+        """Creates the versioned run folder (vN_<name>) on first access and saves the config used"""
         if self.config.resume_from:
             return self.versioner.resume_run_dir(self.config.resume_from)
 
@@ -176,7 +176,7 @@ class FineTuningPipeline:
         return run_dir
     
     def _get_results_path(self) -> Path:
-        """Obtém o caminho dos resultados"""
+        """Gets the results path"""
         specific_date = self.config.specific_date
         
         if specific_date == "latest":
@@ -188,7 +188,7 @@ class FineTuningPipeline:
         return self.config.results_dir / self.config.dataset_name / specific_date
     
     def remove_problematic_instances(self, df_annotations: pd.DataFrame) -> pd.DataFrame:
-        """Remove instâncias problemáticas identificadas no consenso"""
+        """Removes problematic instances identified in the consensus"""
         problematic_cases_path = (
             self.results_dataset_path / "consensus" / "problematic_cases.csv"
         )
@@ -204,7 +204,7 @@ class FineTuningPipeline:
         return df_annotations
     
     def remove_invalid_instances(self, df_annotations: pd.DataFrame) -> pd.DataFrame:
-        """Remove instâncias com rótulos inválidos (-1)"""
+        """Removes instances with invalid labels (-1)"""
         df_invalid = df_annotations.loc[
             df_annotations["label"] == -1 
         ]
@@ -218,7 +218,7 @@ class FineTuningPipeline:
         return df_annotations
 
     def apply_instance_selection(self, df_annotations: pd.DataFrame, params: Optional[dict] = None) -> tuple[pd.DataFrame, dict]:
-        """Mantém só as instâncias selecionadas (seleção versionada pelos params) e devolve o resumo do treino"""
+        """Keeps only the selected instances (selection versioned by params) and returns the training summary"""
         before = len(df_annotations)
 
         if not self.config.use_instance_selection:
@@ -252,7 +252,7 @@ class FineTuningPipeline:
         return df_selected, summary
 
     def _training_summary(self, before: int, after: int, **instance_selection) -> dict:
-        """Tamanho do conjunto anotado antes/depois da seleção (pontos da curva retenção × F1)"""
+        """Size of the annotated set before/after selection (points of the retention × F1 curve)"""
         return {
             "annotated_instances": before,
             "kept_instances": after,
@@ -267,8 +267,8 @@ class FineTuningPipeline:
     @cached_property
     def consensus_data(self) -> pd.DataFrame:
         """
-        Dataset de consenso (`consensus/dataset_consenso.csv`, gerado por
-        `src/run_consensus.py`) ou, se ainda não existir, calculado na hora via
+        Consensus dataset (`consensus/dataset_consenso.csv`, generated by
+        `src/run_consensus.py`) or, if it does not exist yet, computed on the fly via
         `ConsensusPipeline`.
         """
         consensus_path = ConsensusPipeline.dataset_path(self.results_dataset_path)
@@ -289,7 +289,7 @@ class FineTuningPipeline:
         return df
 
     def load_aggregated_data(self) -> pd.DataFrame:
-        """Carrega dados anotados no modo AGREGADO (consenso / voto majoritário)."""
+        """Loads annotated data in AGGREGATED mode (consensus / majority vote)."""
         logger.info("Carregando dados anotados (modo AGREGADO)...")
         df = self.consensus_data.copy()
         logger.info(f"Anotado: {len(df)} exemplos")
@@ -297,7 +297,7 @@ class FineTuningPipeline:
         df["text"] = df["text"].str.strip()
         df["text_id"] = df["text"].apply(get_text_id_from_text)
 
-        # Dataset anotado (consenso)
+        # Annotated dataset (consensus)
         df_annotations = (
             df[["text_id", "text", "resolved_annotation"]]
             .rename(columns={"resolved_annotation": "label"})
@@ -314,17 +314,17 @@ class FineTuningPipeline:
 
     def load_perspectivism_data(self) -> pd.DataFrame:
         """
-        Carrega dados no modo PERSPECTIVISMO via `PerspectivismPipeline`.
+        Loads data in PERSPECTIVISM mode via `PerspectivismPipeline`.
 
-        Simétrico ao modo agregado (que usa `ConsensusPipeline`): o pipeline gera
-        ou reutiliza o dataset de perspectivismo
-        (`perspectivismo/dataset_perspectivismo.csv`) a partir do `annotations.csv`
-        — uma linha por LLM (colunas `<modelo>_consensus`), sem depender do
-        consenso agregado.
+        Symmetric to the aggregated mode (which uses `ConsensusPipeline`): the pipeline
+        generates or reuses the perspectivism dataset
+        (`perspectivismo/dataset_perspectivismo.csv`) from `annotations.csv`
+        — one row per LLM (`<modelo>_consensus` columns), without depending on the
+        aggregated consensus.
 
-        Em seguida aplica as mesmas etapas de limpeza por `text_id` do modo
-        agregado (`remove_problematic_instances`; a seleção de instâncias é
-        aplicada no `run`), que operam via `isin` e funcionam com `text_id` repetido.
+        It then applies the same `text_id` cleaning steps as the aggregated
+        mode (`remove_problematic_instances`; instance selection is
+        applied in `run`), which work via `isin` and handle repeated `text_id`.
         """
         logger.info("Carregando dados anotados (modo PERSPECTIVISMO)...")
 
@@ -341,7 +341,7 @@ class FineTuningPipeline:
         return df_annotations
 
     def load_hf_splits_data(self) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Carrega dados de validação e teste"""
+        """Loads validation and test data"""
         logger.info("Carregando dados de avaliação (folds)...")
     
         splits = {}
@@ -396,11 +396,11 @@ class FineTuningPipeline:
         allow_duplicate_ids: bool = False,
         train_transform=None,
     ) -> Dict[int, Dict[str, Dataset]]:
-        """Alinha splits do HF com dados anotados.
+        """Aligns the HF splits with the annotated data.
 
-        `allow_duplicate_ids=True` (modo perspectivismo) permite que o mesmo
-        `text_id` apareça mais de uma vez no conjunto de treino (uma linha por
-        LLM), desabilitando a checagem de unicidade que vale para o agregado.
+        `allow_duplicate_ids=True` (perspectivism mode) lets the same
+        `text_id` appear more than once in the training set (one row per
+        LLM), disabling the uniqueness check that applies to the aggregated mode.
         """
         aligner = CVSplitAligner(
             splits,
@@ -413,7 +413,7 @@ class FineTuningPipeline:
         return aligned_splits
     
     def create_training_args(self, output_dir: Path) -> TrainingArguments:
-        """Cria argumentos de treinamento"""
+        """Creates the training arguments"""
         return TrainingArguments(
             output_dir=output_dir,
             eval_strategy="epoch",
@@ -439,7 +439,7 @@ class FineTuningPipeline:
         experiment_name: str,
         output_dir: Path,
     ) -> dict:
-        """Executa fine-tuning"""
+        """Runs fine-tuning"""
         logger.info(f"Iniciando fine-tuning: {experiment_name}")
         
         training_args = self.create_training_args(output_dir)
@@ -478,7 +478,7 @@ class FineTuningPipeline:
         output_dir: Path,
         max_parallel_folds: int = 4,
     ):
-        """Executa cross-validation"""
+        """Runs cross-validation"""
         logger.info(f"\n🚀 Cross-validation: {experiment_name}")
         
         training_args = self.create_training_args(output_dir)
@@ -511,23 +511,23 @@ class FineTuningPipeline:
         return results
     
     def load_replicated_data(self) -> pd.DataFrame:
-        """Majoritário replicado: o rótulo majoritário de cada texto repetido REPLICATION_FACTOR vezes (controle da repetição)"""
+        """Replicated majority: each text's majority label repeated REPLICATION_FACTOR times (replication control)"""
         df_annotations = self.load_aggregated_data()
         logger.info(f"Majoritário replicado: {len(df_annotations)} textos × {self.REPLICATION_FACTOR}")
         return pd.concat([df_annotations] * self.REPLICATION_FACTOR, ignore_index=True)
 
     def load_soft_label_data(self) -> pd.DataFrame:
-        """Soft labels: uma linha por texto com a distribuição dos votos válidos das LLMs"""
+        """Soft labels: one row per text with the distribution of the LLMs' valid votes"""
         df_annotations = SoftLabelDatasetBuilder(self.config.dataset_name).build(self.consensus_data)
         return self.remove_problematic_instances(df_annotations)
 
     @cached_property
     def vote_columns(self) -> list[str]:
-        """Colunas com o voto de cada LLM (`<modelo>_consensus`) no dataset de consenso"""
+        """Columns with each LLM's vote (`<modelo>_consensus`) in the consensus dataset"""
         return PerspectivismDatasetBuilder(self.config.dataset_name).detect_llm_label_columns(self.consensus_data)
 
     def remove_invalid_vote_instances(self, df_annotations: pd.DataFrame) -> pd.DataFrame:
-        """Remove os textos em que alguma LLM votou inválido (-1), em todos os regimes (mesmo conjunto de textos)"""
+        """Removes the texts where some LLM voted invalid (-1), in all regimes (same set of texts)"""
         consensus = self.consensus_data
         invalid = consensus.loc[(consensus[self.vote_columns] == -1).any(axis=1), "text"]
         invalid_ids = set(invalid.astype(str).str.strip().apply(get_text_id_from_text))
@@ -538,7 +538,7 @@ class FineTuningPipeline:
         return df_annotations
 
     def load_annotations(self) -> pd.DataFrame:
-        """Carrega o conjunto anotado de treino conforme o training_mode (regimes da RQ6)"""
+        """Loads the annotated training set according to training_mode (RQ6 regimes)"""
         loaders = {
             "aggregated": self.load_aggregated_data,
             "aggregated_replicated": self.load_replicated_data,
@@ -549,13 +549,13 @@ class FineTuningPipeline:
             "permuted_minority": self.load_soft_label_data,
         }
         df_annotations = self.remove_invalid_vote_instances(loaders[self.config.training_mode]())
-        # Controles: o alvo é derivado da distribuição dos votos já sem textos inválidos (só 3x0 e 2x1)
+        # Controls: the target is derived from the vote distribution already without invalid texts (3x0 and 2x1 only)
         if self.config.training_mode in self.CONTROL_MODES:
             df_annotations = self.control_target_builder().transform(df_annotations)
         return df_annotations
 
     def control_target_builder(self):
-        """Builder do alvo de controle; a minoria embaralhada salva o mapeamento texto → classe sorteada na pasta da execução"""
+        """Control target builder; the shuffled minority saves the text → drawn class mapping in the run folder"""
         if self.config.training_mode == "label_smoothing":
             return LabelSmoothingTargetBuilder()
         return ShuffledMinorityTargetBuilder(
@@ -565,7 +565,7 @@ class FineTuningPipeline:
         )
 
     def fold_train_transform(self):
-        """Minoria permutada: (fold, treino) → treino com a minoria permutada nos blocos (majoritária, dissidente) desse fold"""
+        """Permuted minority: (fold, train) → train with the minority permuted within that fold's (majority, dissenter) blocks"""
         if self.config.training_mode not in self.FOLD_CONTROL_MODES:
             return None
         consensus = self.consensus_data.assign(text_id=self.consensus_data["text"].astype(str).str.strip().apply(get_text_id_from_text))
@@ -583,7 +583,7 @@ class FineTuningPipeline:
         return SoftLabelTrainerBuilder if self.config.training_mode in self.SOFT_TARGET_MODES else TrainerBuilder
 
     def _results_path(self, output_dir: Path) -> Path:
-        """Arquivo de resultados do treino (sufixo por modo para não sobrescrever o agregado)"""
+        """Training results file (per-mode suffix so as not to overwrite the aggregated one)"""
         results_suffix = "" if self.config.training_mode == "aggregated" else f"_{self.config.training_mode}"
         return output_dir / f"{self.config.model_name}{results_suffix}_fine_tuning_results.json"
 
@@ -593,12 +593,12 @@ class FineTuningPipeline:
             json.dump(data, f, indent=4, ensure_ascii=False)
 
     def run(self, run_type: str = "single", max_parallel_folds: int = 4) -> dict:
-        """Executa pipeline completo (um treino, ou um por valor do sweep de seleção de instâncias)"""
+        """Runs the full pipeline (one training, or one per value of the instance selection sweep)"""
         logger.info("=" * 60)
         logger.info("Iniciando pipeline de fine-tuning")
         logger.info("=" * 60)
 
-        # Dados e folds carregados uma vez; a seleção de instâncias é aplicada por treino
+        # Data and folds loaded once; instance selection is applied per training
         df_annotations = self.load_annotations()
         label_schema = LabelSchema.from_dataframe(df_annotations)
         logger.info(f"Labels: {label_schema.id2label}")
@@ -619,7 +619,7 @@ class FineTuningPipeline:
         run_type: str,
         max_parallel_folds: int,
     ) -> dict:
-        """Treina um modelo por valor do parâmetro de IS (demais fixos) e salva a curva retenção × macro-F1 em curve.csv"""
+        """Trains one model per value of the IS parameter (others fixed) and saves the retention × macro-F1 curve to curve.csv"""
         sweep = self.config.is_sweep
         curve = []
 
@@ -634,7 +634,7 @@ class FineTuningPipeline:
             results = self._train(df_train, label_schema, cv_splits_hf, point_dir, run_type, max_parallel_folds)
 
             curve.append(self._curve_point(sweep.param, value, summary, results))
-            # Salva a cada ponto: um job interrompido mantém os pontos já treinados
+            # Saves at each point: an interrupted job keeps the points already trained
             pd.DataFrame(curve).to_csv(self.fine_tune_output_dir / "curve.csv", index=False, encoding="utf-8")
 
         logger.success(f"Curva salva em: {self.fine_tune_output_dir / 'curve.csv'}")
@@ -642,7 +642,7 @@ class FineTuningPipeline:
 
     @staticmethod
     def _curve_point(param: str, value: float, summary: dict, results: dict) -> dict:
-        metrics = results.get("cv", results)  # cross-validation: {"mean", "std"}; single: valor direto
+        metrics = results.get("cv", results)  # cross-validation: {"mean", "std"}; single: direct value
 
         def mean_std(key):
             metric = metrics.get(key)
@@ -668,18 +668,18 @@ class FineTuningPipeline:
         run_type: str,
         max_parallel_folds: int,
     ) -> dict:
-        """Alinha os folds com o conjunto de treino, treina e salva os resultados em output_dir"""
+        """Aligns the folds with the training set, trains and saves the results to output_dir"""
         training_mode = self.config.training_mode
         label_tag = training_mode
 
-        # Retomada: treino já concluído (ex.: ponto anterior da curva) é lido do disco em vez de refeito
+        # Resume: an already completed training (e.g. earlier curve point) is read from disk instead of redone
         output_path = self._results_path(output_dir)
         if output_path.exists():
             logger.info(f"Resultados já existentes, treino pulado: {output_path}")
             with open(output_path, encoding="utf-8") as f:
                 return json.load(f)
 
-        # Soft labels e controles: o rótulo de treino passa a ser a distribuição (avaliação segue com o benchmark label)
+        # Soft labels and controls: the training label becomes the distribution (evaluation keeps the benchmark label)
         if training_mode in self.SOFT_TARGET_MODES:
             df_annotations = df_annotations.assign(label=df_annotations["soft_label"]).drop(columns="soft_label")
 
@@ -690,7 +690,7 @@ class FineTuningPipeline:
             train_transform=self.fold_train_transform(),
         )
 
-        # Executar fine-tuning
+        # Run fine-tuning
         logger.info("\n" + "=" * 60)
         logger.info(f"Fine-tuning — regime '{training_mode}'")
         logger.info("=" * 60)
@@ -717,14 +717,14 @@ class FineTuningPipeline:
         else:
             raise ValueError(f"Tipo de execução desconhecido: {run_type}")
 
-        # Calibração e desempenho por padrão de concordância das LLMs (3x0 × 2x1)
+        # Calibration and performance per LLM agreement pattern (3x0 × 2x1)
         results["calibration_by_agreement"] = CalibrationByAgreement.from_consensus(self.consensus_data, self.vote_columns).evaluate(output_dir)
         self._save_json(output_dir / "calibration_by_agreement.json", results["calibration_by_agreement"])
 
         self._save_json(output_path, results)
         logger.success(f"\nResultados salvos em: {output_path}")
 
-        # Mantém só os JSONs (config/trainer_state) dos checkpoints: os pesos não são reutilizados
+        # Keeps only the checkpoints' JSONs (config/trainer_state): the weights are not reused
         clean_checkpoints(output_dir)
 
         return results

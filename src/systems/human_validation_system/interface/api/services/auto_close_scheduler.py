@@ -1,5 +1,5 @@
 """
-Auto Close Scheduler - Fecha sozinha a rodada ao fim da janela de revisão
+Auto Close Scheduler - Closes the round on its own at the end of the review window
 """
 import asyncio
 
@@ -11,12 +11,12 @@ from src.systems.human_validation_system.interface.api.services.round_controller
 
 class AutoCloseScheduler:
     """
-    Verifica periodicamente se alguma rodada completa passou da janela de revisão.
+    Periodically checks whether any complete round has passed the review window.
 
-    Responsabilidades:
-    - A cada `interval_seconds`, pedir ao RoundController para fechar as rodadas vencidas
-      (o fechamento já calcula estimativas, planilha e abre a próxima rodada)
-    - Nunca derrubar o servidor: erros vão para o log e a verificação continua
+    Responsibilities:
+    - Every `interval_seconds`, ask the RoundController to close the overdue rounds
+      (closing already computes estimates, spreadsheet and opens the next round)
+    - Never bring the server down: errors go to the log and checking continues
     """
 
     def __init__(self, controller: RoundController, interval_seconds: int):

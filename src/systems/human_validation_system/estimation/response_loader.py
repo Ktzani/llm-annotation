@@ -1,5 +1,5 @@
 """
-Response Loader - Lê as planilhas preenchidas e os gabaritos de todas as rodadas
+Response Loader - Reads the filled spreadsheets and the answer keys of all rounds
 """
 import unicodedata
 from pathlib import Path
@@ -14,12 +14,12 @@ from src.systems.human_validation_system.output.evaluation_sheet_writer import E
 
 class EvaluationResponseLoader:
     """
-    Carrega as respostas dos avaliadores.
+    Loads the evaluators' answers.
 
-    Responsabilidades:
-    - Ler `planilha_avaliacao_<avaliador>.xlsx` e `gabarito.csv` de cada rodada
-    - Normalizar rótulos (caixa/espaços/acentos) para o nome canônico da classe
-    - Tratar valores fora da lista como ausentes, registrando-os no log
+    Responsibilities:
+    - Read `planilha_avaliacao_<avaliador>.xlsx` and `gabarito.csv` of each round
+    - Normalize labels (case/spaces/accents) to the canonical class name
+    - Treat values outside the list as missing, logging them
     """
 
     ANSWER_COLUMNS = ["rotulo_escolhido", "outro_rotulo_possivel", "qual_outro_rotulo"]
@@ -38,7 +38,7 @@ class EvaluationResponseLoader:
         return " ".join(text.lower().split())
 
     def _normalize(self, values: pd.Series, vocabulary: dict, where: str) -> pd.Series:
-        """Mapeia para o vocabulário; valores desconhecidos viram NaN."""
+        """Maps to the vocabulary; unknown values become NaN."""
         filled = values.dropna().astype(str).str.strip()
         filled = filled[filled != ""]
         mapped = filled.map(lambda v: vocabulary.get(self._key(v)))
@@ -67,7 +67,7 @@ class EvaluationResponseLoader:
         return out
 
     def load(self, output_dir: Path, n_rounds: int) -> Tuple[pd.DataFrame, pd.DataFrame]:
-        """Respostas em formato longo (documento x avaliador) e gabarito de todas as rodadas."""
+        """Answers in long format (document x evaluator) and answer key of all rounds."""
         answer_key = self.answer_key_reader.read(output_dir, n_rounds)
         responses = []
         for round_number in range(1, n_rounds + 1):

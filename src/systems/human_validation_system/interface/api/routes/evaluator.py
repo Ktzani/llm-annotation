@@ -1,8 +1,8 @@
 """
-Rotas do avaliador: documentos da rodada aberta e as próprias respostas.
+Evaluator routes: documents of the open round and the evaluator's own answers.
 
-Só leem a lista cega (id_anonimo + texto) e as respostas do próprio avaliador;
-nunca acessam gabarito, grupo, classe ou respostas dos demais.
+They only read the blind list (id_anonimo + text) and the evaluator's own answers;
+they never access the answer key, group, class or the other evaluators' answers.
 """
 from typing import List, Tuple
 
@@ -31,12 +31,12 @@ def _controller(request: Request):
 
 
 def _for_display(request: Request, doc: dict) -> dict:
-    """Texto como o avaliador vê (sem a descrição duplicada do books); os dados não mudam."""
+    """Text as the evaluator sees it (without the duplicated books description); the data do not change."""
     return {**doc, "texto": _controller(request).text_cleaner.clean(doc["texto"])}
 
 
 def _my_datasets(request: Request, user: str) -> List[str]:
-    """Datasets em que o avaliador participa (cada um avalia só o seu)."""
+    """Datasets the evaluator takes part in (each one evaluates only their own)."""
     settings = request.app.state.settings
     return [d for d in settings.experiments if user in settings.evaluators_for(d)]
 
@@ -47,7 +47,7 @@ def _check_access(request: Request, dataset: str, user: str) -> None:
 
 
 def _open_round(request: Request, dataset: str, user: str) -> Tuple[str, int]:
-    """Chave do experimento no banco e número da rodada aberta."""
+    """Experiment key in the database and number of the open round."""
     _check_access(request, dataset, user)
     key = _controller(request).store_key(dataset)
     round_number = request.app.state.store.open_round(key)

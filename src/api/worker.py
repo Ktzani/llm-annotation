@@ -1,10 +1,10 @@
 """
-Worker da fila de jobs: executa as anotações e fine-tunings enfileirados pela API, um por vez
+Job queue worker: runs the annotations and fine-tunings enqueued by the API, one at a time
 
-Uso (com o Redis de pé, ao lado da API):
+Usage (with Redis up, alongside the API):
     python -m src.api.worker
 
-Roda separado da API: o --reload do uvicorn (ex.: após um git pull) não interrompe o job em execução.
+Runs separately from the API: uvicorn's --reload (e.g., after a git pull) does not interrupt the running job.
 """
 
 import asyncio
@@ -33,7 +33,7 @@ KINDS = {
 
 
 async def main() -> None:
-    # SIGTERM/SIGHUP (kill, tmux kill-session) cancelam o job em execução antes de sair, como o Ctrl+C
+    # SIGTERM/SIGHUP (kill, tmux kill-session) cancel the running job before exiting, like Ctrl+C
     if sys.platform != "win32":
         loop, task = asyncio.get_running_loop(), asyncio.current_task()
         for sig in (signal.SIGTERM, signal.SIGHUP):

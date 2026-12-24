@@ -11,7 +11,7 @@ from src.systems.class_filter_system.pipeline import TwoPhaseAnnotationPipeline
 
 
 def _cancelled_results(config: AnnotationRequest, pipeline: Optional[object]) -> dict:
-    """Onde ficou o que já foi anotado e como retomar"""
+    """Where the already annotated data is and how to resume"""
     run_dir = getattr(pipeline, "run_dir", None)
     if run_dir is not None:
         return {"mode": "two_phase", "output_dir": str(run_dir), "resume_from": run_dir.name}
@@ -33,8 +33,8 @@ async def run_annotation_background(
 
         update(progress=0.1, message="Configuração montada. Carregando dados...")
 
-        # Anotação em 2 fases (filtro de classes) — só quando explicitamente ligada.
-        # Default (enabled=False) preserva o caminho clássico intacto.
+        # 2-phase annotation (class filter) — only when explicitly enabled.
+        # Default (enabled=False) keeps the classic path intact.
         if config.class_filter.enabled:
             update(message="Pipeline 2 fases (filtro de classes). Executando...")
             pipeline = TwoPhaseAnnotationPipeline(pipeline_config)
@@ -83,7 +83,7 @@ async def run_annotation_background(
         logger.success(f"[{annotation_id}] Anotação concluída!")
 
     except asyncio.CancelledError:
-        # As chamadas aos modelos já foram interrompidas e o que foi anotado está no checkpoint
+        # The model calls were already stopped and what was annotated is in the checkpoint
         results = _cancelled_results(config, pipeline)
         logger.warning(f"[{annotation_id}] Anotação cancelada")
         update(

@@ -1,4 +1,4 @@
-"""Fila de jobs no Redis: status, ordem FIFO, cancelamento e worker executando um job por vez"""
+"""Redis job queue: status, FIFO order, cancellation and worker running one job at a time"""
 
 import asyncio
 from datetime import datetime
@@ -161,8 +161,8 @@ def test_stopping_worker_cancels_running_job_and_keeps_queue(jobs, queue, store)
 
 def test_recover_marks_job_killed_mid_run_as_failed(jobs, queue, store):
     enqueue(jobs, "a")
-    queue.pop(1)                      # Worker pegou o job...
-    store.update("a", status="running")  # ...e morreu com kill -9
+    queue.pop(1)                      # Worker picked up the job...
+    store.update("a", status="running")  # ...and died with kill -9
 
     make_worker(store, queue, [])._recover()
 
@@ -179,7 +179,7 @@ def test_second_worker_waits_while_another_owns_the_queue(jobs, queue, store):
     async def scenario():
         task = asyncio.create_task(worker.run())
         await asyncio.sleep(0.5)
-        assert log == [] and queue.queued() == ["a"]  # Nada roda enquanto o outro worker é dono da fila
+        assert log == [] and queue.queued() == ["a"]  # Nothing runs while the other worker owns the queue
         queue.release_worker("outro-worker")
         while store.get("a").status != "completed":
             await asyncio.sleep(0.02)
@@ -188,14 +188,14 @@ def test_second_worker_waits_while_another_owns_the_queue(jobs, queue, store):
 
     asyncio.run(asyncio.wait_for(scenario(), timeout=10))
     assert log == [("start", "a"), ("end", "a")]
-    assert not queue.worker_alive()  # Posse liberada ao encerrar
+    assert not queue.worker_alive()  # Ownership released on shutdown
 
 
 def test_lease_is_exclusive(queue):
     assert queue.claim_worker("w1", 30)
     assert not queue.claim_worker("w2", 30)
     assert not queue.renew_worker("w2", 30)
-    queue.release_worker("w2")                  # Quem não é dono não libera
+    queue.release_worker("w2")                  # A non-owner does not release it
     assert queue.worker_alive()
     queue.release_worker("w1")
     assert queue.claim_worker("w2", 30)

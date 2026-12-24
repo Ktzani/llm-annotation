@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 
 class FineTuningDatasetConfig(BaseModel):
-    """Configuração de localização dos dados para fine-tuning"""
+    """Data location configuration for fine-tuning"""
 
     dataset_name: str = Field(..., description="Nome do dataset (ex: 'movie_review')")
     cache_dir: str = Field(..., description="Diretório de cache do HuggingFace")

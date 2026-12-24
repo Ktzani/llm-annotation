@@ -1,5 +1,5 @@
 """
-Seeded Hasher - Ordem pseudoaleatória reproduzível a partir de semente e text_id
+Seeded Hasher - Reproducible pseudorandom order from seed and text_id
 """
 import hashlib
 from typing import Iterable
@@ -9,13 +9,13 @@ import pandas as pd
 
 class SeededHasher:
     """
-    Gera chaves de ordenação determinísticas por documento.
+    Generates deterministic sort keys per document.
 
-    O text_id identifica o documento, mas a ordem dos text_ids é a mesma para
-    qualquer semente. Ordenar por sha256(semente|propósito|text_id) equivale a
-    embaralhar com aquela semente, sem depender da ordem das linhas do CSV nem
-    da versão do numpy/pandas; o `purpose` separa sorteios independentes
-    (amostragem, exemplos do guia, ordem da planilha, id anônimo).
+    The text_id identifies the document, but the order of the text_ids is the same for
+    any seed. Sorting by sha256(seed|purpose|text_id) is equivalent to
+    shuffling with that seed, without depending on the CSV row order or on
+    the numpy/pandas version; the `purpose` separates independent draws
+    (sampling, guide examples, spreadsheet order, anonymous id).
     """
 
     def __init__(self, seed: int, dataset_name: str):
@@ -23,11 +23,11 @@ class SeededHasher:
         self.dataset_name = dataset_name
 
     def key(self, purpose: str, text_id: str) -> str:
-        """Chave hexadecimal de um documento para um propósito."""
+        """Hexadecimal key of a document for a purpose."""
         raw = f"{self.seed}|{self.dataset_name}|{purpose}|{text_id}"
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
     def keys(self, purpose: str, text_ids: Iterable[str]) -> pd.Series:
-        """Chaves de vários documentos, alinhadas ao índice de entrada se for Series."""
+        """Keys of several documents, aligned with the input index if it is a Series."""
         index = text_ids.index if isinstance(text_ids, pd.Series) else None
         return pd.Series([self.key(purpose, str(t)) for t in text_ids], index=index)

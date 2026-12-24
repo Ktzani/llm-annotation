@@ -1,5 +1,5 @@
 """
-Answer Validator - Valida e normaliza a resposta enviada pelo avaliador
+Answer Validator - Validates and normalizes the answer sent by the evaluator
 """
 from typing import Dict, List, Optional
 
@@ -9,17 +9,17 @@ from src.systems.human_validation_system.output.evaluation_sheet_writer import E
 
 
 class InvalidAnswerError(ValueError):
-    """Resposta fora das opções permitidas."""
+    """Answer outside the allowed options."""
 
 
 class AnswerValidator:
     """
-    Garante que a resposta usa só os valores permitidos.
+    Ensures the answer uses only the allowed values.
 
-    Regras:
-    - rotulo_escolhido: uma classe ou a opção de indecisão
+    Rules:
+    - rotulo_escolhido: a class or the undecided option
     - outro_rotulo_possivel: sim/não
-    - qual_outro_rotulo: obrigatório com "sim" (classe diferente da escolhida); vazio com "não"
+    - qual_outro_rotulo: required with "sim" (class different from the chosen one); empty with "não"
     """
 
     def __init__(self, class_names: List[str], undecidable_option: str):

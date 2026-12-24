@@ -1,5 +1,5 @@
 """
-Duração das rodadas, painel por dataset (nunca agregado), avisos ao avaliador e email ao fechar.
+Round duration, per-dataset dashboard (never aggregated), notices to the evaluator and email on closing.
 """
 import shutil
 
@@ -52,7 +52,7 @@ def answer_all_for(client, headers, dataset):
         assert client.put(f"/api/avaliacao/{dataset}/respostas/{doc}", json=body, headers=headers).status_code == 200
 
 
-# ------------------------------------------------------------------ duração
+# ------------------------------------------------------------------ duration
 def test_round_duration_is_saved_when_closing(client, admin, evaluators, notifier):
     run_round(client, admin, evaluators)
     panel = client.get(f"/api/admin/{DATASET}/painel", headers=admin).json()
@@ -71,7 +71,7 @@ def test_open_round_exposes_start_time(client, admin, evaluators):
     assert info["janela_revisao_minutos"] == 5
 
 
-# ------------------------------------------------------------------ avisos ao avaliador
+# ------------------------------------------------------------------ notices to the evaluator
 def test_evaluator_knows_whether_others_finished(client, admin, evaluators):
     client.post(f"/api/admin/{DATASET}/rodadas", headers=admin)
     answer_all(client, evaluators["avaliador_1"])
@@ -84,9 +84,9 @@ def test_evaluator_knows_whether_others_finished(client, admin, evaluators):
     assert last["todos_terminaram"] and last["revisao_ate"] is not None
 
 
-# ------------------------------------------------------------------ painel
+# ------------------------------------------------------------------ dashboard
 def test_dashboard_metrics_are_always_cumulative(client, admin, evaluators, notifier):
-    """Como no procedimento sequencial: cada rodada mostra o acumulado até ela, nunca a rodada sozinha."""
+    """As in the sequential procedure: each round shows the cumulative value up to it, never the round alone."""
     run_round(client, admin, evaluators)
     run_round(client, admin, evaluators)
     metrics = client.get(f"/api/admin/{DATASET}/painel", headers=admin).json()["metricas"]
@@ -96,7 +96,7 @@ def test_dashboard_metrics_are_always_cumulative(client, admin, evaluators, noti
                     and m["grupo"] == group and m["metrica"] == "acerto_referencia")
 
     assert "escopo" not in metrics[0]
-    assert n(1) == INITIAL_ROUND_SIZE and n(2) == INITIAL_ROUND_SIZE + INCREMENT_SIZE  # acumulado
+    assert n(1) == INITIAL_ROUND_SIZE and n(2) == INITIAL_ROUND_SIZE + INCREMENT_SIZE  # cumulative
     path = client.app.state.controller.validation_dir(DATASET) / "estimativas" / "metricas_por_rodada.csv"
     assert path.exists()
 
@@ -113,8 +113,8 @@ def test_dashboard_is_per_dataset_and_rounds_are_independent(results_dir, tmp_pa
     run_round(client, admin, evaluators, DATASET)
 
     status = {s["dataset"]: s for s in client.get("/api/admin/status", headers=admin).json()}
-    assert (status[DATASET]["rodada"], status[DATASET]["estado"]) == (2, "aberta")  # books já está na rodada 2
-    assert (status[OTHER]["rodada"], status[OTHER]["estado"]) == (1, "aberta")      # dblp segue na rodada 1
+    assert (status[DATASET]["rodada"], status[DATASET]["estado"]) == (2, "aberta")  # books is already in round 2
+    assert (status[OTHER]["rodada"], status[OTHER]["estado"]) == (1, "aberta")      # dblp is still in round 1
     assert client.get(f"/api/admin/{OTHER}/painel", headers=admin).json() == {"dataset": OTHER, "rodadas": [], "metricas": []}
     assert client.get(f"/api/admin/{DATASET}/painel", headers=admin).json()["rodadas"][0]["rodada"] == 1
 
@@ -143,7 +143,7 @@ def test_email_says_when_next_round_was_not_opened(client, admin, evaluators, no
 def test_email_notifier_is_disabled_without_credentials():
     notifier = EmailNotifier("alguem@exemplo.com", "smtp.gmail.com", 587, None, None)
     assert not notifier.enabled
-    notifier.send("assunto", "corpo")  # não envia nem levanta erro
+    notifier.send("assunto", "corpo")  # neither sends nor raises an error
 
 
 def test_email_notifier_prefers_resend_when_key_exists(monkeypatch):
@@ -192,7 +192,7 @@ def test_smtp_settings_from_env(monkeypatch):
 def test_experiments_come_from_one_variable_per_dataset(monkeypatch):
     monkeypatch.setenv("HV_EXPERIMENT_BOOKS", "2026-09-13_07-19-54")
     monkeypatch.delenv("HV_EXPERIMENT_DBLP", raising=False)
-    monkeypatch.setenv("HV_EXPERIMENT_AGNEWS", "ignorado")  # fora de VALIDATION_DATASETS
+    monkeypatch.setenv("HV_EXPERIMENT_AGNEWS", "ignorado")  # outside VALIDATION_DATASETS
     assert InterfaceSettings.experiments_from_env() == {"books": "2026-09-13_07-19-54"}
 
     monkeypatch.setenv("HV_EXPERIMENT_DBLP", "2026-09-13_18-46-30")
@@ -200,7 +200,7 @@ def test_experiments_come_from_one_variable_per_dataset(monkeypatch):
 
 
 def test_old_summary_without_new_outcome_still_renders(client, admin, evaluators, notifier):
-    """Resumo gravado antes de unresolved_disagreement existir: o status não quebra, só omite a métrica."""
+    """Summary saved before unresolved_disagreement existed: the status does not break, it only omits the metric."""
     import pandas as pd
 
     from src.systems.human_validation_system.estimation.stopping_status import StoppingStatusReader
@@ -216,7 +216,7 @@ def test_old_summary_without_new_outcome_still_renders(client, admin, evaluators
 
 
 def test_closing_a_round_recomputes_previous_rounds(client, admin, evaluators, notifier):
-    """Métrica criada depois da rodada 1: ao fechar a 2, a rodada 1 é recalculada e aparece no painel."""
+    """Metric created after round 1: when round 2 closes, round 1 is recomputed and shows up in the dashboard."""
     controller = client.app.state.controller
     run_round(client, admin, evaluators)
     key = controller.store_key(DATASET)
@@ -228,11 +228,11 @@ def test_closing_a_round_recomputes_previous_rounds(client, admin, evaluators, n
     rounds = {m["rodada"] for m in metrics if m["metrica"] == "unresolved_disagreement"}
     assert rounds == {1, 2}
     n1 = {m["grupo"]: m["n"] for m in metrics if m["rodada"] == 1 and m["metrica"] == "acerto_referencia"}
-    assert n1 == {"A": INITIAL_ROUND_SIZE, "B": INITIAL_ROUND_SIZE, "C": INITIAL_ROUND_SIZE}  # rodada 1 só com os seus docs
+    assert n1 == {"A": INITIAL_ROUND_SIZE, "B": INITIAL_ROUND_SIZE, "C": INITIAL_ROUND_SIZE}  # round 1 with its own docs only
 
 
 def test_recompute_without_closing_adds_new_metrics(client, admin, evaluators, notifier):
-    """Recalcular refaz as rodadas fechadas com as métricas atuais sem fechar nem abrir rodada."""
+    """Recomputing redoes the closed rounds with the current metrics without closing or opening a round."""
     controller = client.app.state.controller
     run_round(client, admin, evaluators)
     key = controller.store_key(DATASET)
@@ -249,7 +249,7 @@ def test_recompute_without_closing_adds_new_metrics(client, admin, evaluators, n
     grupos = after["resultado"]["grupos"]
     assert "new_class_accepted" in grupos["A"]["metricas"]
     assert "third_class_majority" in grupos["A"]["metricas"]
-    assert "third_class_majority" not in grupos["C"]["metricas"]  # painel mostra "—" no controle
+    assert "third_class_majority" not in grupos["C"]["metricas"]  # dashboard shows "—" in the control group
 
 
 def test_recompute_requires_a_closed_round(client, admin):
@@ -262,6 +262,6 @@ def test_result_has_group_b_support_split_and_kappa_by_block(client, admin, eval
     b, c = result["grupos"]["B"], result["grupos"]["C"]
     split = ("support_reference_only", "support_llm_only", "support_both", "support_neither")
     assert sum(b["metricas"][m]["theta"] for m in split) == pytest.approx(1.0)
-    assert not any(m in c["metricas"] for m in split)  # referência = LLMs no controle
+    assert not any(m in c["metricas"] for m in split)  # reference = LLMs in the control group
     assert result["kappa_corte"] == KAPPA_SPLIT_ROUND
     assert b["n_kappa_inicio"] == INITIAL_ROUND_SIZE and b["n_kappa_fim"] == 0 and b["kappa_fleiss_fim"] is None

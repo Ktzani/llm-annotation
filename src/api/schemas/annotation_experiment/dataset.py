@@ -3,7 +3,7 @@ from typing import Optional, List
 
 class DatasetConfig(BaseModel):
     """
-    Configuração de carregamento e amostragem do dataset.
+    Dataset loading and sampling configuration.
     """
 
     split: Optional[str] = Field(

@@ -5,7 +5,7 @@ from src.systems.llm_annotation_system.core.model_variants import AlternativePar
 
 class BinaryAnnotationConfig(BaseModel):
     """
-    Configuração do processo de anotação binária (uma pergunta sim/não por texto × classe × modelo, sem repetições).
+    Configuration of the binary annotation process (one yes/no question per text × class × model, no repetitions).
     """
 
     use_alternative_params: AlternativeParamsSelection = Field(
@@ -20,7 +20,7 @@ class BinaryAnnotationConfig(BaseModel):
     @field_validator("use_alternative_params")
     @classmethod
     def _validate_variant_names(cls, value: AlternativeParamsSelection) -> AlternativeParamsSelection:
-        """Valida o formato das variações ("base"/"altN")"""
+        """Validates the format of the variations ("base"/"altN")"""
         if isinstance(value, bool):
             return value
         if isinstance(value, dict):

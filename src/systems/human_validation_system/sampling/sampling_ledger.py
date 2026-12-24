@@ -1,5 +1,5 @@
 """
-Sampling Ledger - Registro append-only das rodadas entregues (amostragem.json)
+Sampling Ledger - Append-only ledger of the delivered rounds (amostragem.json)
 """
 import hashlib
 import json
@@ -12,16 +12,16 @@ from loguru import logger
 
 class SamplingLedger:
     """
-    Registra semente, origem dos dados e rodadas já entregues.
+    Records seed, data source and rounds already delivered.
 
-    O sorteio é determinístico, mas o registro é o que congela o que foi
-    entregue: se o CSV de origem ou a semente mudarem, a sequência recalculada
-    seria outra, então o pipeline recusa continuar em vez de divergir.
+    The draw is deterministic, but the ledger is what freezes what was
+    delivered: if the source CSV or the seed changes, the recomputed sequence
+    would be different, so the pipeline refuses to continue instead of diverging.
 
-    Responsabilidades:
-    - Criar, carregar e salvar o `amostragem.json`
-    - Conferir semente e sha256 do CSV de origem
-    - Acrescentar rodadas (nunca reescreve uma rodada existente)
+    Responsibilities:
+    - Create, load and save the `amostragem.json`
+    - Check seed and sha256 of the source CSV
+    - Append rounds (never rewrites an existing round)
     """
 
     FILE_NAME = "amostragem.json"
@@ -34,7 +34,7 @@ class SamplingLedger:
 
     @staticmethod
     def file_sha256(path: Path) -> str:
-        """sha256 do arquivo de origem."""
+        """sha256 of the source file."""
         digest = hashlib.sha256()
         with open(path, "rb") as f:
             for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -67,7 +67,7 @@ class SamplingLedger:
             "llm_columns": llm_columns,
             "guide_example_ids": guide_example_ids,
             "min_per_class_first_round": min_per_class,
-            # N_h da população amostrada (sem os exemplos do guia): pesos W_h do estimador
+            # N_h of the sampled population (without the guide examples): W_h weights of the estimator
             "strata_sizes": {g: {str(c): n for c, n in s.items()} for g, s in strata_sizes.items()},
             "created_at": datetime.now().isoformat(timespec="seconds"),
             "rounds": [],
@@ -75,7 +75,7 @@ class SamplingLedger:
         self.save()
 
     def check_compatible(self, seed: int, source_sha256: str) -> None:
-        """Erro se semente ou dados de origem diferem do registrado."""
+        """Error if seed or source data differ from the recorded ones."""
         if self.data["seed"] != seed:
             raise ValueError(f"Semente {seed} difere da registrada ({self.data['seed']}) em {self.path}")
         if self.data["source"]["sha256"] != source_sha256:
@@ -107,7 +107,7 @@ class SamplingLedger:
         return [r["size_per_group"] for r in self.rounds[:up_to]]
 
     def round_groups(self, up_to: int) -> List[List[str]]:
-        """Grupos sorteados em cada rodada (grupos que já pararam ficam de fora)."""
+        """Groups drawn in each round (groups that have already stopped are left out)."""
         return [r.get("groups", list(self.ALL_GROUPS)) for r in self.rounds[:up_to]]
 
     def delivered_ids(self) -> Set[str]:
@@ -127,7 +127,7 @@ class SamplingLedger:
         return record
 
     def save(self) -> None:
-        """Escrita atômica (arquivo temporário + replace)."""
+        """Atomic write (temporary file + replace)."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".json.tmp")
         with open(tmp, "w", encoding="utf-8") as f:

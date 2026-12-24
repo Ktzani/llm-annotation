@@ -15,7 +15,7 @@ async def run_binary_consensus_background(
     job_id: str,
     config: BinaryConsensusRequest,
 ) -> None:
-    """Mesmo fluxo do run_consensus_background, sobre uma execução da anotação binária (binary/<data>)."""
+    """Same flow as run_consensus_background, over a binary annotation run (binary/<date>)."""
     try:
         consensus_jobs[job_id].status = "running"
         consensus_jobs[job_id].started_at = datetime.now()
@@ -55,7 +55,7 @@ async def run_binary_consensus_background(
             "consensus_strategy": config.consensus_strategy,
             "models": result["models"],
             "total_items": int(len(df)),
-            # resolved_annotation pode vir None (ex.: unanimous_only): conta como inválido
+            # resolved_annotation may be None (e.g., unanimous_only): counts as invalid
             "invalid_items": int((pd.to_numeric(df["resolved_annotation"], errors="coerce").fillna(-1) == -1).sum()),
             "problematic_cases": int(len(problematic)) if problematic is not None else 0,
             "metrics": {

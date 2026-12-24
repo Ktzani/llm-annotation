@@ -1,5 +1,5 @@
 """
-Fixtures da validação humana: dataset de consenso sintético e cliente da interface.
+Human validation fixtures: synthetic consensus dataset and interface client.
 """
 import hashlib
 from pathlib import Path
@@ -18,7 +18,7 @@ DATE = "sintetico"
 N_CLASSES = 8
 DOCS_PER_STRATUM = 40
 CODES = {"avaliador_1": "c1", "avaliador_2": "c2", "avaliador_3": "c3"}
-# Nos testes, os mesmos 3 avaliadores atendem qualquer dataset
+# In the tests, the same 3 evaluators serve any dataset
 EVALUATORS_MAP = {"books": list(CODES), "dblp": list(CODES)}
 ADMIN_CODE = "adm"
 MODELS = ("m1", "m2", "m3")
@@ -31,7 +31,7 @@ def quiet_logs():
 
 
 def synthetic_consensus() -> pd.DataFrame:
-    """Grupos A (3x0 contra a referência), B (2x1) e C (3x0 a favor) em todas as classes."""
+    """Groups A (3x0 against the reference), B (2x1) and C (3x0 in favor) in all classes."""
     rows = []
     for group in "ABC":
         for gt in range(N_CLASSES):
@@ -50,7 +50,7 @@ def synthetic_consensus() -> pd.DataFrame:
 
 @pytest.fixture
 def results_dir(tmp_path: Path) -> Path:
-    """`<tmp>/results`; a validação humana vai para a irmã `<tmp>/validacao_humana`."""
+    """`<tmp>/results`; the human validation goes to the sibling `<tmp>/validacao_humana`."""
     results = tmp_path / "results"
     consensus_dir = results / DATASET / DATE / "consensus"
     consensus_dir.mkdir(parents=True)
@@ -80,7 +80,7 @@ def evaluators(client: TestClient) -> dict:
 
 
 def answer_all(client: TestClient, headers: dict, label_for=None, leave: int = 0) -> list:
-    """Responde a rodada na ordem; `leave` documentos ficam sem resposta. Retorna a ordem vista."""
+    """Answers the round in order; `leave` documents stay unanswered. Returns the order seen."""
     options = client.get(f"/api/avaliacao/{DATASET}/opcoes", headers=headers).json()
     first_label = options["classes"][0]["rotulo"]
     seen = []

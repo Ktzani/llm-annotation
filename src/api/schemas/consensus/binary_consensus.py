@@ -4,10 +4,10 @@ from typing import Literal
 
 class BinaryConsensusRequest(BaseModel):
     """
-    Configuração do consenso sobre uma anotação binária.
+    Consensus configuration for a binary annotation.
 
-    Mesmos parâmetros do `ConsensusRequest`, sem `categories`: na anotação binária as
-    categorias são sempre sim/não (1/0), derivadas das próprias respostas.
+    Same parameters as `ConsensusRequest`, without `categories`: in the binary annotation the
+    categories are always yes/no (1/0), derived from the answers themselves.
     """
 
     dataset_name: str = Field(

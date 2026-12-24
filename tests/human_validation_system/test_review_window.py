@@ -1,5 +1,5 @@
 """
-Janela de revisão: com os três completos, a rodada fecha sozinha após o prazo (e abre a próxima).
+Review window: with all three complete, the round closes on its own after the deadline (and opens the next one).
 """
 import time
 from datetime import timedelta
@@ -34,7 +34,7 @@ def test_round_closes_only_after_review_window(client, admin, evaluators):
     assert controller.close_due_rounds(now=deadline + timedelta(seconds=1)) == [DATASET]
     status = client.get("/api/admin/status", headers=admin).json()[0]
     assert status["resultado"]["rodada"] == 1
-    assert (status["rodada"], status["estado"]) == (2, "aberta")  # próxima rodada aberta automaticamente
+    assert (status["rodada"], status["estado"]) == (2, "aberta")  # next round opened automatically
 
 
 def test_edit_during_window_postpones_closing(client, admin, evaluators):

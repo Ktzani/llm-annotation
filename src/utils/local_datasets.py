@@ -1,5 +1,5 @@
 """
-Local Datasets - Registra e carrega datasets locais/proprietários (manifesto em docs/DATASETS.md)
+Local Datasets - Registers and loads local/proprietary datasets (manifest in docs/DATASETS.md)
 """
 
 import json
@@ -14,30 +14,30 @@ from loguru import logger
 from src.config.datasets_collected import DATASETS, LABEL_MEANINGS
 
 MANIFEST_NAME = "dataset.json"
-CLASS_PROMPTS_NAME = "class_prompts.json"  # prompts da anotação binária, não é arquivo de dados
+CLASS_PROMPTS_NAME = "class_prompts.json"  # binary annotation prompts, not a data file
 DEFAULT_DATA_STEM = "data"
 
-# Ordem de preferência ao resolver um arquivo sem extensão
+# Preference order when resolving a file without extension
 SUPPORTED_EXTENSIONS = (".parquet", ".csv", ".tsv", ".jsonl", ".json", ".xlsx", ".xls")
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 def local_datasets_dir() -> Path:
-    """Pasta raiz dos datasets locais (env LOCAL_DATASETS_DIR)"""
+    """Root folder of the local datasets (env LOCAL_DATASETS_DIR)"""
     return Path(os.getenv("LOCAL_DATASETS_DIR", _PROJECT_ROOT / "data" / "datasets"))
 
 
 # =============================================================================
-# REGISTRO
+# REGISTRATION
 # =============================================================================
 
 def refresh_local_datasets() -> List[str]:
     """
-    Registra os manifestos em DATASETS / LABEL_MEANINGS (sem sobrescrever os do HF)
+    Registers the manifests in DATASETS / LABEL_MEANINGS (without overwriting the HF ones)
 
     Returns:
-        Nomes dos datasets locais registrados
+        Names of the registered local datasets
     """
     root = local_datasets_dir()
     if not root.is_dir():
@@ -73,7 +73,7 @@ _logged_problems: set = set()
 
 
 def _log_once(manifest_path: Path, level: str, message: str) -> None:
-    """Loga cada problema uma única vez por versão do manifesto"""
+    """Logs each problem only once per manifest version"""
     key = (str(manifest_path), manifest_path.stat().st_mtime, message)
     if key not in _logged_problems:
         _logged_problems.add(key)
@@ -81,7 +81,7 @@ def _log_once(manifest_path: Path, level: str, message: str) -> None:
 
 
 def _read_manifest(manifest_path: Path) -> tuple[Dict, Dict[str, str]]:
-    """Lê e valida o dataset.json"""
+    """Reads and validates dataset.json"""
     with open(manifest_path, "r", encoding="utf-8") as f:
         spec = json.load(f)
 
@@ -116,7 +116,7 @@ def _read_manifest(manifest_path: Path) -> tuple[Dict, Dict[str, str]]:
 
 
 # =============================================================================
-# CARREGAMENTO
+# LOADING
 # =============================================================================
 
 def load_local_dataframe(
@@ -127,15 +127,15 @@ def load_local_dataframe(
     combine_splits: Optional[List[str]] = None,
 ) -> pd.DataFrame:
     """
-    Carrega um dataset local como DataFrame
+    Loads a local dataset as a DataFrame
 
     Args:
-        dataset_name: Nome do dataset registrado
-        spec: Config do dataset (DATASETS[dataset_name])
-        hf_file / split / combine_splits: Arquivo(s) da pasta do dataset, como no HF
+        dataset_name: Name of the registered dataset
+        spec: Dataset config (DATASETS[dataset_name])
+        hf_file / split / combine_splits: File(s) in the dataset folder, as on HF
 
     Returns:
-        DataFrame com os rótulos convertidos para os códigos de LABEL_MEANINGS
+        DataFrame with the labels converted to the LABEL_MEANINGS codes
     """
     root = Path(spec["path"])
     if not root.exists():
@@ -177,7 +177,7 @@ def load_local_dataframe(
             f"Colunas disponíveis: {list(df.columns)}"
         )
 
-    # Textos vazios não têm o que anotar
+    # Empty texts have nothing to annotate
     empty = df[text_column].isna() | (df[text_column].astype(str).str.strip() == "")
     if empty.any():
         logger.warning(f"Removidas {int(empty.sum())} linhas com texto vazio")
@@ -200,7 +200,7 @@ def load_local_dataframe(
 
 
 def encode_labels(labels: pd.Series, label_meanings: Dict[str, str], label_column: str) -> pd.Series:
-    """Converte rótulos (código ou nome da classe) para os códigos de label_meanings"""
+    """Converts labels (code or class name) to the label_meanings codes"""
     if labels.isna().any():
         raise ValueError(
             f"{int(labels.isna().sum())} linhas sem rótulo na coluna '{label_column}'. "
@@ -237,7 +237,7 @@ def encode_labels(labels: pd.Series, label_meanings: Dict[str, str], label_colum
 
 
 def _resolve_file(base_dir: Path, name: str) -> Path:
-    """Acha o arquivo pelo nome exato ou mesmo nome com outra extensão (train_fold_0.parquet → .csv)"""
+    """Finds the file by exact name or the same name with another extension (train_fold_0.parquet → .csv)"""
     candidate = base_dir / name
     if candidate.is_file() and candidate.name != MANIFEST_NAME:
         return candidate
@@ -254,7 +254,7 @@ def _resolve_file(base_dir: Path, name: str) -> Path:
 
 
 def _find_default_file(base_dir: Path) -> Path:
-    """data.* se existir; senão o único arquivo de dados da pasta"""
+    """data.* if it exists; otherwise the only data file in the folder"""
     try:
         return _resolve_file(base_dir, DEFAULT_DATA_STEM)
     except FileNotFoundError:
@@ -278,7 +278,7 @@ def _data_files(base_dir: Path) -> List[str]:
 
 
 def _read_file(path: Path, read_kwargs: Dict) -> pd.DataFrame:
-    """Lê o arquivo pela extensão (read_kwargs só vale para CSV/TSV)"""
+    """Reads the file by extension (read_kwargs only applies to CSV/TSV)"""
     suffix = path.suffix.lower()
 
     if suffix == ".parquet":

@@ -33,13 +33,13 @@ app.include_router(health_router)
 
 @app.exception_handler(RedisConnectionError)
 async def redis_unavailable(request: Request, exc: RedisConnectionError):
-    """Fila e status dos jobs dependem do Redis"""
+    """Job queue and status depend on Redis"""
     return JSONResponse(status_code=503, content={"detail": f"Redis indisponível (suba o redis-server): {exc}"})
 
 
 @app.get("/")
 async def root():
-    """Endpoint raiz"""
+    """Root endpoint"""
     return {
         "message": "LLM Annotation API",
         "version": "1.0.0",
@@ -66,11 +66,11 @@ async def root():
 
 def server():
     """
-    Ponto de entrada da aplicação
+    Application entry point
     """
     uvicorn.run(
-        "src.api.server:app",  # ajuste o path se o arquivo tiver outro nome
-        reload=True,        # útil em desenvolvimento
+        "src.api.server:app",  # adjust the path if the file has another name
+        reload=True,        # useful in development
         log_level="info",
     )
 

@@ -1,4 +1,4 @@
-// Cliente da API: sessão no navegador + requisições autenticadas.
+// API client: session in the browser + authenticated requests.
 const Session = {
   get(key) {
     try { return localStorage.getItem(`hv_${key}`); } catch { return null; }
@@ -8,7 +8,7 @@ const Session = {
       localStorage.setItem("hv_token", token);
       localStorage.setItem("hv_usuario", usuario);
       localStorage.setItem("hv_papel", papel);
-    } catch { /* navegação privada: sessão vale só nesta página */ }
+    } catch { /* private browsing: the session is valid only on this page */ }
   },
   clear() {
     try { ["token", "usuario", "papel"].forEach((k) => localStorage.removeItem(`hv_${k}`)); } catch {}
@@ -48,7 +48,7 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-// Avisa quando as telas mudaram no servidor (abas abertas antes de uma atualização)
+// Warns when the screens changed on the server (tabs opened before an update)
 async function watchVersion(onChange, intervalMs = 30000) {
   let current = null;
   const check = async () => {
@@ -56,7 +56,7 @@ async function watchVersion(onChange, intervalMs = 30000) {
       const { versao } = await (await fetch("/api/versao", { cache: "no-store" })).json();
       if (current && versao !== current) onChange();
       current = versao;
-    } catch { /* servidor reiniciando: tenta de novo no próximo ciclo */ }
+    } catch { /* server restarting: tries again on the next cycle */ }
   };
   await check();
   setInterval(check, intervalMs);

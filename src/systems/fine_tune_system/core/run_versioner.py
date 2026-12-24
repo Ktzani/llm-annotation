@@ -1,5 +1,5 @@
 """
-Run Versioner - Versiona as execuções de fine-tuning de uma mesma anotação
+Run Versioner - Versions the fine-tuning runs of the same annotation
 """
 
 import json
@@ -11,8 +11,8 @@ from loguru import logger
 
 class FineTuningRunVersioner:
     """
-    Versiona as execuções de fine-tuning dentro de <anotação>/finetuning/
-    Responsabilidades: gerar o nome vN_<nome>, criar a pasta sem sobrescrever e salvar a config usada
+    Versions the fine-tuning runs inside <annotation>/finetuning/
+    Responsibilities: generate the vN_<name> name, create the folder without overwriting and save the config used
     """
 
     VERSION_PATTERN = re.compile(r"v(\d+)_")
@@ -29,7 +29,7 @@ class FineTuningRunVersioner:
         run_type: str,
         instance_selection_method: Optional[str] = None,
     ) -> str:
-        """Nome descritivo: <modelo>_<modo>[_<seleção>][_single]"""
+        """Descriptive name: <model>_<mode>[_<selection>][_single]"""
         parts = [model_name.split("/")[-1], training_mode]
         if instance_selection_method:
             parts.append(instance_selection_method)
@@ -38,7 +38,7 @@ class FineTuningRunVersioner:
         return "_".join(parts)
 
     def next_version(self) -> int:
-        """Próximo número de versão a partir das pastas vN_ existentes"""
+        """Next version number based on the existing vN_ folders"""
         versions = [
             int(match.group(1))
             for path in self.finetuning_dir.iterdir()
@@ -48,14 +48,14 @@ class FineTuningRunVersioner:
 
     def create_run_dir(self, run_name: str) -> Path:
         """
-        Cria a pasta vN_<run_name> da nova execução
+        Creates the vN_<run_name> folder of the new run
 
         Returns:
-            Caminho da pasta criada (nunca reutiliza uma existente)
+            Path of the created folder (never reuses an existing one)
         """
         slug = self._slugify(run_name)
 
-        # exist_ok=False: dois jobs simultâneos nunca caem na mesma versão
+        # exist_ok=False: two concurrent jobs never land on the same version
         while True:
             run_dir = self.finetuning_dir / f"v{self.next_version()}_{slug}"
             try:
@@ -66,7 +66,7 @@ class FineTuningRunVersioner:
                 continue
 
     def resume_run_dir(self, run_dir_name: str) -> Path:
-        """Pasta de uma execução existente a retomar (mantém o config.json original)"""
+        """Folder of an existing run to resume (keeps the original config.json)"""
         run_dir = self.finetuning_dir / run_dir_name
         if not run_dir.is_dir():
             raise FileNotFoundError(f"Execução a retomar não encontrada: {run_dir}")
@@ -74,7 +74,7 @@ class FineTuningRunVersioner:
         return run_dir
 
     def save_config(self, run_dir: Path, config: Dict[str, Any]) -> Path:
-        """Salva a configuração usada na execução"""
+        """Saves the configuration used in the run"""
         config_path = Path(run_dir) / self.CONFIG_FILE
         with open(config_path, "w", encoding="utf-8") as f:
             json.dump(config, f, indent=4, ensure_ascii=False)

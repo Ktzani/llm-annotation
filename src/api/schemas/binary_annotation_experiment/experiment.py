@@ -16,11 +16,11 @@ from src.api.schemas.binary_annotation_experiment.class_prompts import ClassProm
 
 class BinaryAnnotationRequest(BaseModel):
     """
-    Schema principal de um experimento de anotação binária com LLMs.
+    Main schema of an LLM binary annotation experiment.
 
-    Cada texto recebe uma pergunta sim/não por classe (com o prompt daquela classe) para cada
-    modelo; o voto majoritário entre os modelos define o sim/não de cada classe. O resultado é o
-    conjunto de sim/não de cada texto (não há rótulo único).
+    Each text gets one yes/no question per class (with that class's prompt) for each
+    model; the majority vote among the models defines the yes/no of each class. The result is the
+    set of yes/no answers of each text (there is no single label).
     """
 
     dataset_name: str = Field(
@@ -99,13 +99,13 @@ class BinaryAnnotationRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_alternative_params(self) -> "BinaryAnnotationRequest":
-        """Valida se as variações escolhidas existem para os modelos"""
+        """Validates that the chosen variations exist for the models"""
         ModelVariantResolver(self.annotation.use_alternative_params).resolve(self.models)
         return self
 
     @model_validator(mode="after")
     def _load_class_prompts(self) -> "BinaryAnnotationRequest":
-        """Carrega os prompts das classes do class_prompts_file quando não vêm no experimento"""
+        """Loads the class prompts from class_prompts_file when they are not in the experiment"""
         if self.class_prompts is not None:
             return self
 

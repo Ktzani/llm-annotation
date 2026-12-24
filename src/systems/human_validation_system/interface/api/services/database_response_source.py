@@ -1,5 +1,5 @@
 """
-Database Response Source - Entrega à estimação as respostas gravadas pela interface
+Database Response Source - Hands the answers stored by the interface to the estimation
 """
 from pathlib import Path
 from typing import Tuple
@@ -12,7 +12,7 @@ from src.systems.human_validation_system.interface.api.services.response_store i
 
 
 class DatabaseResponseSource:
-    """Mesmo contrato do EvaluationResponseLoader, lendo as respostas do banco da interface."""
+    """Same contract as EvaluationResponseLoader, reading the answers from the interface database."""
 
     def __init__(self, store: ResponseStore, experiment_key: str):
         self.store = store

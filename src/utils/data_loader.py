@@ -24,7 +24,7 @@ def load_hf_dataset(
 
 ) -> Tuple[List[str], List[str], Optional[List[str]]]:
     """
-    Carrega um dataset (HF ou local) usando as configurações globais + específicas.
+    Loads a dataset (HF or local) using the global + specific settings.
     """
     texts, categories, ground_truth, _ = load_hf_dataset_with_columns(
         dataset_name, cache_dir, dataset_global_config, dataset_specific_config
@@ -40,11 +40,11 @@ def load_hf_dataset_with_columns(
     extra_columns: Optional[List[str]] = None,
 ) -> Tuple[List[str], List[str], Optional[List[str]], Optional[pd.DataFrame]]:
     """
-    Igual ao load_hf_dataset; com extra_columns, devolve também essas colunas do dataset
-    (as que existirem), linha a linha alinhadas aos textos.
+    Same as load_hf_dataset; with extra_columns, also returns those dataset columns
+    (the ones that exist), aligned row by row with the texts.
     """
     # ------------------------------
-    # 1. Buscar config do dataset
+    # 1. Fetch the dataset config
     # ------------------------------
     if dataset_specific_config is None:
         refresh_local_datasets()
@@ -60,7 +60,7 @@ def load_hf_dataset_with_columns(
     logger.debug(f"Configuração global: {dataset_global_config}")
 
     # ------------------------------
-    # 2. Configurações globais
+    # 2. Global settings
     # ------------------------------
     split = dataset_specific_config.get("split", dataset_global_config.split)
     hf_file = dataset_specific_config.get("hf_file", dataset_global_config.hf_file)
@@ -74,7 +74,7 @@ def load_hf_dataset_with_columns(
 
     try:
         # ================================================================
-        # DATASET LOCAL (PROPRIETÁRIO / FORA DO HF)
+        # LOCAL DATASET (PROPRIETARY / OUTSIDE HF)
         # ================================================================
         if source == "local":
             logger.info(f"Carregando dataset local de: {dataset_specific_config['path']}")
@@ -91,7 +91,7 @@ def load_hf_dataset_with_columns(
             logger.info(f"Dataset carregado: {len(dataset)} exemplos")
 
         # ================================================================
-        # DOWNLOAD DIRETO DE ARQUIVO DO HF (PARQUET / CSV / ETC)
+        # DIRECT FILE DOWNLOAD FROM HF (PARQUET / CSV / ETC)
         # ================================================================
         elif hf_file:
             logger.info("Baixando parquet direto do HuggingFace Hub")
@@ -111,7 +111,7 @@ def load_hf_dataset_with_columns(
             logger.info(f"Dataset carregado: {len(dataset)} exemplos") 
 
         # ================================================================
-        # COMBINAÇÃO DE SPLITS (SE APLICÁVEL)
+        # SPLIT COMBINATION (IF APPLICABLE)
         # ================================================================
         elif combine_splits:
             logger.info(f"Combinando splits: {combine_splits}")
@@ -132,7 +132,7 @@ def load_hf_dataset_with_columns(
             logger.info(f"Total combinado: {len(dataset)} exemplos")
 
         # ================================================================
-        # SPLIT ÚNICO
+        # SINGLE SPLIT
         # ================================================================
         else:
             dataset = load_dataset(
@@ -143,7 +143,7 @@ def load_hf_dataset_with_columns(
             logger.info(f"Split '{split}': {len(dataset)} exemplos")
             
         # ================================================================
-        # EXTRAIR CATEGORIAS
+        # EXTRACT CATEGORIES
         # ================================================================
         label_column = dataset_specific_config.get("label_column")
         categories = dataset_specific_config.get("categories")
@@ -153,7 +153,7 @@ def load_hf_dataset_with_columns(
                 categories = sorted(list(set(dataset[label_column])))
                 logger.info(f"Categorias extraídas automaticamente: {categories}")
             elif LABEL_MEANINGS.get(dataset_name):
-                # Sem ground truth: classes vêm do LABEL_MEANINGS
+                # No ground truth: classes come from LABEL_MEANINGS
                 categories = sorted(int(k) for k in LABEL_MEANINGS[dataset_name])
                 logger.info(f"Categorias obtidas de LABEL_MEANINGS: {categories}")
             else:
@@ -161,7 +161,7 @@ def load_hf_dataset_with_columns(
                 logger.info("Nenhuma categoria disponível")
 
         # ================================================================
-        # AMOSTRAGEM
+        # SAMPLING
         # ================================================================
         if random_state:
             dataset = dataset.shuffle(seed=random_state)
@@ -174,7 +174,7 @@ def load_hf_dataset_with_columns(
             logger.info(f"Amostra reduzida para {sample_size} exemplos")
 
         # ================================================================
-        # EXTRAIR TEXTO
+        # EXTRACT TEXT
         # ================================================================
         text_column = dataset_specific_config["text_column"]
         if text_column not in dataset.column_names:
@@ -187,7 +187,7 @@ def load_hf_dataset_with_columns(
         logger.info(f"Coluna de texto: {text_column}")
 
         # ================================================================
-        # GROUND TRUTH (SE EXISTIR)
+        # GROUND TRUTH (IF ANY)
         # ================================================================
         ground_truth = None
         if label_column and label_column in dataset.column_names:
@@ -195,7 +195,7 @@ def load_hf_dataset_with_columns(
             logger.info(f"Ground truth carregado da coluna '{label_column}'")
 
         # ================================================================
-        # COLUNAS EXTRAS (SE PEDIDAS E EXISTIREM)
+        # EXTRA COLUMNS (IF REQUESTED AND PRESENT)
         # ================================================================
         extra = None
         if extra_columns:
@@ -225,7 +225,7 @@ def add_label_description(df, dataset_name):
     if mapping is None:
         raise ValueError(f"Dataset '{dataset_name}' não encontrado no LABEL_MEANINGS")
 
-    # Converter label para string e mapear
+    # Convert label to string and map
     df["label_description"] = df["label"].astype(str).map(mapping)
 
     return df
@@ -258,7 +258,7 @@ def load_hf_dataset_as_dataframe(
 
 
 # =============================================================================
-# LISTAGEM / INFO
+# LISTING / INFO
 # =============================================================================
 
 def list_available_datasets() -> List[str]:
@@ -274,7 +274,7 @@ def get_dataset_info(dataset_name: str) -> Dict:
 
 
 # =============================================================================
-# DESCOBRIR ESTRUTURA HF
+# DISCOVER HF STRUCTURE
 # =============================================================================
 
 def discover_dataset_structure(hf_path: str, num_examples: int = 3):
@@ -308,7 +308,7 @@ def discover_dataset_structure(hf_path: str, num_examples: int = 3):
 
 
 # =============================================================================
-# SALVAR RESULTADOS
+# SAVE RESULTS
 # =============================================================================
 
 def save_annotated_dataset(

@@ -1,34 +1,34 @@
 #!/usr/bin/env python3
-"""Diagnóstico do voto minoritário por documento. Requer Python 3.10+ e NumPy.
+"""Per-document minority vote diagnostic. Requires Python 3.10+ and NumPy.
 
     python3 Catizani_voto_minoritario.py votos.csv -o diagnostico.csv
     python3 Catizani_voto_minoritario.py votos.csv --permutations 999 --seed 42
     python3 Catizani_voto_minoritario.py --self-test
 
-Entrada CSV UTF-8, uma linha por documento, com cabeçalho
+Input: UTF-8 CSV, one row per document, with header
     dataset,doc_id,reference,qwen,deepseek,llama
     Books,ex1,romance,poetry,poetry,romance
 
-Rótulos são strings, sem espaços nas pontas. Vazio ou -1 é inválido.
-Use a mesma codificação para referência e votos. Não repita textos por fold.
-As contagens de exclusão são disjuntas. Primeiro verifica-se a referência.
+Labels are strings with no surrounding spaces. Empty or -1 is invalid.
+Use the same encoding for reference and votes. Do not repeat texts per fold.
+Exclusion counts are disjoint. The reference is checked first.
 
-Saída CSV em stdout ou no arquivo indicado. Para cada base há dois controles
-de permutação, por maioria M e por M junto com a identidade de quem diverge.
-As proporções usam escala 0–1. Campo vazio indica medida indefinida ou teste
-desligado. Nos casos 2×1 válidos, m é a minoria e y é a referência.
-  lift = P(m=y) menos a esperança de P(m=y) sob a permutação.
-  recuperacao = P(m=y | M difere de y). O conjunto de doadores de m continua
-  sendo o de TODOS os 2×1 válidos do estrato, inclusive os em que M=y.
-  brier_perm_menos_real compara os alvos de treino (2/3 para M e 1/3 para m)
-  a y com o Brier somado sobre classes. É uma diferença em esperança.
-  p_unilateral testa excesso de coincidências sob permutabilidade no estrato.
-  É um único teste por linha. Os dois lifts usam o mesmo número de acertos
-  e denominadores fixos. Os p-valores não têm ajuste por múltiplos testes.
+Output CSV on stdout or in the given file. Each dataset gets two permutation
+controls: by majority M, and by M together with the identity of the dissenter.
+Proportions use a 0–1 scale. An empty field means an undefined measure or a
+disabled test. In valid 2×1 cases, m is the minority and y is the reference.
+  lift = P(m=y) minus the expectation of P(m=y) under the permutation.
+  recuperacao = P(m=y | M differs from y). The donor set for m is still
+  that of ALL valid 2×1 cases in the stratum, including those where M=y.
+  brier_perm_menos_real compares the training targets (2/3 for M and 1/3 for m)
+  to y via the Brier score summed over classes. It is a difference in expectation.
+  p_unilateral tests for excess matches under exchangeability in the stratum.
+  It is a single test per row. Both lifts use the same number of hits
+  and fixed denominators. The p-values are not adjusted for multiple testing.
 
-Este diagnóstico compara votos com a referência, que também pode conter erros.
-O efeito no classificador exige treino separado. Nesse experimento, permute m
-apenas entre os documentos de treino de cada fold, sem usar a referência.
+This diagnostic compares votes with the reference, which may also have errors.
+The effect on the classifier requires separate training. In that experiment,
+permute m only among each fold's training documents, without the reference.
 """
 import argparse
 import csv
@@ -92,7 +92,7 @@ def razao(a, b):
 
 
 def diagnostico(pares, controle, repeticoes, rng):
-    # O agrupamento não consulta y. Cada exemplo pode receber o próprio voto.
+    # Grouping does not look at y. Each example may receive its own vote.
     grupos = defaultdict(list)
     for maior, menor, y, dissidente in pares:
         chave = maior if controle == "maioria" else (maior, dissidente)
@@ -108,11 +108,11 @@ def diagnostico(pares, controle, repeticoes, rng):
         mins, refs = zip(*grupo)
         a, b = Counter(mins), Counter(refs)
         k = len(grupo)
-        # Cada posição recebe a classe c com probabilidade a[c]/k.
+        # Each position receives class c with probability a[c]/k.
         esperado += sum(a[c] * b[c] for c in a) / k
         mudancas += k - sum(v * v for v in a.values()) / k
         if len(a) == 1 or len(b) == 1 or a.keys().isdisjoint(b):
-            # O número de coincidências é invariante neste estrato.
+            # The number of matches is invariant in this stratum.
             simulados += sum(m == y for m, y in grupo)
             continue
         informativos += 1
@@ -127,8 +127,8 @@ def diagnostico(pares, controle, repeticoes, rng):
     if n and repeticoes:
         p = (1 + int(np.count_nonzero(simulados >= acertos))) / (1 + repeticoes)
     excesso = acertos - esperado
-    # Ao permutar, a norma do alvo e a massa em M ficam fixas.
-    # A mudança no termo linear do Brier é 2 vezes a massa de 1/3.
+    # When permuting, the target norm and the mass on M stay fixed.
+    # The change in the Brier linear term is 2 times the 1/3 mass.
     return dict(
         n_2x1=n, n_maioria_diverge=erros, n_minoria_ref=acertos,
         p_maioria_ref=razao(n - erros, n), p_minoria_ref=razao(acertos, n),
@@ -147,7 +147,7 @@ def resultados(bases, repeticoes, semente):
     for nome in sorted(bases):
         cont, pares = separar(bases[nome])
         for controle in CONTROLES:
-            # O resultado independe da ordem das linhas e das outras bases.
+            # The result does not depend on row order or on the other datasets.
             chave = f"{semente}|{controle}|{nome}".encode()
             rng = np.random.default_rng(int.from_bytes(hashlib.sha256(chave).digest(), "big"))
             medidas = diagnostico(pares, controle, repeticoes, rng)

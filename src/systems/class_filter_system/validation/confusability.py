@@ -1,4 +1,4 @@
-"""Confusability - Reconstrói as candidatas Top-k da Fase 1, mede a confusão entre classes quando a classe correta está entre elas e separa a origem dos erros da anotação restrita (RQ3)"""
+"""Confusability - Rebuilds the Phase 1 Top-k candidates, measures confusion between classes when the correct class is among them and splits the origin of the restricted annotation errors (RQ3)"""
 
 from typing import Dict, Iterator, List, Optional, Tuple
 
@@ -18,8 +18,8 @@ INVALID = -1
 
 class CandidateRebuilder:
     """
-    Refaz a Fase 1 do pipeline em 2 fases (determinística, sem LLM), pois as candidatas não são salvas em disco
-    Responsabilidades: carregar cada fold de treino, repetir dedup + split interno + regressão logística e devolver as top-k por texto do held-out
+    Redoes Phase 1 of the two-phase pipeline (deterministic, no LLM), since the candidates are not saved to disk
+    Responsibilities: load each training fold, repeat dedup + inner split + logistic regression and return the top-k per held-out text
     """
 
     def __init__(
@@ -53,7 +53,7 @@ class CandidateRebuilder:
         return df.drop_duplicates(subset="text_id").reset_index(drop=True)
 
     def rebuild(self, fold: int) -> Optional[pd.DataFrame]:
-        """held-out do fold com text_id, label e candidates (top-k em ordem canônica)"""
+        """Fold held-out with text_id, label and candidates (top-k in canonical order)"""
         df_train = self._load_train_fold(fold)
         if df_train is None:
             return None
@@ -78,8 +78,8 @@ class CandidateRebuilder:
 
 class ConfusabilityAnalyzer:
     """
-    Mede a confusão semântica restrita aos textos cuja classe correta está entre as candidatas
-    Responsabilidades: P(ŷ≠y | y∈Top-k) global e por classe, matriz de confusão condicional e entropia da distribuição dos erros
+    Measures semantic confusion restricted to the texts whose correct class is among the candidates
+    Responsibilities: P(ŷ≠y | y∈Top-k) overall and per class, conditional confusion matrix and entropy of the error distribution
     """
 
     def __init__(self, class_names: Dict[int, str]):
@@ -88,12 +88,12 @@ class ConfusabilityAnalyzer:
 
     @staticmethod
     def conditioned(df: pd.DataFrame, pred_col: str) -> pd.DataFrame:
-        """Linhas com y ∈ Top-k e predição válida"""
+        """Rows with y ∈ Top-k and a valid prediction"""
         in_topk = [y in c for y, c in zip(df["label"], df["candidates"])]
         return df[np.array(in_topk) & (df[pred_col] != INVALID)]
 
     def conditional_error(self, df: pd.DataFrame, pred_col: str) -> pd.DataFrame:
-        """P(ŷ≠y | y∈Top-k) por classe verdadeira, com a linha 'global'"""
+        """P(ŷ≠y | y∈Top-k) per true class, with the 'global' row"""
         cond = self.conditioned(df, pred_col).assign(error=lambda d: d[pred_col] != d["label"])
         by_class = cond.groupby("label")["error"].agg(n="size", p_error="mean").reset_index()
         by_class["classe"] = by_class["label"].map(self.class_names)
@@ -101,7 +101,7 @@ class ConfusabilityAnalyzer:
         return pd.concat([by_class, overall], ignore_index=True)
 
     def conditional_confusion(self, df: pd.DataFrame, pred_col: str) -> pd.DataFrame:
-        """Matriz y × ŷ normalizada por linha, restrita a y∈Top-k"""
+        """y × ŷ matrix normalized by row, restricted to y∈Top-k"""
         cond = self.conditioned(df, pred_col)
         matrix = pd.crosstab(cond["label"], cond[pred_col], normalize="index")
         names = lambda idx: [self.class_names.get(int(i), str(i)) for i in idx]
@@ -109,7 +109,7 @@ class ConfusabilityAnalyzer:
         return matrix
 
     def error_entropy(self, df: pd.DataFrame, pred_col: str) -> pd.DataFrame:
-        """Entropia normalizada (0 = erro concentrado num alvo, 1 = espalhado) dos erros de cada classe, com o alvo principal"""
+        """Normalized entropy (0 = errors concentrated on one target, 1 = spread) of each class's errors, with the main target"""
         errors = self.conditioned(df, pred_col)
         errors = errors[errors[pred_col] != errors["label"]]
         n_targets = max(len(self.class_names) - 1, 2)
@@ -134,7 +134,7 @@ class ConfusabilityAnalyzer:
         return pd.DataFrame(rows)
 
     def top_pairs(self, df: pd.DataFrame, pred_col: str, n: int = 5) -> pd.DataFrame:
-        """Pares (verdadeira → predita) mais frequentes entre os erros condicionais, com a fração acumulada"""
+        """Most frequent (true → predicted) pairs among the conditional errors, with the cumulative share"""
         errors = self.conditioned(df, pred_col)
         errors = errors[errors[pred_col] != errors["label"]]
         pairs = errors.groupby(["label", pred_col]).size().sort_values(ascending=False)
@@ -157,16 +157,16 @@ class ConfusabilityAnalyzer:
 
 class FilterErrorBreakdown:
     """
-    Separa os erros da anotação restrita pela origem, pareando cada texto com a anotação sem restrição
-    Responsabilidades: classificar os textos válidos nas duas condições em A/B/C1/C2/D e contar por fold
+    Splits the restricted annotation errors by origin, pairing each text with the unrestricted annotation
+    Responsibilities: classify the texts valid in both conditions into A/B/C1/C2/D and count per fold
     """
 
-    # A: y∉Top-k, sem restrição acertava | B: y∉Top-k, errava nos dois | C1/C2: y∈Top-k, restrita errou (sem restrição acertava / errava) | D: restrita acertou
+    # A: y∉Top-k, unrestricted was right | B: y∉Top-k, wrong in both | C1/C2: y∈Top-k, restricted wrong (unrestricted right / wrong) | D: restricted right
     GROUPS = ["A", "B", "C1", "C2", "D"]
 
     @staticmethod
     def classify(df: pd.DataFrame, restricted_col: str, unrestricted_col: str) -> pd.Series:
-        """Grupo de cada texto (as duas predições já válidas)"""
+        """Group of each text (both predictions already valid)"""
         in_topk = np.array([y in c for y, c in zip(df["label"], df["candidates"])])
         hit_r = (df[restricted_col] == df["label"]).to_numpy()
         hit_u = (df[unrestricted_col] == df["label"]).to_numpy()
@@ -175,7 +175,7 @@ class FilterErrorBreakdown:
         return pd.Series(groups, index=df.index)
 
     def fold_counts(self, df: pd.DataFrame, restricted_col: str, unrestricted_col: str) -> pd.DataFrame:
-        """Contagens por fold sobre os textos válidos nas duas condições, com os erros que a restrição corrige"""
+        """Per-fold counts over the texts valid in both conditions, with the errors the restriction fixes"""
         rows = []
         for fold, g in df.groupby("fold"):
             paired = g[g[restricted_col].ge(0) & g[unrestricted_col].ge(0)]

@@ -1,5 +1,5 @@
 """
-Pipeline de anotação binária com LLMs (uma pergunta sim/não por classe)
+LLM binary annotation pipeline (one yes/no question per class)
 """
 
 import json
@@ -22,10 +22,10 @@ from src.systems.llm_annotation_system.core.evaluate_class_metrics import evalua
 
 class BinaryAnnotationConfig:
     """
-    Configurações do pipeline de anotação binária.
+    Binary annotation pipeline settings.
 
-    Como o AnnotationConfig, aceita o path do JSON do experimento (CLI/script) ou o
-    `BinaryAnnotationRequest` já validado (API).
+    Like AnnotationConfig, accepts the path of the experiment JSON (CLI/script) or the
+    already validated `BinaryAnnotationRequest` (API).
     """
 
     def __init__(
@@ -40,7 +40,7 @@ class BinaryAnnotationConfig:
             self._load_from_experiment(experiment_config)
 
     def _load_from_experiment(self, config_path: str) -> None:
-        """Sobrescreve configurações a partir de um arquivo de experimento JSON"""
+        """Overrides settings from a JSON experiment file"""
         with open(config_path, "r", encoding="utf-8") as f:
             config_dict = json.load(f)
 
@@ -68,7 +68,7 @@ class BinaryAnnotationConfig:
 
 
 class BinaryAnnotationPipeline(AnnotationPipeline):
-    """Pipeline de anotação binária com LLMs (reaproveita o carregamento de textos do AnnotationPipeline)"""
+    """LLM binary annotation pipeline (reuses the text loading of AnnotationPipeline)"""
 
     def __init__(self, config: BinaryAnnotationConfig):
         self.config = config
@@ -79,7 +79,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
         logger.success("✓ Setup completo")
 
     def load_texts(self, remove_annotated: bool = False, run_type: str = "dataset") -> tuple:
-        """Carrega textos, categorias e df_ground_truth como o AnnotationPipeline e guarda as keep_columns de cada linha"""
+        """Loads texts, categories and df_ground_truth like AnnotationPipeline and keeps each row's keep_columns"""
         texts, categories, ground_truth, df_extra = load_hf_dataset_with_columns(
             dataset_name=self.config.dataset_name,
             cache_dir=self.config.cache_dir,
@@ -95,7 +95,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
                 "ground_truth": ground_truth,
             }).drop_duplicates(subset=["text_id"])
 
-        # Uma linha por linha do dataset (ex.: por message_id): textos repetidos são anotados uma vez só
+        # One row per dataset row (e.g. per message_id): repeated texts are annotated only once
         df_rows = df_extra if df_extra is not None else pd.DataFrame(index=range(len(texts)))
         self.df_rows = df_rows.assign(text_id=text_ids)
 
@@ -103,7 +103,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
             logger.warning(f"Modo: anotação única | Textos carregados: {len(texts)} | Categorias: {categories} | GT: {'Sim' if df_ground_truth is not None else 'Não'}")
             return texts, categories, df_ground_truth
 
-        # As planilhas continuam com todas as linhas (df_rows): só a lista a anotar perde os textos já anotados
+        # The spreadsheets keep all rows (df_rows): only the list to annotate loses the already annotated texts
         if remove_annotated:
             annotated_path = (
                 Path(self.config.results_dir)
@@ -145,7 +145,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
         categories: list,
         index: int = 0,
     ) -> None:
-        """Anota um único texto em todas as classes com o primeiro modelo (modo debug dos prompts)"""
+        """Annotates a single text on all classes with the first model (prompt debug mode)"""
         if index >= len(texts):
             logger.error(f"Índice {index} fora do range ({len(texts)} textos)")
             return
@@ -171,7 +171,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
         categories: list,
         df_ground_truth: Optional[pd.DataFrame] = None,
     ) -> Path:
-        """Anota o dataset e salva as respostas de cada modelo; o consenso roda depois (BinaryConsensusPipeline)"""
+        """Annotates the dataset and saves each model's answers; the consensus runs afterwards (BinaryConsensusPipeline)"""
         annotator = self._get_annotator(categories)
 
         df_answers = await annotator.annotate_dataset(
@@ -186,7 +186,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
         df_items = self.labels_builder.annotations_by_class(df_answers, annotator.models)
 
         if df_ground_truth is not None:
-            # Ground truth do item (texto, classe): 1 se a classe verdadeira do texto é a do item
+            # Item ground truth (text, class): 1 if the text's true class is the item's class
             truth = df_items[BinaryLabelsBuilder.TEXT_KEY].map(df_ground_truth.set_index("text_id")["ground_truth"])
             df_items["ground_truth"] = (truth == df_items["class_code"]).astype("Int64").where(truth.notna())
         else:
@@ -219,7 +219,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
 
     @staticmethod
     def _save_prompts(annotator: BinaryLLMAnnotator, output_dir: Path) -> None:
-        """Salva o prompt de cada classe como o modelo recebe ({text} no lugar da mensagem), para rastrear a versão usada"""
+        """Saves each class's prompt as the model receives it ({text} in place of the message), to track the version used"""
         prompts = {
             str(code): {"class_name": annotator.class_names[code], "template": template.format(text="{text}")}
             for code, template in annotator.annotation_engine.class_templates.items()
@@ -228,7 +228,7 @@ class BinaryAnnotationPipeline(AnnotationPipeline):
             json.dump(prompts, f, indent=2, ensure_ascii=False)
 
     async def run(self, run_type: str = "dataset", single_index: int = 0) -> Optional[tuple]:
-        """Executa pipeline completo"""
+        """Runs the full pipeline"""
         logger.info("=" * 60)
         logger.info("Iniciando pipeline de anotação binária")
         logger.info("=" * 60)

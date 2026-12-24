@@ -1,4 +1,4 @@
-"""Regime Comparison - Compara por fold os regimes de treino da RQ6 (e os controles de soft labels) entre si e com o benchmark"""
+"""Regime Comparison - Compares per fold the RQ6 training regimes (and the soft-label controls) with each other and with the benchmark"""
 
 import json
 from pathlib import Path
@@ -17,21 +17,21 @@ BENCHMARK = "benchmark"
 
 class RegimeComparison:
     """
-    Reúne as execuções dos regimes de cada dataset e as compara pareadas por fold
-    Responsabilidades: localizar a última execução de cada regime, montar as métricas por fold (geral e por estrato de concordância), ler o benchmark e aplicar o PairedSystemComparator
+    Gathers the regime runs of each dataset and compares them paired by fold
+    Responsibilities: locate the latest run of each regime, build the per-fold metrics (overall and per agreement stratum), read the benchmark and apply the PairedSystemComparator
     """
 
     REGIMES = REGIMES
     BENCHMARK = BENCHMARK
-    # Cada contraste isola uma parte da RQ6 (diff = A − B)
+    # Each contrast isolates one part of RQ6 (diff = A − B)
     REGIME_CONTRASTS = [
-        ("aggregated_replicated", "aggregated"),     # efeito da repetição
-        ("perspectivism", "aggregated_replicated"),  # preservar a divergência, mesmo nº de linhas
-        ("soft_labels", "aggregated"),               # preservar a divergência, uma linha por texto
-        ("soft_labels", "perspectivism"),            # duas formas de preservar
-        ("soft_labels", "label_smoothing"),          # minoria real × massa espalhada igualmente (só nos 2x1)
-        ("soft_labels", "shuffled_minority"),        # minoria real × minoria sorteada (só nos 2x1)
-        ("soft_labels", "permuted_minority"),        # minoria real × minoria permutada no bloco (majoritária, dissidente)
+        ("aggregated_replicated", "aggregated"),     # effect of replication
+        ("perspectivism", "aggregated_replicated"),  # keep the disagreement, same no. of rows
+        ("soft_labels", "aggregated"),               # keep the disagreement, one row per text
+        ("soft_labels", "perspectivism"),            # two ways of keeping it
+        ("soft_labels", "label_smoothing"),          # real minority × mass spread evenly (2x1 only)
+        ("soft_labels", "shuffled_minority"),        # real minority × drawn minority (2x1 only)
+        ("soft_labels", "permuted_minority"),        # real minority × minority permuted in the block (majority, dissenter)
     ]
     BENCHMARK_CONTRASTS = [(BENCHMARK, regime) for regime in REGIMES]
     CALIBRATION_METRICS = ["ece", "brier"]
@@ -46,8 +46,8 @@ class RegimeComparison:
         seed: int = 42,
     ):
         self.results_dir = Path(results_dir)
-        self.seed = seed  # só execuções com esta semente de treino
-        self.annotation_dates = annotation_dates  # dataset → pasta da anotação (ou "latest")
+        self.seed = seed  # only runs with this training seed
+        self.annotation_dates = annotation_dates  # dataset → annotation folder (or "latest")
         self.benchmark_xlsx = Path(benchmark_xlsx) if benchmark_xlsx else None
         self.comparator = PairedSystemComparator(conf=conf)
         logger.debug(f"RegimeComparison: {annotation_dates}")
@@ -60,7 +60,7 @@ class RegimeComparison:
 
     @staticmethod
     def run_info(run_dir: Path) -> Tuple[str, bool, bool]:
-        """(training_mode, com IS, curva) do config.json ou, nas execuções antigas sem ele, do nome da pasta"""
+        """(training_mode, with IS, curve) from config.json or, in old runs without it, from the folder name"""
         config_path = run_dir / "config.json"
         if config_path.exists():
             config = json.loads(config_path.read_text(encoding="utf-8"))
@@ -72,14 +72,14 @@ class RegimeComparison:
 
     @staticmethod
     def run_seed(run_dir: Path) -> int:
-        """Semente de treino do config.json (execuções antigas sem ele usaram 42)"""
+        """Training seed from config.json (old runs without it used 42)"""
         config_path = run_dir / "config.json"
         if not config_path.exists():
             return 42
         return json.loads(config_path.read_text(encoding="utf-8")).get("hyperparams", {}).get("seed", 42)
 
     def locate_runs(self, dataset: str) -> Dict[str, Path]:
-        """Última execução (maior vN) concluída, sem seleção de instâncias e com a semente escolhida, de cada regime"""
+        """Latest completed run (highest vN), without instance selection and with the chosen seed, of each regime"""
         runs = {}
         for results_path in (self.annotation_dir(dataset) / "finetuning").glob("v*/*_fine_tuning_results.json"):
             run_dir = results_path.parent
@@ -100,7 +100,7 @@ class RegimeComparison:
         return int(match.group(1)) if match else -1
 
     def load_folds(self) -> pd.DataFrame:
-        """Formato longo: dataset, system, metric, fold, value (métricas gerais e <métrica>_<estrato>)"""
+        """Long format: dataset, system, metric, fold, value (overall metrics and <metric>_<stratum>)"""
         rows = []
         for dataset in self.annotation_dates:
             for regime, run_dir in self.locate_runs(dataset).items():
@@ -125,7 +125,7 @@ class RegimeComparison:
         return rows
 
     def _benchmark_rows(self, dataset: str) -> list:
-        """macro-F1 por fold do RoBERTa com benchmark labels (planilha `effect-fold`: colunas mac0…mac9)"""
+        """Per-fold macro-F1 of RoBERTa with benchmark labels (`effect-fold` sheet: columns mac0…mac9)"""
         if self.benchmark_xlsx is None:
             return []
         sheet = pd.read_excel(self.benchmark_xlsx, sheet_name="effect-fold")
@@ -144,7 +144,7 @@ class RegimeComparison:
         return {"dataset": dataset, "system": system, "metric": metric, "fold": int(fold), "value": float(value)}
 
     def run(self) -> Dict[str, pd.DataFrame]:
-        """Tabelas: folds (longo), individual (IC por sistema) e paired (IC da diferença + t pareado corrigido)"""
+        """Tables: folds (long), individual (CI per system) and paired (difference CI + corrected paired t)"""
         folds = self.load_folds()
         paired = [self.comparator.paired(folds, "f1_macro", self.BENCHMARK_CONTRASTS + self.REGIME_CONTRASTS)]
         for metric in self.CALIBRATION_METRICS:
@@ -160,7 +160,7 @@ class RegimeComparison:
         }
 
     def export(self, tables: Dict[str, pd.DataFrame], output_dir: Path) -> Path:
-        """Salva comparacao_regimes.json e um CSV por tabela"""
+        """Saves comparacao_regimes.json and one CSV per table"""
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         for name, table in tables.items():

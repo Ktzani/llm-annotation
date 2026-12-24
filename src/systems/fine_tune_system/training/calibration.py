@@ -1,9 +1,9 @@
-"""Calibration - Métricas de calibração (ECE e Brier) a partir das probabilidades preditas"""
+"""Calibration - Calibration metrics (ECE and Brier) from the predicted probabilities"""
 
 import numpy as np
 
 ECE_BINS = 15
-PREDICTIONS_FILE = "predictions.csv"  # probabilidades por instância de cada fold (melhor modelo)
+PREDICTIONS_FILE = "predictions.csv"  # per-instance probabilities of each fold (best model)
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:
@@ -13,7 +13,7 @@ def softmax(logits: np.ndarray) -> np.ndarray:
 
 
 def expected_calibration_error(probs: np.ndarray, labels: np.ndarray, n_bins: int = ECE_BINS) -> float:
-    """ECE sobre a confiança máxima, em faixas de mesma largura"""
+    """ECE over the maximum confidence, in equal-width bins"""
     confidences = probs.max(axis=1)
     correct = (probs.argmax(axis=1) == labels).astype(float)
     bins = np.minimum((confidences * n_bins).astype(int), n_bins - 1)
@@ -27,6 +27,6 @@ def expected_calibration_error(probs: np.ndarray, labels: np.ndarray, n_bins: in
 
 
 def brier_score(probs: np.ndarray, labels: np.ndarray) -> float:
-    """Brier multiclasse: média de Σ_k (p_k - y_k)² por instância"""
+    """Multiclass Brier: mean of Σ_k (p_k - y_k)² per instance"""
     one_hot = np.eye(probs.shape[1])[labels]
     return float(((probs - one_hot) ** 2).sum(axis=1).mean())

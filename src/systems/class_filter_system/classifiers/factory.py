@@ -1,9 +1,9 @@
 """
-Fábrica de filtros de classe.
+Factory of class filters.
 
-Espelha `instance_selection_system.selection.selector_factory.get_selector`.
-Novos métodos (SVM, embeddings, etc.) podem ser registrados aqui sem alterar o
-restante do pipeline.
+Mirrors `instance_selection_system.selection.selector_factory.get_selector`.
+New methods (SVM, embeddings, etc.) can be registered here without changing the
+rest of the pipeline.
 """
 from src.config.class_filter import CLASS_FILTER_STRATEGIES, RANDOM_STATE
 from src.systems.class_filter_system.classifiers.base import ClassFilterBase
@@ -18,16 +18,16 @@ def get_class_filter(
     **overrides,
 ) -> ClassFilterBase:
     """
-    Retorna um filtro de classes configurado.
+    Returns a configured class filter.
 
     Parameters
     ----------
     method : str
-        Nome do método (ex.: ``"logistic_regression"``).
+        Method name (e.g. ``"logistic_regression"``).
     random_state : int
-        Semente para reprodutibilidade.
+        Seed for reproducibility.
     **overrides
-        Sobrescreve hiperparâmetros padrão do método.
+        Overrides the method's default hyperparameters.
     """
     if method not in CLASS_FILTER_STRATEGIES:
         raise ValueError(

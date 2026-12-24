@@ -34,7 +34,7 @@ h1, h2, h3 { line-height: 1.25; margin: 0 0 .5rem; }
 h1 { font-size: 1.25rem; }
 h2 { font-size: 1.1rem; }
 h3 { font-size: 1rem; }
-/* Títulos de seção dentro de cards: respiro em relação ao conteúdo anterior */
+/* Section titles inside cards: spacing from the preceding content */
 .card h3 { margin: 1.75rem 0 .75rem; }
 .card h2 + h3, .card > h3:first-child { margin-top: 1rem; }
 .card h2 { margin-bottom: .75rem; }
@@ -81,11 +81,11 @@ label { display: block; font-weight: 600; margin: .75rem 0 .25rem; }
 /* login */
 .login { max-width: 380px; margin: 10vh auto; }
 
-/* abas de dataset */
+/* dataset tabs */
 .tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .tabs button[aria-selected="true"] { background: var(--selected); border-color: var(--primary); }
 
-/* avaliação */
+/* evaluation */
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 1rem; align-items: start; }
 @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
 
@@ -140,7 +140,7 @@ legend { font-weight: 700; padding: 0 .25rem; }
 .dot.atual:disabled { opacity: 1; }
 .dot.respondido:hover { outline: 2px solid var(--primary); }
 
-/* administração */
+/* administration */
 .consensus-upload { margin: .75rem 0; }
 .consensus-upload label.button { display: inline-block; font-weight: 400; cursor: pointer; }
 .consensus-upload input[type="file"] { display: none; }

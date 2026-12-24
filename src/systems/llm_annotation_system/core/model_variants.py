@@ -1,5 +1,5 @@
 """
-Model Variants - Resolve as variações de parâmetros (alternative_params) dos modelos
+Model Variants - Resolves the models' parameter variations (alternative_params)
 """
 
 import re
@@ -14,8 +14,8 @@ AlternativeParamsSelection = Union[bool, str, List[str], Dict[str, VariantSpec]]
 
 class ModelVariantResolver:
     """
-    Resolve as variações de parâmetros dos modelos
-    Responsabilidades: validar a seleção, gerar os nomes <modelo>_altN e registrá-los em LLM_CONFIGS
+    Resolves the models' parameter variations
+    Responsibilities: validate the selection, generate the <model>_altN names and register them in LLM_CONFIGS
     """
 
     BASE = "base"
@@ -28,8 +28,8 @@ class ModelVariantResolver:
     ):
         """
         Args:
-            selection: False, "alt2", ["base", "alt1"], {"modelo": "alt2"} ou True (base + todas)
-            llm_configs: Registro de modelos (default: LLM_CONFIGS)
+            selection: False, "alt2", ["base", "alt1"], {"model": "alt2"} or True (base + all)
+            llm_configs: Model registry (default: LLM_CONFIGS)
         """
         self.selection = selection
         self.llm_configs = LLM_CONFIGS if llm_configs is None else llm_configs
@@ -37,7 +37,7 @@ class ModelVariantResolver:
 
     @classmethod
     def normalize_variants(cls, spec: VariantSpec) -> List[str]:
-        """Normaliza a escolha de um modelo: "ALT2" → ["alt2"]"""
+        """Normalizes a model's choice: "ALT2" → ["alt2"]"""
         tokens = [spec] if isinstance(spec, str) else list(spec)
         if not tokens:
             raise ValueError("lista de variações vazia (use \"base\", \"alt1\", \"alt2\", ...)")
@@ -53,15 +53,15 @@ class ModelVariantResolver:
 
     def resolve(self, models: List[str]) -> List[str]:
         """
-        Traduz a seleção nos nomes a executar (sem registrar)
+        Translates the selection into the names to run (without registering)
 
         Returns:
-            Nomes na ordem de `models` (ex.: ["llama3.1-8b_alt2", "qwen3-8b"])
+            Names in the order of `models` (e.g. ["llama3.1-8b_alt2", "qwen3-8b"])
         """
         return [name for name, _, _ in self._resolve(models)]
 
     def expand(self, models: List[str]) -> List[str]:
-        """Resolve a seleção e registra as variações usadas em LLM_CONFIGS"""
+        """Resolves the selection and registers the variations used in LLM_CONFIGS"""
         resolved = self._resolve(models)
 
         for name, model, variant in resolved:
@@ -71,7 +71,7 @@ class ModelVariantResolver:
         return [name for name, _, _ in resolved]
 
     def get_alternatives(self, model: str) -> Dict[str, Dict[str, Any]]:
-        """Retorna as variações do modelo ({"alt1": {...}}), aceitando também o formato em lista"""
+        """Returns the model's variations ({"alt1": {...}}), also accepting the list format"""
         alternatives = self.llm_configs.get(model, {}).get("alternative_params") or {}
 
         if isinstance(alternatives, list):
@@ -86,7 +86,7 @@ class ModelVariantResolver:
         return alternatives
 
     def _variants_per_model(self, models: List[str]) -> Dict[str, List[str]]:
-        """Interpreta a seleção como {modelo: [variações]}"""
+        """Interprets the selection as {model: [variations]}"""
         if self.selection is False or self.selection is None:
             return {m: [self.BASE] for m in models}
 
@@ -108,7 +108,7 @@ class ModelVariantResolver:
         return {m: variants for m in models}
 
     def _resolve(self, models: List[str]) -> List[Tuple[str, str, Optional[str]]]:
-        """Retorna (nome_execução, modelo, variação ou None para base)"""
+        """Returns (run_name, model, variation or None for base)"""
         resolved = []
 
         for model, variants in self._variants_per_model(models).items():
@@ -128,7 +128,7 @@ class ModelVariantResolver:
         return resolved
 
     def _register_variant(self, name: str, model: str, variant: str) -> None:
-        """Registra <modelo>_altN em LLM_CONFIGS com os params da variação"""
+        """Registers <model>_altN in LLM_CONFIGS with the variation's params"""
         config = self.llm_configs[model]
 
         self.llm_configs[name] = {
@@ -136,7 +136,7 @@ class ModelVariantResolver:
             "model_name": config["model_name"],
             "description": f"{config['description']} (variação {variant})",
             "params": self.get_alternatives(model)[variant],
-            # Reaproveita os pesos já carregados no provider "transformers"
+            # Reuses the weights already loaded in the "transformers" provider
             "load_params": config.get("load_params"),
         }
         logger.debug(f"Criada variação: {name}")

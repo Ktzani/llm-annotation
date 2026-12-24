@@ -1,5 +1,5 @@
 """
-Reiniciar tudo: exige confirmação, é só do administrador e guarda backup antes de limpar.
+Reset everything: requires confirmation, is administrator-only and saves a backup before clearing.
 """
 from pathlib import Path
 
@@ -36,13 +36,13 @@ def test_reset_clears_everything_and_keeps_backup(client, admin, evaluators):
     assert set(saved["avaliador"]) == {"avaliador_1", "avaliador_2"}
     assert (backup / "arquivos" / "amostragem.json").exists()
 
-    # Recomeça do zero: mesma semente, mesmos documentos na rodada 1
+    # Starts from scratch: same seed, same documents in round 1
     assert client.post(f"/api/admin/{DATASET}/rodadas", headers=admin).status_code == 200
     assert answer_all(client, evaluators["avaliador_2"]) == first_round
 
 
 def test_dataset_reset_only_touches_that_dataset(results_dir):
-    """Reiniciar books não mexe no dblp; exige digitar o nome do dataset."""
+    """Resetting books does not touch dblp; requires typing the dataset name."""
     import shutil
 
     from fastapi.testclient import TestClient

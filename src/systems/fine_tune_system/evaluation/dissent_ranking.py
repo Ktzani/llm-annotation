@@ -1,4 +1,4 @@
-"""Dissent Ranking - Ordenação da alternativa do dissidente nos 2x1 do teste: blocos (M, d), cobertura, AUROC intrabloco e excesso de escolha A_R (RQ6, Seção 5.2 e Apêndice C)"""
+"""Dissent Ranking - Ranking of the dissenter's alternative on the 2x1 test texts: (M, d) blocks, coverage, within-block AUROC and excess choice A_R (RQ6, Section 5.2 and Appendix C)"""
 
 from itertools import combinations
 from pathlib import Path
@@ -15,19 +15,19 @@ from src.systems.fine_tune_system.training.calibration import PREDICTIONS_FILE
 
 class DissentRanking:
     """
-    Análises de ordenação sobre os 2x1 do teste de cada fold
-    Responsabilidades: montar a tabela dos 2x1 do teste (y, M, m, d) por fold, separar os subconjuntos (y = M, y = m, nenhum), medir a cobertura dos blocos elegíveis e, por regime, a AUROC intrabloco e o A_R
+    Ranking analyses over the 2x1 test texts of each fold
+    Responsibilities: build the table of the 2x1 test texts (y, M, m, d) per fold, split the subsets (y = M, y = m, "nenhum"), measure the coverage of the eligible blocks and, per regime, the within-block AUROC and A_R
     """
 
     SUBSETS = {"y=M": "y == M", "y=m": "y == m", "nenhum": "(y != M) & (y != m)"}
-    BLOCK_KEYS = {"y=M": ["M", "d"], "nenhum": ["M", "d", "y"]}  # no secundário, o bloco também fixa y
+    BLOCK_KEYS = {"y=M": ["M", "d"], "nenhum": ["M", "d", "y"]}  # in the secondary one, the block also fixes y
 
     def __init__(self, structure: DisagreementStructure, reference_regime: str = "aggregated"):
         self.structure = structure
-        self.reference_regime = reference_regime  # execução que define os documentos de teste de cada fold
+        self.reference_regime = reference_regime  # run that defines each fold's test documents
 
     def split_votes(self, dataset: str) -> pd.DataFrame:
-        """Uma linha por 2x1 do teste: fold, text_id, y (benchmark), M, m, d"""
+        """One row per 2x1 test text: fold, text_id, y (benchmark), M, m, d"""
         votes = self.structure.votes(dataset)
         run_dir = self.structure.comparison.locate_runs(dataset)[self.reference_regime]
         rows = []
@@ -50,12 +50,12 @@ class DissentRanking:
 
     @staticmethod
     def block_pairs(alternatives: pd.Series) -> int:
-        """Pares de documentos com alternativas distintas no bloco: Σ_{c<c'} n(c)·n(c')"""
+        """Document pairs with distinct alternatives in the block: Σ_{c<c'} n(c)·n(c')"""
         n = alternatives.value_counts().to_numpy()
         return int((n.sum() ** 2 - (n ** 2).sum()) // 2)
 
     def coverage(self, table: pd.DataFrame, name: str) -> pd.DataFrame:
-        """Por fold: documentos, blocos, blocos elegíveis (≥ 2 alternativas distintas), frações elegíveis e pares de documentos"""
+        """Per fold: documents, blocks, eligible blocks (≥ 2 distinct alternatives), eligible fractions and document pairs"""
         keys = self.BLOCK_KEYS[name]
         rows = []
         for fold, docs in self.subset(table, name).groupby("fold"):
@@ -69,7 +69,7 @@ class DissentRanking:
         return pd.DataFrame(rows)
 
     def probabilities(self, dataset: str, regimes: Iterable[str]) -> Dict[str, Dict[int, pd.DataFrame]]:
-        """regime → fold → predictions.csv (mesmos documentos, na mesma ordem, em todos os regimes)"""
+        """regime → fold → predictions.csv (same documents, in the same order, in all regimes)"""
         runs = self.structure.comparison.locate_runs(dataset)
         probs = {
             regime: {int(self.structure.FOLD_PATTERN.search(str(path)).group(1)): pd.read_csv(path)
@@ -83,7 +83,7 @@ class DissentRanking:
         return probs
 
     def fold_docs(self, prediction: pd.DataFrame, votes: pd.DataFrame) -> tuple[np.ndarray, pd.DataFrame]:
-        """Máscara dos 2x1 no teste do fold e a tabela (y, M, m, d) desses documentos"""
+        """Mask of the 2x1 texts in the fold's test set and the (y, M, m, d) table of those documents"""
         info = votes.reindex(prediction["text_id"]).reset_index(drop=True)
         split = info["stratum"].eq("2x1").to_numpy()
         docs = pd.DataFrame({
@@ -94,7 +94,7 @@ class DissentRanking:
 
     @staticmethod
     def pair_auroc(s_c: np.ndarray, s_other: np.ndarray) -> tuple[float, float]:
-        """P(s_i > s_j) + ½ P(s_i = s_j), i ∈ I_c, j ∈ I_c' (Mann–Whitney), e a fração de pares empatados"""
+        """P(s_i > s_j) + ½ P(s_i = s_j), i ∈ I_c, j ∈ I_c' (Mann–Whitney), and the fraction of tied pairs"""
         ranks = rankdata(np.concatenate([s_c, s_other]))
         n_c, n_o = len(s_c), len(s_other)
         auroc = (ranks[:n_c].sum() - n_c * (n_c + 1) / 2) / (n_c * n_o)
@@ -103,7 +103,7 @@ class DissentRanking:
         return float(auroc), float((counts_c * counts_o).sum() / (n_c * n_o))
 
     def within_block_auroc(self, docs: pd.DataFrame, logp: np.ndarray, keys: list[str]) -> Dict[str, float]:
-        """U_R: AUROC por par de alternativas ponderada por n(c)·n(c') no bloco e média entre blocos ponderada por n_b"""
+        """U_R: AUROC per pair of alternatives weighted by n(c)·n(c') in the block and mean across blocks weighted by n_b"""
         block_scores, block_sizes, ties, pairs = [], [], 0.0, 0
         for _, block in docs.groupby(keys):
             alternatives = sorted(block["m"].unique())
@@ -125,7 +125,7 @@ class DissentRanking:
 
     @staticmethod
     def excess_choice(docs: pd.DataFrame, logp: np.ndarray, keys: list[str]) -> float:
-        """A_R: média de 1{a_R(i) = m_i} − f_b(a_R(i)), com a_R a classe de maior escore fora de M e f_b do subconjunto"""
+        """A_R: mean of 1{a_R(i) = m_i} − f_b(a_R(i)), with a_R the highest-scoring class other than M and f_b from the subset"""
         masked = logp.copy()
         masked[np.arange(len(docs)), docs["M"].to_numpy()] = -np.inf
         choice = masked.argmax(axis=1)
@@ -134,7 +134,7 @@ class DissentRanking:
         return float(np.mean((choice == docs["m"].to_numpy()) - np.array(expected)))
 
     def load_folds(self, dataset: str, regimes: Iterable[str]) -> pd.DataFrame:
-        """dataset, system, subset, metric (auroc, empates, A_R), fold, value; subconjuntos y = M (blocos (M, d)) e nenhum (blocos (M, d, y))"""
+        """dataset, system, subset, metric (auroc, empates, A_R), fold, value; subsets y = M ((M, d) blocks) and "nenhum" ((M, d, y) blocks)"""
         regimes = list(regimes)
         probs = self.probabilities(dataset, regimes)
         votes = self.structure.votes(dataset)

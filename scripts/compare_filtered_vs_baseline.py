@@ -1,27 +1,27 @@
 """
-Comparação: anotação FILTERED (2 fases) vs BASELINE já rodado, nos MESMOS textos.
+Comparison: FILTERED annotation (2 phases) vs the already-run BASELINE, on the SAME texts.
 
-Ideia
+Idea
+----
+The baseline (all classes) was already annotated over the whole dataset. The held-out
+sets of the 2-phase run are a subset of that dataset. Since the LLM annotates text by
+text (zero-shot), the baseline prediction for each text already exists — just join on
+`text_id`. This compares filtered vs baseline on the SAME texts, isolating only the
+effect of shrinking the class list, WITHOUT rerunning the baseline.
+
+For each dataset with a 2-phase run:
+  1. Gathers the `fold_*/filtered/annotations.csv` (annotated held-out), per fold.
+  2. Takes the dataset's LATEST baseline directory with `annotations.csv`.
+  3. Joins on `text_id` and computes accuracy / f1_macro (filtered vs baseline) per
+     model and PER FOLD, treating -1 as invalid (same as evaluate).
+  4. Aggregates across folds by MEAN (± std).
+  5. Writes CSVs (per-fold and aggregated) and a Markdown report.
+
+Usage
 -----
-O baseline (todas as classes) já foi anotado sobre o dataset inteiro. Os held-out
-da 2 fases são um subconjunto desse dataset. Como o LLM anota texto a texto
-(zero-shot), a predição baseline de cada texto já existe — basta cruzar pelo
-`text_id`. Assim comparamos filtered vs baseline nos MESMOS textos, isolando só o
-efeito de reduzir a lista de classes, SEM re-rodar o baseline.
-
-Para cada dataset com um run de 2 fases:
-  1. Junta os `fold_*/filtered/annotations.csv` (held-out anotados), por fold.
-  2. Pega o ÚLTIMO diretório de baseline do dataset com `annotations.csv`.
-  3. Cruza por `text_id` e calcula accuracy / f1_macro (filtered vs baseline) por
-     modelo e POR FOLD, tratando -1 como inválido (igual ao evaluate).
-  4. Agrega entre folds pela MÉDIA (± desvio).
-  5. Gera CSVs (por-fold e agregado) e um relatório em Markdown.
-
-Uso
----
     python -m scripts.compare_filtered_vs_baseline
     python -m scripts.compare_filtered_vs_baseline --datasets books
-    python -m scripts.compare_filtered_vs_baseline --run <path/two_phase/<ts>> --baseline <dir_ou_csv>
+    python -m scripts.compare_filtered_vs_baseline --run <path/two_phase/<ts>> --baseline <dir_or_csv>
 """
 import argparse
 from pathlib import Path
@@ -39,10 +39,10 @@ INVALID = -1
 
 
 # ----------------------------------------------------------------------
-# Descoberta de diretórios
+# Directory discovery
 # ----------------------------------------------------------------------
 def latest_two_phase_run(dataset_dir: Path) -> Path | None:
-    """Último run de 2 fases com ao menos um fold_*/filtered/annotations.csv."""
+    """Latest 2-phase run with at least one fold_*/filtered/annotations.csv."""
     tp = dataset_dir / "two_phase"
     if not tp.is_dir():
         return None
@@ -53,7 +53,7 @@ def latest_two_phase_run(dataset_dir: Path) -> Path | None:
 
 
 def latest_baseline_dir(dataset_dir: Path) -> Path | None:
-    """Último diretório de baseline do dataset que contenha `annotations.csv`."""
+    """Latest baseline directory of the dataset that contains `annotations.csv`."""
     for d in sorted(
         [d for d in dataset_dir.iterdir() if d.is_dir() and d.name != "two_phase"],
         reverse=True,
@@ -64,14 +64,14 @@ def latest_baseline_dir(dataset_dir: Path) -> Path | None:
 
 
 # ----------------------------------------------------------------------
-# Carregamento / métricas
+# Loading / metrics
 # ----------------------------------------------------------------------
 def consensus_models(df: pd.DataFrame) -> list[str]:
     return [c[: -len("_consensus")] for c in df.columns if c.endswith("_consensus")]
 
 
 def coerce_int(series: pd.Series) -> pd.Series:
-    """ERROR/None/''/N/A → -1, depois int (igual ao evaluate_model_metrics)."""
+    """ERROR/None/''/N/A → -1, then int (same as evaluate_model_metrics)."""
     return (
         series.replace({"ERROR": INVALID, None: INVALID, "": INVALID, "N/A": INVALID})
         .fillna(INVALID)
@@ -81,7 +81,7 @@ def coerce_int(series: pd.Series) -> pd.Series:
 
 
 def load_filtered(run_dir: Path) -> pd.DataFrame:
-    """Concatena todos os held-out filtered do run, marcando o fold de origem."""
+    """Concatenates all filtered held-out sets of the run, tagging the source fold."""
     frames = []
     for f in sorted(run_dir.glob("fold_*/filtered/annotations.csv")):
         df = pd.read_csv(f)
@@ -103,9 +103,9 @@ def _acc_f1(y_true, y_pred) -> tuple[float, float]:
 
 def load_recall_ceiling(run_dir: Path) -> pd.DataFrame | None:
     """
-    Teto do filtro por k. Devolve `recall@k` MACRO (teto do f1-macro, primário) e
-    MICRO (teto da accuracy). Lida com o formato novo (colunas achatadas) e o
-    antigo (só micro, colunas mean/std/count).
+    Filter ceiling per k. Returns MACRO `recall@k` (f1-macro ceiling, primary) and
+    MICRO (accuracy ceiling). Handles the new format (flattened columns) and the
+    old one (micro only, mean/std/count columns).
     """
     p = run_dir / "recall_at_k_aggregated.csv"
     if p.exists():
@@ -119,13 +119,13 @@ def load_recall_ceiling(run_dir: Path) -> pd.DataFrame | None:
         agg = df.groupby("k")[cols].mean().reset_index()
 
     out = pd.DataFrame({"k": agg["k"].astype(int)})
-    if "recall_at_k_macro_mean" in agg.columns:          # novo formato agregado
+    if "recall_at_k_macro_mean" in agg.columns:          # new aggregated format
         out["recall_macro (f1)"] = agg["recall_at_k_macro_mean"]
         out["recall_micro (acc)"] = agg["recall_at_k_mean"]
-    elif "recall_at_k_macro" in agg.columns:             # média do all_folds
+    elif "recall_at_k_macro" in agg.columns:             # mean of all_folds
         out["recall_macro (f1)"] = agg["recall_at_k_macro"]
         out["recall_micro (acc)"] = agg["recall_at_k"]
-    elif "mean" in agg.columns:                          # formato antigo (micro só)
+    elif "mean" in agg.columns:                          # old format (micro only)
         out["recall_micro (acc)"] = agg["mean"]
     elif "recall_at_k" in agg.columns:
         out["recall_micro (acc)"] = agg["recall_at_k"]
@@ -133,10 +133,10 @@ def load_recall_ceiling(run_dir: Path) -> pd.DataFrame | None:
 
 
 # ----------------------------------------------------------------------
-# Comparação
+# Comparison
 # ----------------------------------------------------------------------
 def compare_per_fold(dataset: str, run_dir: Path, baseline_dir: Path) -> tuple[pd.DataFrame, list[str]]:
-    """Métricas filtered vs baseline por (fold, modelo)."""
+    """Filtered vs baseline metrics per (fold, model)."""
     filtered = load_filtered(run_dir)
     baseline = pd.read_csv(baseline_dir / "annotations.csv")
 
@@ -165,16 +165,16 @@ def compare_per_fold(dataset: str, run_dir: Path, baseline_dir: Path) -> tuple[p
             fp = coerce_int(g[f"{m}__filtered"])
             bp = coerce_int(g[f"{m}__baseline"])
 
-            # Comparação PAREADA: as MESMAS linhas para os dois lados — GT,
-            # filtered e baseline todos válidos (≠ -1). Isola o efeito do espaço
-            # de classes, sem viés de -1 (ex.: overflow de contexto) diferente
-            # entre as condições.
+            # PAIRED comparison: the SAME rows on both sides — GT,
+            # filtered and baseline all valid (≠ -1). Isolates the effect of the
+            # class space, without bias from -1 (e.g. context overflow) differing
+            # between conditions.
             valid = covered & (gt != INVALID) & (fp != INVALID) & (bp != INVALID)
             f_acc, f_f1 = _acc_f1(gt[valid], fp[valid])
             b_acc, b_f1 = _acc_f1(gt[valid], bp[valid])
 
-            # Taxas de inválido (sobre o held-out coberto) — mostram se as
-            # condições diferem em quantos -1 produziram.
+            # Invalid rates (over the covered held-out) — show whether the
+            # conditions differ in how many -1 they produced.
             cov_n = int(covered.sum())
             filt_inv = float((fp[covered] == INVALID).mean()) if cov_n else 0.0
             base_inv = float((bp[covered] == INVALID).mean()) if cov_n else 0.0
@@ -199,7 +199,7 @@ def compare_per_fold(dataset: str, run_dir: Path, baseline_dir: Path) -> tuple[p
 
 
 def load_consensus_filtered(run_dir: Path) -> pd.DataFrame | None:
-    """Concatena os `fold_*/filtered/consensus/dataset_consenso.csv`, marcando o fold."""
+    """Concatenates the `fold_*/filtered/consensus/dataset_consenso.csv`, tagging the fold."""
     frames = []
     for f in sorted(run_dir.glob("fold_*/filtered/consensus/dataset_consenso.csv")):
         df = pd.read_csv(f)
@@ -210,10 +210,10 @@ def load_consensus_filtered(run_dir: Path) -> pd.DataFrame | None:
 
 def compare_consensus_per_fold(dataset: str, run_dir: Path, baseline_dir: Path) -> pd.DataFrame | None:
     """
-    Compara o CONSENSO (`resolved_annotation`) filtered vs baseline, por fold.
-    Retorna None se os datasets de consenso ainda não existirem (rode
-    `scripts.run_consensus_two_phase` antes). Mesma schema de `compare_per_fold`,
-    com `model="consensus"`.
+    Compares the filtered vs baseline CONSENSUS (`resolved_annotation`), per fold.
+    Returns None if the consensus datasets do not exist yet (run
+    `scripts.run_consensus_two_phase` first). Same schema as `compare_per_fold`,
+    with `model="consensus"`.
     """
     filt = load_consensus_filtered(run_dir)
     base_path = baseline_dir / "consensus" / "dataset_consenso.csv"
@@ -260,7 +260,7 @@ def compare_consensus_per_fold(dataset: str, run_dir: Path, baseline_dir: Path) 
 
 
 def aggregate_by_mean(per_fold: pd.DataFrame) -> pd.DataFrame:
-    """Agrega as métricas por-fold pela MÉDIA (± desvio) entre folds, por modelo."""
+    """Aggregates the per-fold metrics by MEAN (± std) across folds, per model."""
     g = per_fold.groupby(["dataset", "model"])
     agg = g.agg(
         folds=("fold", "nunique"),
@@ -284,10 +284,10 @@ def aggregate_by_mean(per_fold: pd.DataFrame) -> pd.DataFrame:
 
 
 # ----------------------------------------------------------------------
-# Relatório
+# Report
 # ----------------------------------------------------------------------
 def _md_table(df: pd.DataFrame) -> str:
-    """Renderiza um DataFrame como tabela Markdown (sem depender de tabulate)."""
+    """Renders a DataFrame as a Markdown table (without depending on tabulate)."""
     cols = list(df.columns)
     header = "| " + " | ".join(str(c) for c in cols) + " |"
     sep = "| " + " | ".join("---" for _ in cols) + " |"
@@ -298,7 +298,7 @@ def _md_table(df: pd.DataFrame) -> str:
 
 
 def _confusion_md(y_true, y_pred, labels, names) -> str:
-    """Matriz de confusão normalizada por linha (fração da classe verdadeira), em Markdown."""
+    """Row-normalized confusion matrix (fraction of the true class), in Markdown."""
     cm = confusion_matrix(y_true, y_pred, labels=labels)
     rowsum = cm.sum(axis=1, keepdims=True)
     frac = np.divide(cm, rowsum, out=np.zeros_like(cm, dtype=float), where=rowsum != 0)
@@ -315,7 +315,7 @@ def _confusion_md(y_true, y_pred, labels, names) -> str:
 
 
 def build_confusion_section(run_dir: Path, dataset: str, models: list[str]) -> str:
-    """Matrizes de confusão das predições FILTERED (por modelo + consenso)."""
+    """Confusion matrices of the FILTERED predictions (per model + consensus)."""
     names = LABEL_MEANINGS.get(dataset, {})
     filtered = load_filtered(run_dir).drop_duplicates("text_id")
     gt = coerce_int(filtered["ground_truth"])
@@ -374,7 +374,7 @@ def build_report(dataset, run_dir, baseline_dir, models, per_fold, agg, ceiling)
     L.append("")
     L.append("> `delta = filtered - baseline`. Negativo = filtered perdeu; positivo = filtered ganhou.\n")
 
-    # Matrizes de confusão (filtered) — onde o erro se concentra.
+    # Confusion matrices (filtered) — where the error concentrates.
     L.append(build_confusion_section(run_dir, dataset, models))
 
     L.append("## Por fold (f1-macro primeiro)\n")
@@ -439,8 +439,8 @@ def main():
 
         per_fold, models = compare_per_fold(ds_dir.name, run_dir, baseline_dir)
 
-        # Consenso (resolved_annotation) entra como um "modelo" a mais, se já
-        # calculado (scripts.run_consensus_two_phase). Aparece no relatório junto.
+        # Consensus (resolved_annotation) is added as one more "model", if already
+        # computed (scripts.run_consensus_two_phase). It appears in the report too.
         per_fold_cons = compare_consensus_per_fold(ds_dir.name, run_dir, baseline_dir)
         if per_fold_cons is not None:
             per_fold = pd.concat([per_fold, per_fold_cons], ignore_index=True)
@@ -452,13 +452,13 @@ def main():
         agg = aggregate_by_mean(per_fold)
         ceiling = load_recall_ceiling(run_dir)
 
-        # persiste os artefatos DENTRO do run de 2 fases
+        # persist the artifacts INSIDE the 2-phase run
         per_fold.round(6).to_csv(run_dir / "comparison_per_fold.csv", index=False)
         agg.round(6).to_csv(run_dir / "comparison_aggregated.csv", index=False)
         report = build_report(ds_dir.name, run_dir, baseline_dir, models, per_fold, agg, ceiling)
         (run_dir / "comparison_report.md").write_text(report, encoding="utf-8")
 
-        # eco no terminal (agregado, f1-macro primeiro — datasets desbalanceados)
+        # echo to the terminal (aggregated, f1-macro first — imbalanced datasets)
         show = agg.sort_values("delta_f1_mean", ascending=False).copy()
         for c in show.columns:
             if show[c].dtype.kind == "f":

@@ -15,7 +15,7 @@ from src.config.class_filter import (
 
 
 def _default_filter_params() -> Dict[str, Any]:
-    """Hiperparâmetros padrão do método de filtro padrão, vindos da config central."""
+    """Default hyperparameters of the default filter method, from the central config."""
     params = dict(CLASS_FILTER_STRATEGIES[DEFAULT_CLASS_FILTER_METHOD])
     params.pop("description", None)
     return params
@@ -23,17 +23,17 @@ def _default_filter_params() -> Dict[str, Any]:
 
 class ClassFilterConfig(BaseModel):
     """
-    Configuração da anotação em 2 fases (filtro de classes + LLM zero-shot).
+    Configuration of the 2-phase annotation (class filter + zero-shot LLM).
 
-    Bloco OPCIONAL e retrocompatível: com `enabled=False` (default), o pipeline
-    de anotação roda exatamente como o baseline (todas as classes no prompt).
+    OPTIONAL, backward-compatible block: with `enabled=False` (default), the annotation
+    pipeline runs exactly like the baseline (all classes in the prompt).
 
-    `params` carrega os hiperparâmetros do classificador escolhido, permitindo
-    adicionar novos métodos sem alterar este schema.
+    `params` carries the hyperparameters of the chosen classifier, allowing
+    new methods to be added without changing this schema.
     """
 
-    # Exemplo exibido no Swagger/OpenAPI (evita o placeholder genérico
-    # `additionalProp1` que o Swagger mostra para Dict[str, Any]).
+    # Example shown in Swagger/OpenAPI (avoids the generic placeholder
+    # `additionalProp1` that Swagger shows for Dict[str, Any]).
     model_config = ConfigDict(
         json_schema_extra={
             "example": {

@@ -1,5 +1,5 @@
 """
-Limpeza só de exibição: a descrição duplicada do books aparece uma vez para o avaliador.
+Display-only cleaning: the duplicated books description appears once to the evaluator.
 """
 import pytest
 
@@ -20,10 +20,10 @@ def test_duplicated_description_is_shown_once_with_original_case(cleaner):
 
 
 @pytest.mark.parametrize("text", [
-    f"man made boy (#2) . {DESC}",                                   # sem duplicata
-    f"man made boy (#2) . {DESC.lower()} {DESC[:60]}",               # segunda cópia incompleta
-    f"man made boy (#2) . {DESC.lower()} outra coisa {DESC}",       # trecho diferente no meio
-    "deep learning for parsing. we propose a new parser " * 3,      # sem o separador ' . ' de título
+    f"man made boy (#2) . {DESC}",                                   # no duplicate
+    f"man made boy (#2) . {DESC.lower()} {DESC[:60]}",               # incomplete second copy
+    f"man made boy (#2) . {DESC.lower()} outra coisa {DESC}",       # different stretch in the middle
+    "deep learning for parsing. we propose a new parser " * 3,      # without the ' . ' title separator
 ])
 def test_other_texts_are_unchanged(cleaner, text):
     assert cleaner.clean(text) == text

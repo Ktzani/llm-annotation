@@ -1,5 +1,5 @@
 """
-Email Notifier - Avisa o administrador por email (Resend via HTTPS ou SMTP) quando uma rodada fecha
+Email Notifier - Notifies the administrator by email (Resend via HTTPS or SMTP) when a round closes
 """
 import json
 import smtplib
@@ -15,13 +15,13 @@ from src.config.human_validation import RESEND_API_URL, RESEND_DEFAULT_SENDER
 
 class EmailNotifier:
     """
-    Envia avisos por email sem travar a interface.
+    Sends email notices without blocking the interface.
 
-    Responsabilidades:
-    - Enviar em segundo plano (thread) pela API HTTPS do Resend, se houver chave (o Railway Hobby bloqueia SMTP)
-    - Sem chave do Resend, enviar via SMTP com STARTTLS (ex.: Gmail + senha de app, uso local)
-    - Ficar desativado, só registrando no log, se faltar destinatário ou credenciais
-    - Nunca derrubar o fechamento da rodada: falhas de envio vão para o log
+    Responsibilities:
+    - Send in the background (thread) through the Resend HTTPS API, if there is a key (Railway Hobby blocks SMTP)
+    - Without a Resend key, send via SMTP with STARTTLS (e.g., Gmail + app password, local use)
+    - Stay disabled, only logging, if the recipient or credentials are missing
+    - Never bring down the round closing: sending failures go to the log
     """
 
     def __init__(
@@ -63,7 +63,7 @@ class EmailNotifier:
             headers={
                 "Authorization": f"Bearer {self.resend_api_key}",
                 "Content-Type": "application/json",
-                # O User-Agent padrão do urllib é barrado pelo Cloudflare do Resend
+                # The default urllib User-Agent is blocked by the Resend Cloudflare
                 "User-Agent": "llm-annotation-validacao-humana/1.0",
             },
             method="POST",

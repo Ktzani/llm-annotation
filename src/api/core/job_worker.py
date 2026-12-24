@@ -1,5 +1,5 @@
 """
-Job Worker - Executa os jobs da fila um por vez, fora do processo da API
+Job Worker - Runs the queued jobs one at a time, outside the API process
 """
 
 import asyncio
@@ -21,17 +21,17 @@ from src.api.core.state import ACTIVE_STATUSES
 
 @dataclass(frozen=True)
 class JobKind:
-    """Como o worker executa um tipo de job"""
+    """How the worker runs a job type"""
     store: JobStore
     request_model: Type[BaseModel]
     run: Callable[[str, BaseModel], Awaitable[None]]
-    needs_free_gpu: bool = False  # Descarrega o Ollama antes (o job usa a VRAM inteira)
+    needs_free_gpu: bool = False  # Unloads Ollama first (the job uses the whole VRAM)
 
 
 class WorkerLease:
     """
-    Garante um único worker por fila (uma anotação ou um fine-tuning por vez, nunca dois jobs juntos)
-    A posse é renovada por uma thread, independente do event loop: um job que segure o loop não a perde
+    Ensures a single worker per queue (one annotation or one fine-tuning at a time, never two jobs together)
+    Ownership is renewed by a thread, independent of the event loop: a job that holds the loop does not lose it
     """
 
     def __init__(self, queue: JobQueue, ttl: int = 30):
@@ -41,7 +41,7 @@ class WorkerLease:
         self._stop = threading.Event()
 
     async def acquire(self) -> None:
-        """Espera o outro worker (se houver) parar ou ter a posse expirada"""
+        """Waits for the other worker (if any) to stop or for its ownership to expire"""
         while True:
             try:
                 if self._queue.claim_worker(self._token, self._ttl):
@@ -67,9 +67,9 @@ class WorkerLease:
 
 class JobWorker:
     """
-    Consome a fila do Redis: um job por vez
-    Responsabilidades: rodar o job, repassar o cancelamento pedido pela API
-    e marcar como interrompido o job que estava rodando quando o worker morreu
+    Consumes the Redis queue: one job at a time
+    Responsibilities: run the job, relay the cancellation requested by the API
+    and mark as interrupted the job that was running when the worker died
     """
 
     POLL_SECONDS = 2
@@ -101,7 +101,7 @@ class JobWorker:
             if job_id:
                 try:
                     await self.execute(job_id)
-                except Exception as e:  # Um job problemático não derruba o worker
+                except Exception as e:  # A failing job does not bring down the worker
                     logger.exception(f"Erro ao executar o job {job_id}: {e}")
 
     async def execute(self, job_id: str) -> None:
@@ -129,7 +129,7 @@ class JobWorker:
             self._queue.finish(job_id)
 
     async def _supervise(self, job_id: str, task: asyncio.Task) -> None:
-        """Espera o job repassando o cancelamento; se o próprio worker for encerrado, cancela o job antes de sair"""
+        """Waits for the job while relaying cancellation; if the worker itself is shut down, cancels the job before exiting"""
         try:
             while not task.done():
                 await asyncio.wait({task}, timeout=self.POLL_SECONDS)
@@ -137,18 +137,18 @@ class JobWorker:
                     self._cancel_once(task)
         except asyncio.CancelledError:
             self._cancel_once(task)
-            await asyncio.gather(task, return_exceptions=True)  # Deixa o job matar os processos dele
+            await asyncio.gather(task, return_exceptions=True)  # Lets the job kill its processes
             raise
         await asyncio.gather(task, return_exceptions=True)
 
     @staticmethod
     def _cancel_once(task: asyncio.Task) -> None:
-        """Um cancelamento só, para não interromper a limpeza do job"""
+        """A single cancellation, so the job cleanup is not interrupted"""
         if not task.done() and not task.cancelling():
             task.cancel()
 
     def _recover(self) -> None:
-        """Job que ficou como 'em execução' (worker morto com kill -9 ou queda do pod) vira failed"""
+        """Job left as 'running' (worker killed with kill -9 or pod crash) becomes failed"""
         for job_id in self._queue.current():
             kind = self._kinds.get(self._queue.job(job_id).get("kind"))
             job = kind.store.get(job_id) if kind else None

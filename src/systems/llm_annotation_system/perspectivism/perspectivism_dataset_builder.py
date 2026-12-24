@@ -1,16 +1,16 @@
 """
-Construção do dataset de PERSPECTIVISMO para fine-tuning.
+Construction of the PERSPECTIVISM dataset for fine-tuning.
 
-Perspectivismo: em vez de treinar sobre o voto majoritário agregado
-(`resolved_annotation`), treinamos sobre cada anotação de LLM separadamente.
-Para um mesmo texto são geradas N linhas (uma por LLM), podendo ter rótulos
-diferentes entre si — preservando o desacordo entre anotadores em vez de
-colapsá-lo em um único rótulo de consenso.
+Perspectivism: instead of training on the aggregated majority vote
+(`resolved_annotation`), we train on each LLM annotation separately.
+For the same text N rows are generated (one per LLM), which may have different
+labels — preserving the disagreement between annotators instead of
+collapsing it into a single consensus label.
 
-A entrada é o `annotations.csv` (anotações brutas), que carrega os votos
-desagregados de cada LLM nas colunas `<modelo>_consensus` — independente do
-consenso agregado. Esta classe explode essas colunas em formato longo e salva o
-resultado em uma pasta `perspectivismo/`.
+The input is `annotations.csv` (raw annotations), which carries each LLM's
+disaggregated votes in the `<model>_consensus` columns — independent of the
+aggregated consensus. This class explodes those columns into long format and saves the
+result to a `perspectivismo/` folder.
 """
 
 from pathlib import Path
@@ -25,26 +25,26 @@ from src.utils.data_loader import add_label_description
 
 class PerspectivismDatasetBuilder:
     """
-    Constrói o dataset de perspectivismo (formato longo) a partir do CSV anotado
-    completo.
+    Builds the perspectivism dataset (long format) from the full annotated
+    CSV.
 
-    Cada coluna `<modelo>_consensus` representa o rótulo final daquela LLM para o
-    texto. O builder gera uma linha por par (texto, LLM), produzindo um dataset
-    com as colunas:
+    Each `<model>_consensus` column represents that LLM's final label for the
+    text. The builder generates one row per (text, LLM) pair, producing a dataset
+    with the columns:
 
         text_id, text, label, llm, label_description
 
     Parameters
     ----------
     dataset_name:
-        Nome do dataset (usado para mapear `label` -> `label_description`).
+        Dataset name (used to map `label` -> `label_description`).
     label_suffix:
-        Sufixo das colunas que carregam o rótulo de cada LLM. Default
-        `"_consensus"` (consenso interno de cada LLM entre suas repetições).
+        Suffix of the columns that carry each LLM's label. Default
+        `"_consensus"` (each LLM's internal consensus across its repetitions).
     exclude_labels:
-        Rótulos a descartar linha a linha (ex.: `-1` para anotações inválidas).
-        Diferente do modo agregado, aqui descartamos apenas a linha da LLM
-        inválida — as demais perspectivas do mesmo texto são preservadas.
+        Labels to drop row by row (e.g. `-1` for invalid annotations).
+        Unlike the aggregated mode, here we drop only the row of the invalid
+        LLM — the other perspectives of the same text are preserved.
     """
 
     def __init__(
@@ -59,11 +59,11 @@ class PerspectivismDatasetBuilder:
 
     def detect_llm_label_columns(self, df: pd.DataFrame) -> List[str]:
         """
-        Detecta as colunas de rótulo por LLM (`<modelo>_consensus`).
+        Detects the per-LLM label columns (`<model>_consensus`).
 
-        Considera apenas colunas que terminam em `label_suffix` e que possuem a
-        coluna de score correspondente (`<modelo>_consensus_score`), evitando
-        falsos positivos como a coluna agregada global `consensus_score`.
+        Considers only columns that end in `label_suffix` and that have the
+        matching score column (`<model>_consensus_score`), avoiding
+        false positives such as the global aggregated column `consensus_score`.
         """
         candidates = []
         for col in df.columns:
@@ -72,7 +72,7 @@ class PerspectivismDatasetBuilder:
             llm = col[: -len(self.label_suffix)]
             if not llm:
                 continue
-            # Heurística de segurança: a coluna de score por LLM acompanha o rótulo.
+            # Safety heuristic: the per-LLM score column comes with the label.
             if f"{col}_score" in df.columns:
                 candidates.append(col)
 
@@ -89,7 +89,7 @@ class PerspectivismDatasetBuilder:
         return candidates
 
     def build(self, df_full: pd.DataFrame) -> pd.DataFrame:
-        """Gera o dataset longo (uma linha por par texto/LLM)."""
+        """Generates the long dataset (one row per text/LLM pair)."""
         llm_cols = self.detect_llm_label_columns(df_full)
 
         frames = []
@@ -101,11 +101,11 @@ class PerspectivismDatasetBuilder:
 
         long_df = pd.concat(frames, ignore_index=True)
 
-        # Normaliza texto e chave canônica (mesma do alinhamento com os splits HF)
+        # Normalizes text and canonical key (same as the alignment with the HF splits)
         long_df["text"] = long_df["text"].astype(str).str.strip()
         long_df["text_id"] = long_df["text"].apply(get_text_id_from_text)
 
-        # Rótulos: coage para inteiro e descarta NaN / inválidos linha a linha
+        # Labels: coerces to integer and drops NaN / invalid ones row by row
         long_df["label"] = pd.to_numeric(long_df["label"], errors="coerce")
         before = len(long_df)
         long_df = long_df.dropna(subset=["label"]).reset_index(drop=True)
@@ -125,16 +125,16 @@ class PerspectivismDatasetBuilder:
         )
         return long_df
 
-    #: Nome do arquivo salvo dentro da pasta de perspectivismo.
+    #: Name of the file saved inside the perspectivism folder.
     FILE_NAME = "dataset_perspectivismo.csv"
 
     @classmethod
     def output_path(cls, output_dir: Path) -> Path:
-        """Caminho canônico do dataset de perspectivismo salvo."""
+        """Canonical path of the saved perspectivism dataset."""
         return Path(output_dir) / cls.FILE_NAME
 
     def build_and_save(self, df_full: pd.DataFrame, output_dir: Path) -> pd.DataFrame:
-        """Gera o dataset longo e o persiste em `output_dir/dataset_perspectivismo.csv`."""
+        """Generates the long dataset and persists it to `output_dir/dataset_perspectivismo.csv`."""
         long_df = self.build(df_full)
 
         output_dir = Path(output_dir)
@@ -152,12 +152,12 @@ class PerspectivismDatasetBuilder:
         force: bool = False,
     ) -> pd.DataFrame:
         """
-        Reutiliza o dataset de perspectivismo já salvo, se existir; caso
-        contrário, gera e salva a partir de `df_full`.
+        Reuses the already saved perspectivism dataset, if it exists; otherwise,
+        generates and saves it from `df_full`.
 
-        Permite gerar o dataset uma única vez (ex.: por `run_perspectivism.py`)
-        e reaproveitá-lo no fine-tuning sem refazer a operação. Com `force=True`,
-        regenera mesmo que o arquivo já exista.
+        Allows generating the dataset only once (e.g. via `run_perspectivism.py`)
+        and reusing it in the fine-tuning without redoing the operation. With `force=True`,
+        regenerates even if the file already exists.
         """
         output_path = self.output_path(output_dir)
 

@@ -1,5 +1,5 @@
 """
-Cache Manager - Gerencia cache de respostas
+Cache Manager - Manages the response cache
 """
 
 import json
@@ -12,8 +12,8 @@ CACHE_DIR = rf"C:\Users\gabri\Documents\GitHub\llm-annotation\data\.cache"
 
 class CacheManager:
     """
-    Gerencia cache de respostas das LLMs
-    Responsabilidades: salvar, carregar, verificar cache
+    Manages the LLM response cache
+    Responsibilities: save, load, check the cache
     """
     
     def __init__(self, cache_dir: str = CACHE_DIR, enabled: bool = True):
@@ -32,7 +32,7 @@ class CacheManager:
         logger.debug(f"Cache inicializado: {self.cache_file}")
     
     def _load(self) -> Dict[str, Any]:
-        """Carrega cache do disco"""
+        """Loads the cache from disk"""
         if self.cache_file.exists():
             try:
                 with open(self.cache_file, 'r', encoding='utf-8') as f:
@@ -45,7 +45,7 @@ class CacheManager:
         return {}
     
     def save(self):
-        """Salva cache no disco"""
+        """Saves the cache to disk"""
         if not self.enabled:
             return
         
@@ -58,28 +58,28 @@ class CacheManager:
     
     def get_key(self, model: str, text: str, params: Dict) -> str:
         """
-        Gera chave única para cache
+        Generates a unique cache key
         
         Args:
-            model: Nome do modelo
-            text: Texto
-            params: Parâmetros
+            model: Model name
+            text: Text
+            params: Parameters
             
         Returns:
-            Chave MD5
+            MD5 key
         """
         content = f"{model}|{text}|{json.dumps(params, sort_keys=True)}"
         return hashlib.md5(content.encode()).hexdigest()
     
     def get(self, key: str) -> Optional[str]:
         """
-        Busca resposta no cache
+        Looks up a response in the cache
         
         Args:
-            key: Chave do cache
+            key: Cache key
             
         Returns:
-            Resposta em cache ou None
+            Cached response or None
         """
         if not self.enabled:
             return None
@@ -88,23 +88,23 @@ class CacheManager:
     
     def set(self, key: str, value: str):
         """
-        Adiciona resposta ao cache
+        Adds a response to the cache
         
         Args:
-            key: Chave do cache
-            value: Resposta
+            key: Cache key
+            value: Response
         """
         if not self.enabled:
             return
         
         self.cache[key] = value
         
-        # Auto-save a cada 10 entradas
+        # Auto-save every 10 entries
         if len(self.cache) % 10 == 0:
             self.save()
     
     def clear(self):
-        """Limpa o cache"""
+        """Clears the cache"""
         self.cache = {}
         if self.cache_file.exists():
             self.cache_file.unlink()
@@ -112,10 +112,10 @@ class CacheManager:
     
     def stats(self) -> Dict[str, int]:
         """
-        Retorna estatísticas do cache
+        Returns cache statistics
         
         Returns:
-            Dicionário com estatísticas
+            Dictionary with statistics
         """
         return {
             "total_entries": len(self.cache),
@@ -125,14 +125,14 @@ class CacheManager:
 
 class LangChainCacheManager:
     """
-    Gerencia cache nativo do LangChain (SQLite)
+    Manages the native LangChain cache (SQLite)
     """
     
     def __init__(self, cache_dir: str = CACHE_DIR, enabled: bool = True):
         """
         Args:
-            cache_dir: Diretório para cache
-            enabled: Se True, ativa cache
+            cache_dir: Cache directory
+            enabled: If True, enables the cache
         """
         self.cache_dir = Path(cache_dir)
         self.cache_dir = self.cache_dir.joinpath("langchain")
@@ -145,7 +145,7 @@ class LangChainCacheManager:
         from langchain_core.globals import set_llm_cache
 
         if not self.enabled:
-            # 🔥 ISSO É O QUE ESTAVA FALTANDO
+            # 🔥 THIS IS WHAT WAS MISSING
             set_llm_cache(None)
             logger.warning("Cache LangChain DESATIVADO explicitamente")
             return
@@ -161,13 +161,13 @@ class LangChainCacheManager:
             logger.warning("langchain.cache não disponível - cache desativado")
             
     def stats(self) -> Dict[str, Any]:
-        """Retorna estatísticas do cache do LangChain"""
+        """Returns LangChain cache statistics"""
         from langchain_core.globals import get_llm_cache
         cache = get_llm_cache()
         if cache is None:
             return {"enabled": False}
         
-        # Supondo que o SQLiteCache tenha um método stats() - isso pode variar
+        # Assuming SQLiteCache has a stats() method - this may vary
         if hasattr(cache, "stats"):
             return cache.stats()
         

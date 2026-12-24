@@ -1,13 +1,13 @@
 """
-Divisão interna do conjunto de treino de um fold externo.
+Inner split of the training set of an outer fold.
 
-O treino é dividido em `n_inner_folds` pedaços; um pedaço designado
-(`holdout_fold_index`) fica de fora (held-out) e os demais formam o conjunto de
-treino do classificador da Fase 1. O held-out é o que o LLM anota e onde o
-recall@k é medido — sem vazamento, pois o classificador nunca o vê.
+The training set is split into `n_inner_folds` chunks; a designated chunk
+(`holdout_fold_index`) is left out (held-out) and the others form the training
+set of the Phase 1 classifier. The held-out is what the LLM annotates and where
+recall@k is measured — no leakage, since the classifier never sees it.
 
-Usa `StratifiedKFold` (semeado), caindo para `KFold` quando alguma classe é rara
-demais para estratificar.
+Uses `StratifiedKFold` (seeded), falling back to `KFold` when some class is too
+rare to stratify.
 """
 from typing import Tuple
 
@@ -24,26 +24,26 @@ def inner_split(
     label_column: str = "label",
 ) -> Tuple[pd.DataFrame, pd.DataFrame]:
     """
-    Divide `df_train` em (fit_part, holdout_part).
+    Splits `df_train` into (fit_part, holdout_part).
 
     Parameters
     ----------
     df_train : DataFrame
-        Conjunto de treino do fold externo (com colunas de texto e rótulo).
+        Training set of the outer fold (with text and label columns).
     n_inner_folds : int
-        Número de pedaços internos.
+        Number of inner chunks.
     holdout_fold_index : int
-        Índice (0-based) do pedaço usado como held-out.
+        Index (0-based) of the chunk used as held-out.
     random_state : int
-        Semente do split.
+        Split seed.
     label_column : str
-        Coluna de rótulo usada para estratificar.
+        Label column used for stratification.
 
     Returns
     -------
     (df_fit, df_holdout) : Tuple[DataFrame, DataFrame]
-        Ambos com o índice ORIGINAL de `df_train` preservado (reset_index à parte
-        fica a cargo do chamador).
+        Both with the ORIGINAL index of `df_train` preserved (any reset_index is
+        left to the caller).
     """
     if not 0 <= holdout_fold_index < n_inner_folds:
         raise ValueError(

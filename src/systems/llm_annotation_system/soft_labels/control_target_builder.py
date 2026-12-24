@@ -1,4 +1,4 @@
-"""Control Target Builders - Alvos de controle da RQ6 (label smoothing, minoria embaralhada e minoria permutada) a partir da distribuição dos votos"""
+"""Control Target Builders - RQ6 control targets (label smoothing, shuffled minority and permuted minority) from the vote distribution"""
 
 from pathlib import Path
 from typing import Optional
@@ -10,14 +10,14 @@ from loguru import logger
 
 class ControlTargetBuilder:
     """
-    Base dos controles: mantém a fração da classe majoritária e redistribui o restante (a minoria) entre as demais classes
-    Responsabilidades: validar a maioria estrita (3x0/2x1), separar majoritária e restante e delegar a redistribuição à subclasse
+    Base of the controls: keeps the majority class fraction and redistributes the rest (the minority) among the other classes
+    Responsibilities: validate the strict majority (3x0/2x1), split majority and rest and delegate the redistribution to the subclass
     """
 
     name = "control"
 
     def transform(self, df: pd.DataFrame, column: str = "soft_label") -> pd.DataFrame:
-        """Recebe o dataset com a distribuição dos votos em `column` e devolve o mesmo dataset com o alvo de controle"""
+        """Takes the dataset with the vote distribution in `column` and returns the same dataset with the control target"""
         dist = np.array(df[column].tolist(), dtype=float)
         majority = dist.argmax(axis=1)
         share = dist.max(axis=1)
@@ -25,7 +25,7 @@ class ControlTargetBuilder:
             raise ValueError(f"{self.name}: {(share <= 0.5).sum()} textos sem maioria estrita (1x1x1 deveriam ter sido removidos)")
 
         rest = 1.0 - share
-        minority_rows = rest > 1e-9  # 2x1; nos 3x0 o alvo é igual ao das demais condições
+        minority_rows = rest > 1e-9  # 2x1; in 3x0 the target is the same as in the other conditions
         target = np.zeros_like(dist)
         target[np.arange(len(dist)), majority] = share
         target[minority_rows] += self.redistribute(df[minority_rows], dist[minority_rows], majority[minority_rows], rest[minority_rows])
@@ -34,12 +34,12 @@ class ControlTargetBuilder:
         return df.assign(**{column: target.tolist()})
 
     def redistribute(self, df: pd.DataFrame, dist: np.ndarray, majority: np.ndarray, rest: np.ndarray) -> np.ndarray:
-        """Massa do restante por classe (zero na majoritária) para as linhas 2x1"""
+        """Mass of the rest per class (zero on the majority one) for the 2x1 rows"""
         raise NotImplementedError
 
 
 class LabelSmoothingTargetBuilder(ControlTargetBuilder):
-    """Label smoothing: o restante é dividido igualmente entre todas as outras classes (inclusive a da minoria real)"""
+    """Label smoothing: the rest is split equally among all other classes (including the real minority one)"""
 
     name = "label_smoothing"
 
@@ -52,8 +52,8 @@ class LabelSmoothingTargetBuilder(ControlTargetBuilder):
 
 class ShuffledMinorityTargetBuilder(ControlTargetBuilder):
     """
-    Minoria embaralhada: o restante vai para uma única classe sorteada entre as não majoritárias
-    Responsabilidades: sortear por documento com semente fixa (independe da ordem e do conjunto) e salvar/reutilizar o mapeamento texto → classe sorteada
+    Shuffled minority: the rest goes to a single class drawn among the non-majority ones
+    Responsibilities: draw per document with a fixed seed (independent of order and set) and save/reuse the text → drawn class mapping
     """
 
     name = "shuffled_minority"
@@ -64,7 +64,7 @@ class ShuffledMinorityTargetBuilder(ControlTargetBuilder):
         self.mapping_path = Path(mapping_path) if mapping_path else None
 
     def draw(self, text_id: str, majority: int, n_classes: int) -> int:
-        """Índice sorteado uniformemente entre as classes ≠ majoritária, com RNG semeado por (seed, text_id)"""
+        """Index drawn uniformly among the classes ≠ majority, with RNG seeded by (seed, text_id)"""
         rng = np.random.default_rng([self.seed, int(text_id[:8], 16)])
         candidates = [c for c in range(n_classes) if c != majority]
         return int(rng.choice(candidates))
@@ -79,7 +79,7 @@ class ShuffledMinorityTargetBuilder(ControlTargetBuilder):
         if (drawn == majority).any():
             raise ValueError(f"{self.name}: mapeamento salvo sorteou a classe majoritária")
 
-        if not saved:  # retomada: o mapeamento original é mantido intacto
+        if not saved:  # resume: the original mapping is kept intact
             self._save_mapping(df, dist, majority, drawn)
         mass = np.zeros_like(dist)
         mass[np.arange(len(dist)), drawn] = rest
@@ -93,7 +93,7 @@ class ShuffledMinorityTargetBuilder(ControlTargetBuilder):
         return dict(zip(mapping["text_id"], mapping["drawn_label"]))
 
     def _save_mapping(self, df, dist, majority, drawn) -> None:
-        """Uma linha por texto 2x1: majoritária, minoria real e classe sorteada (coincidências mantidas, sem tratamento especial)"""
+        """One row per 2x1 text: majority, real minority and drawn class (coincidences kept, no special handling)"""
         masked = dist.copy()
         masked[np.arange(len(dist)), majority] = -1.0
         original = masked.argmax(axis=1)
@@ -112,8 +112,8 @@ class ShuffledMinorityTargetBuilder(ControlTargetBuilder):
 
 class PermutedMinorityTargetBuilder(ControlTargetBuilder):
     """
-    Minoria permutada: nos 2x1 do fold de treino, a minoria é permutada entre os documentos do mesmo bloco (majoritária, dissidente)
-    Responsabilidades: identificar o dissidente pelos votos por LLM, sortear uma permutação uniforme por bloco e fold (pontos fixos permitidos) e salvar o mapeamento do fold
+    Permuted minority: in the 2x1 texts of the training fold, the minority is permuted among the documents of the same block (majority, dissenter)
+    Responsibilities: identify the dissenter from the per-LLM votes, draw a uniform permutation per block and fold (fixed points allowed) and save the fold's mapping
     """
 
     name = "permuted_minority"
@@ -121,12 +121,12 @@ class PermutedMinorityTargetBuilder(ControlTargetBuilder):
     def __init__(self, classes: list[int], seed: int, votes: pd.DataFrame, mapping_dir: Optional[Path] = None):
         self.classes = list(classes)
         self.seed = seed
-        self.votes = votes  # index text_id, uma coluna de voto por LLM
+        self.votes = votes  # index text_id, one vote column per LLM
         self.mapping_dir = Path(mapping_dir) if mapping_dir else None
         self.fold = 0
 
     def for_fold(self, fold: int, df: pd.DataFrame, column: str = "soft_label") -> pd.DataFrame:
-        """Aplica o controle ao treino de um fold (a permutação usa só os documentos desse treino)"""
+        """Applies the control to a fold's training set (the permutation uses only the documents of that training set)"""
         self.fold = int(fold)
         return self.transform(df, column)
 
@@ -139,7 +139,7 @@ class PermutedMinorityTargetBuilder(ControlTargetBuilder):
         permuted = minority.copy()
         models = sorted(self.votes.columns)
         for (m, d), idx in pd.DataFrame({"m": majority, "d": dissenter}).groupby(["m", "d"]).indices.items():
-            idx = idx[np.argsort(df["text_id"].to_numpy()[idx])]  # ordem por text_id: independe da ordem do dataset
+            idx = idx[np.argsort(df["text_id"].to_numpy()[idx])]  # order by text_id: independent of the dataset order
             rng = np.random.default_rng([self.seed, self.fold, int(m), models.index(d)])
             permuted[idx] = minority[idx][rng.permutation(len(idx))]
 
@@ -149,7 +149,7 @@ class PermutedMinorityTargetBuilder(ControlTargetBuilder):
         return mass
 
     def dissenters(self, text_ids: np.ndarray, minority: np.ndarray) -> np.ndarray:
-        """LLM cujo voto é a classe minoritária (exatamente uma por texto 2x1)"""
+        """LLM whose vote is the minority class (exactly one per 2x1 text)"""
         votes = self.votes.loc[text_ids]
         is_dissenter = votes.to_numpy() == np.array(self.classes)[minority][:, None]
         if (is_dissenter.sum(axis=1) != 1).any():
@@ -157,7 +157,7 @@ class PermutedMinorityTargetBuilder(ControlTargetBuilder):
         return votes.columns.to_numpy()[is_dissenter.argmax(axis=1)]
 
     def _save_mapping(self, df, majority, dissenter, minority, permuted) -> None:
-        """Uma linha por texto 2x1 do treino do fold: bloco, minoria real e minoria permutada"""
+        """One row per 2x1 text of the fold's training set: block, real minority and permuted minority"""
         mapping = pd.DataFrame({
             "text_id": df["text_id"].to_numpy(),
             "majority_label": [self.classes[i] for i in majority],

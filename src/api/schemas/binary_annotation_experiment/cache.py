@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 class BinaryCacheConfig(BaseModel):
     """
-    Diretório de cache da anotação binária (sem cache de respostas das LLMs: o intermediate.csv já guarda tudo).
+    Binary annotation cache directory (no LLM response cache: intermediate.csv already stores everything).
     """
 
     dir: str = Field(

@@ -1,5 +1,5 @@
 """
-Ciclo da rodada: não fecha com avaliador incompleto, ordem igual para os três, travas.
+Round cycle: does not close with an incomplete evaluator, same order for all three, locks.
 """
 import pytest
 
@@ -41,7 +41,7 @@ def test_round_closes_when_all_complete_and_locks_answers(client, admin, evaluat
     assert response.json()["resultado"]["rodada"] == 1
     assert set(response.json()["resultado"]["grupos"]) == {"A", "B", "C"}
 
-    # Documento da rodada 1 não pode mais ser editado (não pertence à rodada aberta)
+    # Round 1 document can no longer be edited (it does not belong to the open round)
     key = client.app.state.controller.store_key(DATASET)
     any_id = client.app.state.store.all_responses(key, 1)["id_anonimo"].iloc[0]
     edit = client.put(
@@ -109,7 +109,7 @@ def test_invalid_answers_are_rejected(client, admin, evaluators, body):
 
 
 def test_other_experiment_date_does_not_share_rounds(client, admin, results_dir):
-    """Mesmo banco, outra data: as rodadas do primeiro experimento (ex.: teste) não aparecem."""
+    """Same database, another date: the rounds of the first experiment (e.g., test) do not show up."""
     import shutil
 
     from fastapi.testclient import TestClient
@@ -128,7 +128,7 @@ def test_other_experiment_date_does_not_share_rounds(client, admin, results_dir)
 
 
 def test_outputs_stay_out_of_experiment_folder(client, admin, evaluators, results_dir):
-    """Tudo da validação humana fica em data/validacao_humana (irmã de results); a pasta do experimento não muda."""
+    """Everything from human validation goes to data/validacao_humana (sibling of results); the experiment folder does not change."""
     from tests.human_validation_system.conftest import DATE
 
     client.post(f"/api/admin/{DATASET}/rodadas", headers=admin)
@@ -145,7 +145,7 @@ def test_outputs_stay_out_of_experiment_folder(client, admin, evaluators, result
 
 
 def test_stopped_group_quota_goes_to_active_groups(client, admin, evaluators, monkeypatch):
-    """Com incremento 10: 2 grupos ativos recebem 15 cada; 1 grupo ativo recebe 30."""
+    """With increment 10: 2 active groups get 15 each; 1 active group gets 30."""
     import json
     from collections import Counter
 

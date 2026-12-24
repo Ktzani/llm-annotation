@@ -1,5 +1,5 @@
 """
-Ollama VRAM - Descarrega os modelos do Ollama da GPU antes de um job que precisa dela inteira
+Ollama VRAM - Unloads the Ollama models from the GPU before a job that needs all of it
 """
 
 import json
@@ -13,8 +13,8 @@ from loguru import logger
 
 class OllamaVram:
     """
-    Libera a VRAM ocupada pelo Ollama (keep_alive=0) sem derrubar o servidor
-    A próxima anotação recarrega os modelos sob demanda
+    Frees the VRAM held by Ollama (keep_alive=0) without bringing down the server
+    The next annotation reloads the models on demand
     """
 
     def __init__(self, base_url: str, timeout: float = 60.0):
@@ -22,7 +22,7 @@ class OllamaVram:
         self._timeout = timeout
 
     def release(self) -> List[str]:
-        """Descarrega os modelos carregados e espera a VRAM ser liberada; [] se o Ollama não está de pé"""
+        """Unloads the loaded models and waits for the VRAM to be freed; [] if Ollama is not up"""
         try:
             loaded = self._loaded()
         except (urllib.error.URLError, OSError):

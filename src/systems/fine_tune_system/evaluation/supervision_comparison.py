@@ -1,4 +1,4 @@
-"""Supervision Comparison - Compara por fold a supervisão consolidada (com e sem biO-IS) entre si e com o benchmark (RQ1/RQ2)"""
+"""Supervision Comparison - Compares per fold the consolidated supervision (with and without biO-IS) with each other and with the benchmark (RQ1/RQ2)"""
 
 import json
 from pathlib import Path
@@ -16,13 +16,13 @@ BENCHMARK = "benchmark"
 
 class SupervisionComparison(RegimeComparison):
     """
-    Reúne as execuções do voto majoritário (sem e com seleção de instâncias) e as compara pareadas por fold
-    Responsabilidades: localizar a última execução de cada sistema (com ou sem config.json) e aplicar uma correção de múltiplas comparações por família de contraste
+    Gathers the majority vote runs (without and with instance selection) and compares them paired by fold
+    Responsibilities: locate the latest run of each system (with or without config.json) and apply a multiple-comparison correction per contrast family
     """
 
     REGIMES = [AGGREGATED, AGGREGATED_IS]
-    BASE_BETA, BASE_THETA = 0.25, 0.5  # parâmetros da execução biO-IS principal
-    # Cada família é corrigida separadamente (Bonferroni/BH entre datasets), diff = A − B
+    BASE_BETA, BASE_THETA = 0.25, 0.5  # parameters of the main biO-IS run
+    # Each family is corrected separately (Bonferroni/BH across datasets), diff = A − B
     FAMILIES = {
         "rq1_benchmark_vs_consolidado": ([(BENCHMARK, AGGREGATED)], ["f1_macro"]),
         "rq2_com_is_vs_sem_is": ([(AGGREGATED_IS, AGGREGATED)], ["f1_macro", "accuracy"]),
@@ -34,7 +34,7 @@ class SupervisionComparison(RegimeComparison):
         logger.debug(f"SupervisionComparison: {annotation_dates}")
 
     def locate_runs(self, dataset: str) -> Dict[str, Path]:
-        """Última execução concluída do voto majoritário, sem e com biO-IS"""
+        """Latest completed majority vote run, without and with biO-IS"""
         runs = {}
         for results_path in (self.annotation_dir(dataset) / "finetuning").glob("v*/*_fine_tuning_results.json"):
             run_dir = results_path.parent
@@ -50,7 +50,7 @@ class SupervisionComparison(RegimeComparison):
         return runs
 
     def locate_curve_points(self, dataset: str) -> Dict[str, Path]:
-        """Pontos concluídos da curva de biO-IS (subpastas <param><valor> da última execução de curva), como aggregated_bio-is_<param><valor>"""
+        """Completed points of the biO-IS curve (<param><value> subfolders of the latest curve run), as aggregated_bio-is_<param><value>"""
         points = {}
         for results_path in (self.annotation_dir(dataset) / "finetuning").glob("v*/*/*_fine_tuning_results.json"):
             point_dir, run_dir = results_path.parent, results_path.parent.parent
@@ -69,7 +69,7 @@ class SupervisionComparison(RegimeComparison):
         return "curva" in run_dir.name
 
     def load_folds(self) -> pd.DataFrame:
-        """Folds dos sistemas principais, do benchmark e dos pontos da curva"""
+        """Folds of the main systems, the benchmark and the curve points"""
         rows = [super().load_folds()]
         for dataset in self.annotation_dates:
             for system, point_dir in self.locate_curve_points(dataset).items():
@@ -77,7 +77,7 @@ class SupervisionComparison(RegimeComparison):
         return pd.concat(rows, ignore_index=True)
 
     def curve(self, individual: pd.DataFrame) -> pd.DataFrame:
-        """Curva % mantido × macro-F1: sem filtro (β=0), execução biO-IS principal e pontos da curva"""
+        """Curve % kept × macro-F1: no filter (β=0), main biO-IS run and curve points"""
         rows = []
         for dataset in self.annotation_dates:
             is_dir = self.annotation_dir(dataset) / "instance_selection"
@@ -96,7 +96,7 @@ class SupervisionComparison(RegimeComparison):
 
     @staticmethod
     def _retention(is_dir: Path, beta: float) -> Optional[float]:
-        """Fração mantida pela seleção (kept / rotuladas), da seleção versionada ou do relatório legado (β=0,25)"""
+        """Fraction kept by the selection (kept / labeled), from the versioned selection or the legacy report (β=0.25)"""
         candidates = [is_dir / f"bio-is_beta{beta:g}_theta{SupervisionComparison.BASE_THETA:g}_seed42" / "instance_selection_report.json"]
         if beta == SupervisionComparison.BASE_BETA:
             candidates.append(is_dir / "instance_selection_report.json")
@@ -108,14 +108,14 @@ class SupervisionComparison(RegimeComparison):
 
     @staticmethod
     def _system(run_dir: Path) -> Optional[str]:
-        """aggregated / aggregated_bio-is do config.json ou do nome da pasta; o voto majoritário da RQ6 (`*_regime-majoritario`, a maior vN com semente 42) é o sem filtro"""
+        """aggregated / aggregated_bio-is from config.json or the folder name; the RQ6 majority vote (`*_regime-majoritario`, the highest vN with seed 42) is the unfiltered one"""
         mode, with_is, curve = RegimeComparison.run_info(run_dir)
         if mode != AGGREGATED or curve or RegimeComparison.run_seed(run_dir) != 42:
             return None
         return AGGREGATED_IS if with_is else AGGREGATED
 
     def run(self) -> Dict[str, pd.DataFrame]:
-        """Tabelas: folds (longo), individual (IC por sistema) e paired (IC da diferença + t pareado corrigido por família)"""
+        """Tables: folds (long), individual (CI per system) and paired (difference CI + paired t corrected per family)"""
         folds = self.load_folds()
         paired = []
         for family, (contrasts, metrics) in self.FAMILIES.items():
@@ -124,7 +124,7 @@ class SupervisionComparison(RegimeComparison):
                 if not table.empty:
                     paired.append(table.assign(family=family))
 
-        # Curva: cada ponto contra o sem filtro; família = pontos × datasets
+        # Curve: each point against the unfiltered one; family = points × datasets
         curve_systems = sorted({s for s in folds["system"].unique() if s.startswith(f"{AGGREGATED_IS}_")})
         for metric in ["f1_macro", "accuracy"]:
             table = self.comparator.paired(folds, metric, [(s, AGGREGATED) for s in curve_systems])
@@ -140,7 +140,7 @@ class SupervisionComparison(RegimeComparison):
         }
 
     def export(self, tables: Dict[str, pd.DataFrame], output_dir: Path) -> Path:
-        """Salva comparacao_supervisao.json e um CSV por tabela"""
+        """Saves comparacao_supervisao.json and one CSV per table"""
         output_dir = Path(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         for name, table in tables.items():

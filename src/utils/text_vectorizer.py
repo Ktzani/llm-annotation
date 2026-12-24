@@ -1,8 +1,8 @@
 """
-Vetorização TF-IDF dos textos para a seleção de instâncias.
+TF-IDF vectorization of the texts for instance selection.
 
-Reproduz o pré-processamento do framework bio-is: remoção de stopwords (lista
-padrão do scikit-learn) e descarte de termos pouco frequentes (``min_df``).
+Reproduces the bio-is framework preprocessing: stopword removal (scikit-learn
+default list) and dropping of infrequent terms (``min_df``).
 """
 from scipy.sparse import csr_matrix
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -12,7 +12,7 @@ from src.config.instance_selection import TFIDF_CONFIG
 
 
 class TextVectorizer:
-    """Wrapper de ``TfidfVectorizer`` com os parâmetros padrão do framework."""
+    """``TfidfVectorizer`` wrapper with the framework default parameters."""
 
     def __init__(self, **tfidf_kwargs):
         self._params = {**TFIDF_CONFIG, **tfidf_kwargs}
@@ -25,14 +25,14 @@ class TextVectorizer:
         return X.tocsr()
 
     def fit(self, texts) -> "TextVectorizer":
-        """Aprende o vocabulário/IDF apenas nos textos de treino (fit part)."""
+        """Learns the vocabulary/IDF only on the training texts (fit part)."""
         logger.info(f"Ajustando TF-IDF em {len(texts)} textos (fit): {self._params}")
         self.vectorizer.fit(texts)
         return self
 
     def transform(self, texts) -> csr_matrix:
         """
-        Vetoriza textos usando o vocabulário já aprendido em ``fit`` — sem
-        reaprender. Essencial para evitar vazamento ao vetorizar o held-out.
+        Vectorizes texts using the vocabulary already learned in ``fit`` — without
+        relearning. Essential to avoid leakage when vectorizing the held-out set.
         """
         return self.vectorizer.transform(texts).tocsr()

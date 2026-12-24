@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 class ResultsConfig(BaseModel):
     """
-    Configuração de persistência dos resultados do experimento.
+    Experiment results persistence configuration.
     """
     intermediate: int = Field(
         default=100,

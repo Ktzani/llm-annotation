@@ -1,26 +1,26 @@
 """
-Entry point: VALIDAÇÃO HUMANA (amostragem incremental por rodadas e estimação).
+Entry point: HUMAN VALIDATION (incremental sampling by rounds and estimation).
 
-Modos (`mode` no main):
-    "interface"   Sobe a interface web (avaliadores + acompanhamento do administrador);
-                  respostas no SQLite, rodadas abertas/fechadas pela tela /admin.
-                  Códigos de acesso no .env (HV_ADMIN_CODE, HV_EVALUATOR_<LOGIN>_CODE).
-    "rodada"      Gera em `data/validacao_humana/<dataset>/<date>/` o guia do
-                  avaliador e, para a rodada pedida, as planilhas cegas (uma por
-                  avaliador) e o gabarito interno.
-    "estimativa"  Lê as planilhas preenchidas de todas as rodadas e recalcula θ̂, IC
-                  e MoE por grupo, indicando quais grupos ainda precisam de rodada.
+Modes (`mode` in main):
+    "interface"   Starts the web interface (evaluators + administrator tracking);
+                  answers in SQLite, rounds opened/closed from the /admin screen.
+                  Access codes in .env (HV_ADMIN_CODE, HV_EVALUATOR_<LOGIN>_CODE).
+    "rodada"      Generates in `data/validacao_humana/<dataset>/<date>/` the evaluator
+                  guide and, for the requested round, the blind spreadsheets (one per
+                  evaluator) and the internal answer key.
+    "estimativa"  Reads the filled spreadsheets of all rounds and recomputes θ̂, CI
+                  and MoE per group, showing which groups still need a round.
 
-Fluxo de cada rodada:
-    1. mode = "rodada" com `round_number = None` gera a próxima rodada
-       (a 1ª tem INITIAL_ROUND_SIZE por grupo; as seguintes, `increment_size`);
-       `round_number = k` regenera a rodada k (mesmos documentos e ordem;
-       planilhas existentes não são sobrescritas)
-    2. As planilhas preenchidas voltam para `validacao_humana/rodada_XX/` com o mesmo nome
-    3. mode = "estimativa" recalcula as estimativas; a próxima rodada só é sorteada
-       depois disso e apenas para os grupos que ainda não pararam
+Flow of each round:
+    1. mode = "rodada" with `round_number = None` generates the next round
+       (round 1 has INITIAL_ROUND_SIZE per group; the following ones, `increment_size`);
+       `round_number = k` regenerates round k (same documents and order;
+       existing spreadsheets are not overwritten)
+    2. The filled spreadsheets go back to `validacao_humana/rodada_XX/` with the same name
+    3. mode = "estimativa" recomputes the estimates; the next round is only drawn
+       after that and only for the groups that have not stopped yet
 
-As configurações são definidas estaticamente abaixo.
+The settings are defined statically below.
 """
 import os
 import sys
@@ -29,7 +29,7 @@ import uvicorn
 from dotenv import load_dotenv
 from loguru import logger
 
-# Garante UTF-8 no console do Windows (evita UnicodeEncodeError com emojis/acentos).
+# Ensures UTF-8 on the Windows console (avoids UnicodeEncodeError with emojis/accents).
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except (AttributeError, ValueError):
@@ -57,12 +57,12 @@ from src.systems.human_validation_system.pipeline import (
 
 def run_interface(experiments: dict, increment_size: int) -> None:
     load_dotenv()
-    # reload exige a fábrica por import: a configuração estática segue para ela via ambiente
+    # reload requires the factory by import: the static configuration reaches it via the environment
     for dataset, date in experiments.items():
         os.environ[InterfaceSettings.experiment_variable(dataset)] = date
     os.environ["HV_RESULTS_DIR"] = DEFAULT_RESULTS_DIR
     os.environ["HV_INCREMENT_SIZE"] = str(increment_size)
-    settings = InterfaceSettings.from_env()  # valida códigos do .env antes de subir
+    settings = InterfaceSettings.from_env()  # validates the .env codes before starting
     logger.info(f"Interface em http://localhost:{INTERFACE_PORT} (banco: {settings.db_path}); recarrega ao salvar .py")
     uvicorn.run(
         "src.systems.human_validation_system.interface.api.server:create_app_from_env",
@@ -91,14 +91,14 @@ def run_estimate(experiments: dict) -> None:
 
 
 def main() -> None:
-    # Configuração estática
+    # Static configuration
     mode = "interface"  # "interface" | "rodada" | "estimativa"
     experiments = {
         "books": "2026-09-13_07-19-54",
         "dblp": "2026-09-13_18-46-30",
     }
-    round_number = None  # None = próxima rodada; k = regenera a rodada k
-    increment_size = 10  # documentos por grupo nas rodadas após a 1ª
+    round_number = None  # None = next round; k = regenerates round k
+    increment_size = 10  # documents per group in the rounds after the 1st
 
     if mode == "interface":
         run_interface(experiments, increment_size)

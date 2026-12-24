@@ -1,5 +1,5 @@
 """
-LLM Annotator - Classe principal
+LLM Annotator - Main class
 """
 from typing import List, Dict, Any, Optional
 from pathlib import Path
@@ -24,21 +24,21 @@ from src.utils.get_text_id_from_text import get_text_id_from_text
 
 _CHECKPOINT_WRITE_LOCK = threading.Lock()
 
-# Ambiente de execução gravado em cada linha do checkpoint (ex.: ANNOTATION_RUN_ENV=runpod)
+# Run environment written in each checkpoint row (e.g. ANNOTATION_RUN_ENV=runpod)
 RUN_ENV_COLUMN = "run_env"
 LEGACY_RUN_ENV = "vm"
 RUN_ENV = os.getenv("ANNOTATION_RUN_ENV", LEGACY_RUN_ENV)
 
 class LLMAnnotator:
     """
-    Classe principal para anotações automáticas
+    Main class for automatic annotations
     
-    Coordena componentes:
-    - LLMProvider: gerencia LLMs
-    - CacheManager: gerencia cache
-    - ResponseProcessor: processa respostas
-    - ModelVariantResolver: resolve variações de parâmetros (alternative_params)
-    - AnnotationEngine: realiza anotações
+    Coordinates components:
+    - LLMProvider: manages LLMs
+    - CacheManager: manages the cache
+    - ResponseProcessor: processes responses
+    - ModelVariantResolver: resolves parameter variations (alternative_params)
+    - AnnotationEngine: performs the annotations
     """
     
     def __init__(
@@ -57,15 +57,15 @@ class LLMAnnotator:
     ):
         """
         Args:
-            models: Lista de modelos
-            categories: Lista de categorias
-            api_keys: Chaves de API
-            cache_dir: Diretório de cache
-            results_dir: Diretório de resultados
-            use_langchain_cache: Se True, usa cache do LangChain
-            use_alternative_params: Seleção de alternative_params (ver ModelVariantResolver)
-            candidates_by_text_id: Mapa opcional text_id -> classes candidatas da
-                Fase 1. Quando None (default), o LLM vê todas as classes (baseline).
+            models: List of models
+            categories: List of categories
+            api_keys: API keys
+            cache_dir: Cache directory
+            results_dir: Results directory
+            use_langchain_cache: If True, uses the LangChain cache
+            use_alternative_params: alternative_params selection (see ModelVariantResolver)
+            candidates_by_text_id: Optional map text_id -> candidate classes from
+                Phase 1. When None (default), the LLM sees all classes (baseline).
         """
         self.models = models
         self.categories = categories
@@ -77,11 +77,11 @@ class LLMAnnotator:
         self.use_alternative_params = use_alternative_params
         self.use_cache = use_cache
         
-        # Criar diretórios
+        # Create directories
         self.cache_dir.mkdir(exist_ok=True, parents=True)
         self.results_dir.mkdir(exist_ok=True, parents=True)
         
-        # Inicializar componentes
+        # Initialize components
         self.llm_provider = LLMProvider(keep_alive=keep_alive)
         self.cache_manager = CacheManager(cache_dir, enabled=use_cache)
         self.langchain_cache = LangChainCacheManager(cache_dir, enabled=use_cache)
@@ -97,34 +97,34 @@ class LLMAnnotator:
             candidates_by_text_id=candidates_by_text_id,
         )
         
-        # Aplicar a seleção de alternative_params (ex.: "alt2" ou {"llama3.1-8b": "alt2"})
+        # Apply the alternative_params selection (e.g. "alt2" or {"llama3.1-8b": "alt2"})
         if use_alternative_params:
             self.models = self.variant_resolver.expand(models)
             logger.info(f"Alternative params ({use_alternative_params}): executando {self.models}")
 
-        # Inicializar LLMs
+        # Initialize LLMs
         self.llms = self._initialize_llms()
 
         logger.info(f"LLMAnnotator inicializado")
         logger.info(f"Modelos: {len(self.models)} | Categorias: {len(categories)}")
 
     def _initialize_llms(self) -> Dict[str, Any]:
-        """Inicializa todas as LLMs"""
+        """Initializes all LLMs"""
         llms = {}
         for model in self.models:
             llms[model] = self.llm_provider.initialize_llm(model)
         return llms
         
     def get_cache_stats(self) -> Dict:
-        """Retorna estatísticas do cache"""
+        """Returns cache statistics"""
         return self.cache_manager.stats()
     
     def get_langchain_cache_stats(self) -> Dict:
-        """Retorna estatísticas do cache do LangChain"""
+        """Returns LangChain cache statistics"""
         return self.langchain_cache.stats()
     
     def get_models(self) -> List[str]:
-        """Retorna lista de modelos utilizados"""
+        """Returns the list of models used"""
         return self.models
     
     async def annotate_single(
@@ -135,19 +135,19 @@ class LLMAnnotator:
         rep_strategy: ExecutionStrategy = ExecutionStrategy.SEQUENTIAL
     ) -> List[str]:
         """
-        Anota um texto único
+        Annotates a single text
         
         Args:
-            text: Texto para anotar
-            model: Modelo a usar
-            num_repetitions: Número de repetições
-            prompt_template: Template do prompt
-            examples: Exemplos para few-shot
-            use_cache: Se True, usa cache
-            rep_strategy: Rodar as repeticoes dentro de cada modelo sequencialmente ou paralelo
+            text: Text to annotate
+            model: Model to use
+            num_repetitions: Number of repetitions
+            prompt_template: Prompt template
+            examples: Few-shot examples
+            use_cache: If True, uses the cache
+            rep_strategy: Run the repetitions within each model sequentially or in parallel
             
         Returns:
-            Lista de classificações
+            List of classifications
         """
         return await self.annotation_engine.annotate(
             text=text,
@@ -207,23 +207,23 @@ class LLMAnnotator:
         max_concurrent_texts: int = 5
     ) -> pd.DataFrame:
         """
-        Anota um dataset completo de textos.
+        Annotates a full dataset of texts.
 
-        Coordena a anotação de múltiplos textos em paralelo respeitando o
-        limite de concorrência, salva resultados em lote no checkpoint
-        intermediário e retorna o DataFrame final com todas as anotações.
+        Coordinates the annotation of multiple texts in parallel within the
+        concurrency limit, saves results in batches to the intermediate
+        checkpoint and returns the final DataFrame with all annotations.
 
         Args:
-            texts: Lista de textos para anotar
-            num_repetitions: Número de repetições por modelo
-            intermediate: Salva a cada N textos processados
-            model_strategy: Sequencial ou paralelo entre modelos
-            rep_strategy: Sequencial ou paralelo entre repetições
-            max_concurrent_texts: Limite de textos processados simultaneamente
+            texts: List of texts to annotate
+            num_repetitions: Number of repetitions per model
+            intermediate: Saves every N processed texts
+            model_strategy: Sequential or parallel across models
+            rep_strategy: Sequential or parallel across repetitions
+            max_concurrent_texts: Limit of texts processed simultaneously
 
         Returns:
-            DataFrame com todas as anotações (incluindo as já existentes
-            no checkpoint)
+            DataFrame with all annotations (including the ones already
+            in the checkpoint)
         """
         self._log_run_info(
             texts, num_repetitions, model_strategy, rep_strategy,
@@ -238,7 +238,7 @@ class LLMAnnotator:
         buffer_lock = asyncio.Lock()
         buffer: list[dict] = []
 
-        # Descarta uma chamada por modelo ANTES de iniciar o cronômetro.
+        # Discards one call per model BEFORE starting the timer.
         await self._warmup(model_strategy)
 
         completed = 0
@@ -246,7 +246,7 @@ class LLMAnnotator:
         start_global = time.perf_counter()
 
         async def process_text(text):
-            """Anota um texto e adiciona ao buffer; faz flush se atingiu o lote."""
+            """Annotates a text and adds it to the buffer; flushes if the batch is full."""
             nonlocal completed, total_time
 
             async with semaphore:
@@ -256,19 +256,19 @@ class LLMAnnotator:
                 )
                 elapsed = time.perf_counter() - start
 
-                # Atualiza métricas agregadas (avg_time e throughput no tqdm)
+                # Updates aggregate metrics (avg_time and throughput in tqdm)
                 async with metrics_lock:
                     completed += 1
                     total_time += elapsed
 
-                # Buffer + flush em lote para evitar I/O por texto
+                # Buffer + batch flush to avoid I/O per text
                 async with buffer_lock:
                     buffer.append(text_results)
                     if len(buffer) >= intermediate:
                         await self._flush_buffer(buffer, file_path)
 
-        # Filtra textos já presentes no checkpoint (retomada idempotente)
-        # Tasks explícitas: o as_completed não cancela as tasks pendentes quando a anotação é cancelada
+        # Filters texts already in the checkpoint (idempotent resume)
+        # Explicit tasks: as_completed does not cancel pending tasks when the annotation is cancelled
         tasks = [
             asyncio.create_task(process_text(text))
             for text in texts
@@ -291,7 +291,7 @@ class LLMAnnotator:
                     "it/s": f"{throughput:.2f}"
                 })
         except asyncio.CancelledError:
-            # Para as chamadas em andamento e salva os textos já anotados para a retomada
+            # Stops the ongoing calls and saves the already annotated texts for the resume
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -306,7 +306,7 @@ class LLMAnnotator:
         logger.info(f"Tempo total: {total_elapsed:.2f}s")
         logger.info(f"Throughput médio: {remaining / total_elapsed:.2f} textos/s")
 
-        # Flush do que sobrou (último lote menor que `intermediate`)
+        # Flush whatever is left (last batch smaller than `intermediate`)
         await self._save_progress(buffer, file_path)
 
         return pd.read_csv(file_path)
@@ -320,7 +320,7 @@ class LLMAnnotator:
         intermediate: int,
         max_concurrent_texts: int
     ) -> None:
-        """Loga os parâmetros da execução antes de começar a anotação."""
+        """Logs the run parameters before starting the annotation."""
         total_annotations = len(texts) * len(self.models) * num_repetitions
         logger.info(f"Textos: {len(texts)} | Modelos: {len(self.models)} | Repetições: {num_repetitions}")
         logger.info(f"Total de anotações: {total_annotations}")
@@ -330,16 +330,16 @@ class LLMAnnotator:
 
     def _load_checkpoint(self, file_path: Path) -> set:
         """
-        Carrega o checkpoint intermediário se existir.
+        Loads the intermediate checkpoint if it exists.
 
         Returns:
-            text_ids já processados (vazio se não há checkpoint). A necessidade
-            de header é decidida na hora da escrita, em `_append_chunk`.
+            text_ids already processed (empty if there is no checkpoint). Whether
+            a header is needed is decided at write time, in `_append_chunk`.
         """
         if not file_path.exists():
             return set()
 
-        # round_trip: a migração regrava o arquivo sem perder dígitos dos floats
+        # round_trip: the migration rewrites the file without losing float digits
         df_existing = pd.read_csv(file_path, float_precision="round_trip")
         if RUN_ENV_COLUMN not in df_existing.columns:
             self._add_run_env_column(df_existing, file_path)
@@ -350,7 +350,7 @@ class LLMAnnotator:
 
     @staticmethod
     def _add_run_env_column(df_existing: pd.DataFrame, file_path: Path) -> None:
-        """Migra checkpoint antigo: marca as linhas existentes como LEGACY_RUN_ENV, na mesma posição das novas."""
+        """Migrates an old checkpoint: marks existing rows as LEGACY_RUN_ENV, in the same position as the new ones."""
         position = df_existing.columns.get_loc("text_len") + 1 if "text_len" in df_existing.columns else len(df_existing.columns)
         df_existing.insert(position, RUN_ENV_COLUMN, LEGACY_RUN_ENV)
         with _CHECKPOINT_WRITE_LOCK:
@@ -359,15 +359,15 @@ class LLMAnnotator:
 
     async def _warmup(self, model_strategy: ExecutionStrategy) -> None:
         """
-        Faz uma anotação descartada para carregar os modelos na VRAM.
+        Runs a discarded annotation to load the models into VRAM.
 
-        A primeira requisição a um modelo ainda não residente inclui o tempo de
-        carregar os pesos, que contaminaria o `annotation_time_sec` do primeiro
-        texto e, por consequência, o `avg_s` e o throughput da execução inteira.
-        O resultado é descartado e o tempo gasto fica fora do cronômetro.
+        The first request to a model not yet resident includes the time to
+        load the weights, which would contaminate the first text's `annotation_time_sec`
+        and, consequently, the `avg_s` and throughput of the whole run.
+        The result is discarded and the time spent stays out of the timer.
 
-        Falha aqui não interrompe a execução: se o warm-up não funcionar, a
-        anotação segue e apenas o primeiro texto sai com o tempo inflado.
+        A failure here does not stop the run: if the warm-up does not work, the
+        annotation goes on and only the first text gets an inflated time.
         """
         logger.info(f"Warm-up: carregando {len(self.models)} modelo(s) na VRAM...")
         start = time.perf_counter()
@@ -393,14 +393,14 @@ class LLMAnnotator:
         rep_strategy: ExecutionStrategy
     ) -> dict:
         """
-        Anota um único texto com todos os modelos configurados.
+        Annotates a single text with all configured models.
 
-        Aplica a `model_strategy` para decidir entre rodar os modelos em
-        sequência ou em paralelo (via `asyncio.gather`).
+        Applies the `model_strategy` to decide between running the models in
+        sequence or in parallel (via `asyncio.gather`).
 
         Returns:
-            Dict com metadados do texto (text_id, text, text_len) e os
-            resultados de cada modelo (labels, confiança, consenso, tempo).
+            Dict with the text metadata (text_id, text, text_len) and the
+            results of each model (labels, confidence, consensus, time).
         """
         text_results = {
             "text_id": get_text_id_from_text(text),
@@ -410,7 +410,7 @@ class LLMAnnotator:
         }
         
         # ===============================
-        # 🔁 MODELOS SEQUENCIAL
+        # 🔁 SEQUENTIAL MODELS
         # ===============================
         if model_strategy == ExecutionStrategy.SEQUENTIAL:
             for model in self.models:
@@ -423,7 +423,7 @@ class LLMAnnotator:
                 text_results.update(result)
                 
         # ===============================
-        # 🚀 MODELOS PARALELO
+        # 🚀 PARALLEL MODELS
         # ===============================
         else:
             model_tasks = [
@@ -443,37 +443,37 @@ class LLMAnnotator:
     @staticmethod
     def _append_chunk(df_chunk: pd.DataFrame, file_path: Path) -> None:
         """
-        Anexa o chunk ao CSV, escrevendo o header apenas se o arquivo estiver vazio.
+        Appends the chunk to the CSV, writing the header only if the file is empty.
 
-        A decisão do header é tomada AQUI, com o arquivo já aberto em append
-        (`tell() == 0` ⇒ arquivo novo/vazio), e não a partir de um flag
-        capturado no início da execução. O checkpoint é compartilhado por
-        dataset (`<results>/<dataset>/intermediate.csv`): duas anotações
-        concorrentes do mesmo dataset carregam o checkpoint antes de qualquer
-        flush e ambas se achariam "a primeira", gravando um header no meio do
-        arquivo — linha que sobrevive ao `drop_duplicates(text_id)` (o
-        text_id dela é a string "text_id") e contamina consenso e métricas.
+        The header decision is made HERE, with the file already open in append
+        (`tell() == 0` ⇒ new/empty file), and not from a flag
+        captured at the start of the run. The checkpoint is shared per
+        dataset (`<results>/<dataset>/intermediate.csv`): two concurrent
+        annotations of the same dataset load the checkpoint before any
+        flush and both would think they are "the first", writing a header in the
+        middle of the file — a row that survives `drop_duplicates(text_id)` (its
+        text_id is the string "text_id") and contaminates consensus and metrics.
         """
-        # Lock: no cancelamento, a escrita de uma task cancelada ainda pode estar em andamento
+        # Lock: on cancellation, the write of a cancelled task may still be in progress
         with _CHECKPOINT_WRITE_LOCK, open(file_path, "a", newline="", encoding="utf-8") as f:
             df_chunk.to_csv(f, header=f.tell() == 0, index=False)
 
     async def _flush_buffer(self, buffer: list, file_path: Path) -> None:
         """
-        Escreve o buffer no CSV em append e limpa o buffer.
+        Writes the buffer to the CSV in append mode and clears the buffer.
 
-        A escrita acontece numa thread separada (`asyncio.to_thread`) para
-        não bloquear o event loop.
+        The write happens in a separate thread (`asyncio.to_thread`) so as
+        not to block the event loop.
         """
-        # Copia + clear sob o lock do chamador para liberar o buffer
-        # enquanto o I/O acontece em background.
+        # Copy + clear under the caller's lock to free the buffer
+        # while the I/O happens in the background.
         df_chunk = pd.DataFrame(buffer.copy())
         buffer.clear()
 
         await asyncio.to_thread(self._append_chunk, df_chunk, file_path)
 
     async def _save_progress(self, buffer: list, file_path: Path) -> None:
-        """Grava o que restou no buffer e salva o cache (fim da anotação ou cancelamento)"""
+        """Writes what is left in the buffer and saves the cache (end of the annotation or cancellation)"""
         if buffer:
             await self._flush_buffer(buffer, file_path)
         self.cache_manager.save()

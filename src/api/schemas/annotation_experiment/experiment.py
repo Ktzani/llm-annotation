@@ -13,13 +13,13 @@ from src.api.schemas.annotation_experiment.class_filter import ClassFilterConfig
 
 class AnnotationRequest(BaseModel):
     """
-    Schema principal de configuração de um experimento de anotação com LLMs.
+    Main configuration schema of an LLM annotation experiment.
 
-    Este objeto define:
-    - qual dataset será usado
-    - quais modelos serão executados
-    - como será feita a anotação
-    - como os resultados serão armazenados
+    This object defines:
+    - which dataset will be used
+    - which models will be run
+    - how the annotation will be done
+    - how the results will be stored
     """
 
     dataset_name: str = Field(
@@ -107,13 +107,13 @@ class AnnotationRequest(BaseModel):
 
     @model_validator(mode="after")
     def _validate_alternative_params(self) -> "AnnotationRequest":
-        """Valida se as variações escolhidas existem para os modelos"""
+        """Validates that the chosen variations exist for the models"""
         ModelVariantResolver(self.annotation.use_alternative_params).resolve(self.models)
         return self
 
     @model_validator(mode="after")
     def _validate_few_shot(self) -> "AnnotationRequest":
-        """O prompt few-shot precisa dos exemplos (e o filtro de classes exige zero-shot)"""
+        """The few-shot prompt needs the examples (and the class filter requires zero-shot)"""
         if self.prompt_type != PromptType.FEW_SHOT or self.custom_prompt:
             return self
 
@@ -133,12 +133,12 @@ class AnnotationRequest(BaseModel):
 
 class AnnotationStatus(BaseModel):
     """
-    Representa o estado atual de uma anotação em execução ou já finalizada.
+    Represents the current state of a running or finished annotation.
 
-    Utilizado para:
-    - acompanhamento via polling
-    - monitoramento de progresso
-    - recuperação de resultados
+    Used for:
+    - tracking via polling
+    - progress monitoring
+    - result retrieval
     """
 
     annotation_id: str = Field(

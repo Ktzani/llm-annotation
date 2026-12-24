@@ -7,7 +7,7 @@ from src.api.schemas.fine_tuning.hyperparams import FineTuningHyperparams
 from src.api.schemas.fine_tuning.instance_selection import FineTuningInstanceSelectionConfig
 
 class FineTuningRequest(BaseModel):
-    """Configuração completa para um job de fine-tuning"""
+    """Full configuration for a fine-tuning job"""
 
     dataset: FineTuningDatasetConfig = Field(
         default_factory=FineTuningDatasetConfig, 
@@ -71,7 +71,7 @@ class FineTuningRequest(BaseModel):
     max_parallel_folds: int = Field(default=4, description="Número máximo de folds a serem processados em paralelo (apenas para 'cross-validation')")
 
 class FineTuningStatus(BaseModel):
-    """Status de um job de fine-tuning"""
+    """Status of a fine-tuning job"""
 
     job_id: str
     status: str = "queued"  # queued | running | cancelling | cancelled | completed | failed

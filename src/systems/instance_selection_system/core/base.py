@@ -1,9 +1,9 @@
 """
-Classe base para métodos de Seleção de Instâncias.
+Base class for Instance Selection methods.
 
-Adaptado de waashk/bio-is (src/main/python/iSel/base.py). A única mudança
-estrutural é a remoção da dependência de `sklearn.externals.six` — removida nas
-versões modernas do scikit-learn — em favor de `abc` da biblioteca padrão.
+Adapted from waashk/bio-is (src/main/python/iSel/base.py). The only structural
+change is removing the dependency on `sklearn.externals.six` — removed in
+modern scikit-learn versions — in favor of `abc` from the standard library.
 """
 import warnings
 from abc import ABCMeta, abstractmethod
@@ -12,7 +12,7 @@ from sklearn.base import BaseEstimator
 
 
 class InstanceReductionWarning(UserWarning):
-    """Aviso emitido por técnicas de redução de instâncias."""
+    """Warning emitted by instance reduction techniques."""
 
 
 warnings.simplefilter("always", InstanceReductionWarning)
@@ -25,21 +25,21 @@ class InstanceSelectionBase(BaseEstimator, metaclass=ABCMeta):
 
 
 class InstanceSelectionMixin(InstanceSelectionBase):
-    """Mixin comum a todas as técnicas de seleção/redução de instâncias."""
+    """Mixin shared by all instance selection/reduction techniques."""
 
     def select_data(self, X, y):
         """
-        Procedimento de redução dos dados.
+        Data reduction procedure.
 
         Parameters
         ----------
-        X : matriz de features (ex.: TF-IDF esparso).
-        y : vetor de rótulos.
+        X : feature matrix (e.g. sparse TF-IDF).
+        y : label vector.
         """
         raise NotImplementedError
 
     def fit(self, X, y):
-        """Executa a seleção de instâncias e retorna ``self``."""
+        """Runs instance selection and returns ``self``."""
         self.X = X
         self.y = y
         self.select_data(X, y)

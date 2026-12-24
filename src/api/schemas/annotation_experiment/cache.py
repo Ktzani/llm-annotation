@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field
 
 class CacheConfig(BaseModel):
     """
-    Configuração do sistema de cache das chamadas às LLMs.
+    Configuration of the cache system for LLM calls.
     """
 
     enabled: bool = Field(

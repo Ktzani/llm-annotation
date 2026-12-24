@@ -1,13 +1,13 @@
 """
-Filtragem de anotações por Seleção de Instâncias.
+Annotation filtering by Instance Selection.
 
-Interface de alto nível que aplica um método de seleção de instâncias (por
-padrão, biO-IS) sobre um DataFrame anotado pelas LLMs, filtrando instâncias
-redundantes e ruidosas com base na coluna de consenso agregado
+High-level interface that applies an instance selection method (by
+default, biO-IS) over a DataFrame annotated by the LLMs, filtering redundant
+and noisy instances based on the aggregated consensus column
 (`resolved_annotation`).
 
-Genérico para todo o framework: depende apenas das colunas de texto, de rótulo
-agregado e de id — não dos modelos individuais que geraram a anotação.
+Generic for the whole framework: depends only on the text, aggregated label
+and id columns — not on the individual models that produced the annotation.
 """
 import json
 from dataclasses import dataclass, field
@@ -32,16 +32,16 @@ from src.systems.instance_selection_system.selection.selector_factory import get
 
 @dataclass
 class FilterResult:
-    """Resultado da filtragem por seleção de instâncias."""
+    """Result of the instance selection filtering."""
 
-    filtered_df: pd.DataFrame                 # instâncias mantidas (conjunto limpo)
-    removed_df: pd.DataFrame                  # instâncias removidas (+ removal_reason)
-    excluded_df: pd.DataFrame                 # excluídas da seleção (sem rótulo / inválidas)
-    stats: dict = field(default_factory=dict)  # métricas da filtragem
+    filtered_df: pd.DataFrame                 # kept instances (clean set)
+    removed_df: pd.DataFrame                  # removed instances (+ removal_reason)
+    excluded_df: pd.DataFrame                 # excluded from selection (no label / invalid)
+    stats: dict = field(default_factory=dict)  # filtering metrics
 
 
 class AnnotationFilter:
-    """Aplica seleção de instâncias sobre um DataFrame anotado."""
+    """Applies instance selection over an annotated DataFrame."""
 
     def __init__(
         self,
@@ -69,7 +69,7 @@ class AnnotationFilter:
         df = df.reset_index(drop=True)
         n_total = len(df)
 
-        # 1. Separa instâncias sem rótulo válido (não entram na seleção).
+        # 1. Separates instances without a valid label (they do not enter the selection).
         labeled, excluded = self._split_unlabeled(df)
         logger.info(
             f"{len(labeled)} instâncias rotuladas | {len(excluded)} excluídas "
@@ -81,14 +81,14 @@ class AnnotationFilter:
             stats = self._build_stats(n_total, labeled, labeled, labeled.iloc[:0], excluded, None, None)
             return FilterResult(labeled, labeled.iloc[:0].copy(), excluded, stats)
 
-        # 2. Codifica os rótulos para 0..n-1 (exigido pelo algoritmo).
+        # 2. Encodes the labels to 0..n-1 (required by the algorithm).
         encoder = LabelEncoder()
         y = encoder.fit_transform(labeled[self.label_column].astype(int).values)
 
-        # 3. Vetoriza os textos (TF-IDF).
+        # 3. Vectorizes the texts (TF-IDF).
         X = TextVectorizer().fit_transform(labeled[self.text_column].astype(str).values)
 
-        # 4. Seleção de instâncias.
+        # 4. Instance selection.
         selector = get_selector(
             self.method, random_state=self.random_state, **self.selector_overrides
         )
@@ -150,7 +150,7 @@ class AnnotationFilter:
             "removed_instances": int(len(removed)),
             "removed_redundant": int(len(getattr(selector, "_idx_redundant", []))),
             "removed_noise": int(len(getattr(selector, "_idx_noise", []))),
-            # Redução relativa às instâncias rotuladas (definição do bio-is).
+            # Reduction relative to the labeled instances (bio-is definition).
             "reduction_rate": float(getattr(selector, "reduction_", 0.0)),
             "n_classes": int(len(encoder.classes_)) if encoder is not None else 0,
             "weak_classifier": "LogisticRegression",
@@ -178,15 +178,15 @@ class AnnotationFilter:
 
 def save_filter_result(result: FilterResult, output_dir) -> None:
     """
-    Salva os artefatos de uma filtragem em ``output_dir``:
+    Saves the artifacts of a filtering run to ``output_dir``:
 
-        dataset_filtrado.csv             instâncias mantidas
-        instancias_removidas.csv         removidas (+ `removal_reason`), se houver
-        instancias_excluidas.csv         sem rótulo / inválidas, se houver
-        instance_selection_report.json   métricas da filtragem
+        dataset_filtrado.csv             kept instances
+        instancias_removidas.csv         removed (+ `removal_reason`), if any
+        instancias_excluidas.csv         no label / invalid, if any
+        instance_selection_report.json   filtering metrics
 
-    Reutilizada tanto pelo pipeline dedicado quanto pela filtragem inline do
-    fine-tuning, garantindo o mesmo formato de saída.
+    Reused both by the dedicated pipeline and by the inline filtering of
+    fine-tuning, ensuring the same output format.
     """
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)

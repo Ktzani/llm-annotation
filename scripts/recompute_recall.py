@@ -1,14 +1,14 @@
 """
-(Re)computa o recall@k de um run de 2 fases com MICRO e MACRO.
+(Re)computes the recall@k of a 2-phase run with MICRO and MACRO.
 
-Reexecuta a Fase 1 (LR sobre TF-IDF) por fold — determinístico, sem LLM — e
-salva `recall_at_k_all_folds.csv` e `recall_at_k_aggregated.csv` já com as duas
-métricas: `recall_at_k` (micro, teto da accuracy) e `recall_at_k_macro` (macro,
-teto do f1-macro — coerente com dataset desbalanceado).
+Reruns Phase 1 (LR over TF-IDF) per fold — deterministic, no LLM — and
+saves `recall_at_k_all_folds.csv` and `recall_at_k_aggregated.csv` with both
+metrics: `recall_at_k` (micro, accuracy ceiling) and `recall_at_k_macro` (macro,
+f1-macro ceiling — consistent with an imbalanced dataset).
 
-Útil para runs antigos que só tinham o micro. Runs novos já saem com as duas.
+Useful for old runs that only had micro. New runs already include both.
 
-Uso:
+Usage:
     python -m scripts.recompute_recall --dataset dblp
     python -m scripts.recompute_recall --dataset books --run <ts_dir>
 """
@@ -48,7 +48,7 @@ def main():
         print(f"Sem run de 2 fases em {ds_dir}.")
         return
 
-    # k's: reaproveita os do run (se houver), senão [2,3,4]
+    # k's: reuse the run's values (if any), otherwise [2,3,4]
     allf = run_dir / "recall_at_k_all_folds.csv"
     k_values = sorted(pd.read_csv(allf)["k"].unique().tolist()) if allf.exists() else [2, 3, 4]
 

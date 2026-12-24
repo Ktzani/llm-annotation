@@ -1,30 +1,30 @@
 """
-Pipeline de preparação da VALIDAÇÃO HUMANA em rodadas sucessivas.
+HUMAN VALIDATION preparation pipeline in successive rounds.
 
-Segue o procedimento iterativo guiado por confiança (Merlo et al., CIKM'25):
-uma rodada inicial de 30 documentos por grupo de concordância (A/B/C) e
-incrementos sem reposição até a margem de erro da estimativa ficar aceitável.
-A amostragem é estratificada por classe de referência dentro de cada grupo.
+Follows the confidence-guided iterative procedure (Merlo et al., CIKM'25):
+an initial round of 30 documents per agreement group (A/B/C) and
+increments without replacement until the margin of error of the estimate is acceptable.
+Sampling is stratified by reference class within each group.
 
-Como pedir uma rodada:
-    HumanValidationPipeline(config).run()                 próxima rodada
-    HumanValidationPipeline(config).run(round_number=k)   reproduz a rodada k já entregue
-O tamanho do próximo incremento vem de `config.increment_size` e fica gravado
-no registro, então pode mudar entre rodadas (ex.: 10 -> 20).
+How to request a round:
+    HumanValidationPipeline(config).run()                 next round
+    HumanValidationPipeline(config).run(round_number=k)   reproduces the already delivered round k
+The size of the next increment comes from `config.increment_size` and is recorded
+in the ledger, so it may change between rounds (e.g., 10 -> 20).
 
-A partir da 2ª rodada, só os grupos que ainda não atingiram o critério de
-parada são sorteados: o status vem da estimativa da última rodada
-(`run_human_validation.py`, mode="estimativa"), que precisa existir antes do pedido.
-As vagas dos grupos parados vão para os ativos (REDISTRIBUTE_STOPPED_QUOTA):
-com incremento 10, são 15 por grupo com 2 ativos e 30 com 1.
+From the 2nd round on, only the groups that have not yet met the stopping
+criterion are drawn: the status comes from the estimate of the last round
+(`run_human_validation.py`, mode="estimativa"), which must exist before the request.
+The slots of the stopped groups go to the active ones (REDISTRIBUTE_STOPPED_QUOTA):
+with increment 10, that is 15 per group with 2 active and 30 with 1.
 
-Estrutura de saída (em ``data/validacao_humana/<dataset>/<date>/``, irmã de ``data/results``:
-as pastas de experimento guardam só os resultados de anotação/consenso/fine-tuning):
-    amostragem.json                        Registro: semente, sha do CSV de origem, rodadas entregues
-    guia_avaliador.md                      Guia do avaliador
-    exemplos_guia.csv                      Documentos reservados para o guia (fora de todas as rodadas)
-    rodada_XX/planilha_avaliacao_<avaliador>.xlsx   (se export_sheets=True)
-    rodada_XX/documentos_rodada.csv                 Lista cega (id_anonimo, texto) na ordem da planilha
+Output structure (in ``data/validacao_humana/<dataset>/<date>/``, sibling of ``data/results``:
+the experiment folders hold only the annotation/consensus/fine-tuning results):
+    amostragem.json                        Ledger: seed, sha of the source CSV, delivered rounds
+    guia_avaliador.md                      Evaluator guide
+    exemplos_guia.csv                      Documents reserved for the guide (outside all rounds)
+    rodada_XX/planilha_avaliacao_<avaliador>.xlsx   (if export_sheets=True)
+    rodada_XX/documentos_rodada.csv                 Blind list (id_anonimo, text) in spreadsheet order
     rodada_XX/gabarito.csv
 """
 from pathlib import Path
@@ -64,7 +64,7 @@ DEFAULT_RESULTS_DIR = "C:\\Users\\gabri\\Documents\\GitHub\\llm-annotation\\data
 
 
 class HumanValidationConfig:
-    """Configurações da preparação da validação humana."""
+    """Settings for the human validation preparation."""
 
     def __init__(
         self,
@@ -83,7 +83,7 @@ class HumanValidationConfig:
         redistribute_stopped_quota: bool = REDISTRIBUTE_STOPPED_QUOTA,
     ):
         self.dataset_name = dataset_name
-        # Data explícita: `latest` (por mtime) pode apontar para outro experimento
+        # Explicit date: `latest` (by mtime) may point to another experiment
         self.specific_date = specific_date
         self.results_dir = results_dir
         self.seed = seed
@@ -93,27 +93,27 @@ class HumanValidationConfig:
         self.evaluators = evaluators or EVALUATORS_BY_DATASET[dataset_name]
         self.examples_per_class = examples_per_class
         self.overwrite_guide = overwrite_guide
-        # Não sorteia grupos com status `parar` na última estimativa
+        # Does not draw groups with status `parar` in the last estimate
         self.skip_stopped_groups = skip_stopped_groups
-        # False na interface web: as respostas vêm do banco, não de planilhas
+        # False in the web interface: the answers come from the database, not from spreadsheets
         self.export_sheets = export_sheets
-        # Mantém a carga da rodada quando grupos param (10 -> 15 com 2 ativos, -> 30 com 1)
+        # Keeps the round load when groups stop (10 -> 15 with 2 active, -> 30 with 1)
         self.redistribute_stopped_quota = redistribute_stopped_quota
 
 
 class HumanValidationPipeline:
-    """Pipeline principal da preparação da validação humana."""
+    """Main human validation preparation pipeline."""
 
     OUTPUT_DIR_NAME = "validacao_humana"
 
     @classmethod
     def validation_root(cls, results_dir: str) -> Path:
-        """Raiz da validação humana, ao lado de results: `data/results` -> `data/validacao_humana`."""
+        """Human validation root, next to results: `data/results` -> `data/validacao_humana`."""
         return Path(results_dir).parent / cls.OUTPUT_DIR_NAME
 
     @classmethod
     def validation_dir(cls, results_dir: str, dataset_name: str, specific_date: str) -> Path:
-        """Pasta de um experimento: `data/validacao_humana/<dataset>/<date>`."""
+        """Folder of one experiment: `data/validacao_humana/<dataset>/<date>`."""
         return cls.validation_root(results_dir) / dataset_name / specific_date
 
     def __init__(self, config: HumanValidationConfig):
@@ -124,7 +124,7 @@ class HumanValidationPipeline:
 
         self.label_names = {int(k): v for k, v in LABEL_MEANINGS[config.dataset_name].items()}
 
-        # Inicializar componentes
+        # Initialize components
         hasher = SeededHasher(config.seed, config.dataset_name)
         self.grouper = AgreementGrouper()
         self.sampler = IncrementalStratifiedSampler(hasher, ProportionalAllocator())
@@ -158,7 +158,7 @@ class HumanValidationPipeline:
         return df
 
     def _prepare_ledger(self, df: pd.DataFrame, examples: pd.DataFrame, sampling_pool: pd.DataFrame) -> None:
-        """Cria o registro ou confere que semente, origem e exemplos não mudaram."""
+        """Creates the ledger or checks that seed, source and examples have not changed."""
         source_sha = self.ledger.file_sha256(self.source_path)
         example_ids = examples["text_id"].tolist()
 
@@ -182,7 +182,7 @@ class HumanValidationPipeline:
             raise ValueError("Exemplos do guia recalculados diferem dos registrados")
 
     def _verify_replay(self, pool: pd.DataFrame, up_to: int) -> None:
-        """Confere que a semente reproduz exatamente as rodadas registradas."""
+        """Checks that the seed reproduces exactly the recorded rounds."""
         if up_to == 0:
             return
         replayed = self.sampler.replay(
@@ -194,7 +194,7 @@ class HumanValidationPipeline:
         logger.info(f"Rodadas 1..{up_to} reproduzidas a partir da semente {self.config.seed}")
 
     def _active_groups(self, round_number: int) -> List[str]:
-        """Grupos a sortear: todos na 1ª rodada; depois, os que ainda não pararam."""
+        """Groups to draw: all in the 1st round; afterwards, those that have not stopped yet."""
         groups = list(self.sampler.GROUPS)
         if round_number == 1 or not self.config.skip_stopped_groups:
             return groups
@@ -204,7 +204,7 @@ class HumanValidationPipeline:
         return [g for g in groups if g not in stopped]
 
     def _round_size(self, round_number: int, groups: List[str]) -> int:
-        """Documentos por grupo ativo; com redistribuição, as vagas dos grupos parados vão para os ativos."""
+        """Documents per active group; with redistribution, the slots of the stopped groups go to the active ones."""
         if round_number == 1:
             return self.config.initial_size
         if not self.config.redistribute_stopped_quota:
@@ -212,7 +212,7 @@ class HumanValidationPipeline:
         return self.config.increment_size * len(self.sampler.GROUPS) // len(groups)
 
     def _draw_round(self, pool: pd.DataFrame, round_number: int, groups: List[str], anon_ids: Dict[str, str]) -> None:
-        """Sorteia a próxima rodada e a acrescenta ao registro."""
+        """Draws the next round and appends it to the ledger."""
         size = self._round_size(round_number, groups)
         selected, allocation = self.sampler.next_round(
             pool, self.ledger.delivered_ids(), size, self.ledger.min_per_class if round_number == 1 else 0, groups
@@ -231,7 +231,7 @@ class HumanValidationPipeline:
     DOCUMENTS_FILE = "documentos_rodada.csv"
 
     def _write_round(self, round_number: int, pool: pd.DataFrame) -> Path:
-        """Gera lista cega, planilhas e gabarito a partir do registro da rodada."""
+        """Generates blind list, spreadsheets and answer key from the ledger entry of the round."""
         record = self.ledger.get_round(round_number)
         round_dir = self.output_dir / f"rodada_{round_number:02d}"
         round_dir.mkdir(parents=True, exist_ok=True)
@@ -250,7 +250,7 @@ class HumanValidationPipeline:
         return round_dir
 
     def run(self, round_number: Optional[int] = None) -> Optional[Path]:
-        """Gera a próxima rodada (None) ou reproduz a rodada `round_number`; None se todos os grupos pararam."""
+        """Generates the next round (None) or reproduces round `round_number`; None if all groups have stopped."""
         logger.info("=" * 60)
         logger.info(f"Validação humana — {self.config.dataset_name}")
         logger.info("=" * 60)
@@ -258,7 +258,7 @@ class HumanValidationPipeline:
         df = self.load_consensus_data()
         pool = self.grouper.assign(df)
 
-        # Exemplos saem do pool antes de qualquer sorteio: ficam fora de todas as rodadas
+        # Examples leave the pool before any draw: they stay outside all rounds
         examples = self.example_selector.select(pool)
         sampling_pool = pool[~pool["text_id"].isin(examples["text_id"])].reset_index(drop=True)
         self._prepare_ledger(df, examples, sampling_pool)

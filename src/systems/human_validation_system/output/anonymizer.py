@@ -1,5 +1,5 @@
 """
-Anonymizer - Gera o id_anonimo de cada documento
+Anonymizer - Generates the id_anonimo of each document
 """
 from typing import Dict, Iterable
 
@@ -10,12 +10,12 @@ from src.systems.human_validation_system.sampling.seeded_hasher import SeededHas
 
 class AnonymousIdGenerator:
     """
-    Gera ids anônimos estáveis por documento.
+    Generates stable anonymous ids per document.
 
-    Responsabilidades:
-    - Derivar o id apenas de (semente, text_id), sem informação de grupo,
-      classe ou rodada
-    - Garantir unicidade sobre todo o pool (logo, entre todas as rodadas)
+    Responsibilities:
+    - Derive the id only from (seed, text_id), without group,
+      class or round information
+    - Ensure uniqueness over the whole pool (hence, across all rounds)
     """
 
     def __init__(self, hasher: SeededHasher, prefix: str, length: int = 8):
@@ -25,7 +25,7 @@ class AnonymousIdGenerator:
         logger.debug(f"AnonymousIdGenerator inicializado (prefixo='{prefix}')")
 
     def generate(self, text_ids: Iterable[str]) -> Dict[str, str]:
-        """Mapa text_id -> id_anonimo; erro em caso de colisão."""
+        """Map text_id -> id_anonimo; error on collision."""
         mapping = {
             str(t): f"{self.prefix}-{self.hasher.key('id_anonimo', t)[: self.length].upper()}"
             for t in text_ids

@@ -1,5 +1,5 @@
 """
-Response Processor - Processa e extrai respostas das LLMs
+Response Processor - Processes and extracts the LLMs' responses
 """
 
 from typing import List
@@ -9,30 +9,30 @@ import math
 
 class ResponseProcessor:
     """
-    Processa respostas das LLMs
-    Responsabilidades: extrair categorias, validar respostas, normalizar output
+    Processes the LLMs' responses
+    Responsibilities: extract categories, validate responses, normalize output
     """
     
     def __init__(self, categories: List[int]):
         """
         Args:
-            categories: Lista de categorias válidas
+            categories: List of valid categories
         """
         self.categories = categories
         logger.debug(f"ResponseProcessor inicializado com {len(categories)} categorias")
     
     def extract_category(self, response: str, valid_categories: List[int] = None) -> int:
         """
-        Extrai categoria da resposta da LLM
+        Extracts the category from the LLM response
 
         Args:
-            response: Resposta completa da LLM
-            valid_categories: Conjunto de categorias aceitas para ESTE texto. Se
-                None (default), usa `self.categories` (todas — baseline). Na Fase 2,
-                recebe apenas as k candidatas: uma resposta fora delas vira -1.
+            response: Full LLM response
+            valid_categories: Set of categories accepted for THIS text. If
+                None (default), uses `self.categories` (all — baseline). In Phase 2,
+                gets only the k candidates: an answer outside them becomes -1.
 
         Returns:
-            Categoria extraída (int) ou -1
+            Extracted category (int) or -1
         """
         valid = self.categories if valid_categories is None else valid_categories
 
@@ -42,15 +42,15 @@ class ResponseProcessor:
         
         response = response.strip()
         
-        # Extrair "CLASSIFICATION:" se presente
+        # Extract "CLASSIFICATION:" if present
         if "CLASSIFICATION:" in response:
             response = response.split("CLASSIFICATION:")[-1].strip()
         
-        # Primeiro tenta converter direto
+        # First tries to convert directly
         try:
             value = int(response)
         except Exception:
-            # Caso falhe, tenta extrair o primeiro número usando regex
+            # If that fails, tries to extract the first number using regex
             match = re.search(r"-?\d+", response)
             if match:
                 try:
@@ -62,7 +62,7 @@ class ResponseProcessor:
                 logger.warning(f"Falha ao converter resposta para inteiro e nenhum número encontrado: '{response[:50]}'")
                 return -1
         
-        # Verificar se está nas categorias válidas
+        # Check whether it is in the valid categories
         if value in valid:
             return value
 
@@ -87,7 +87,7 @@ class ResponseProcessor:
 
                     token = token_info["token"].strip()
 
-                    # detectar reasoning
+                    # detect reasoning
                     if token == "<think>":
                         inside_think = True
                         continue
@@ -114,13 +114,13 @@ class ResponseProcessor:
     
     def validate_response(self, response: str) -> bool:
         """
-        Valida se a resposta é válida
+        Checks whether the response is valid
         
         Args:
-            response: Resposta da LLM
+            response: LLM response
             
         Returns:
-            True se válida
+            True if valid
         """
         category = self.extract_category(response)
         return category in self.categories

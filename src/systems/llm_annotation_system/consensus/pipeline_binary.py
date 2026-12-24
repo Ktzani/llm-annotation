@@ -1,5 +1,5 @@
 """
-Pipeline de consenso da anotação binária: o ConsensusPipeline existente sobre os itens (texto, classe)
+Binary annotation consensus pipeline: the existing ConsensusPipeline over the (text, class) items
 """
 
 from pathlib import Path
@@ -15,8 +15,8 @@ from src.systems.llm_annotation_system.binary_annotation.binary_labels_builder i
 
 class BinaryConsensusPipeline:
     """
-    Consenso de uma execução da anotação binária
-    Responsabilidades: apontar o ConsensusPipeline para binary/<data> e montar a planilha do consenso (binary_labels.csv)
+    Consensus of a binary annotation run
+    Responsibilities: point the ConsensusPipeline at binary/<date> and build the consensus spreadsheet (binary_labels.csv)
     """
 
     LABELS_FILE = "binary_labels.csv"
@@ -30,7 +30,7 @@ class BinaryConsensusPipeline:
 
     @staticmethod
     def _binary_date(config: ConsensusConfig) -> str:
-        """Pasta da execução binária: binary/<data>; 'latest' é a mais recente dentro de binary/"""
+        """Binary run folder: binary/<date>; 'latest' is the most recent one inside binary/"""
         subdir = BinaryLLMAnnotator.RESULTS_SUBDIR
         date = config.specific_date
         if date.startswith(f"{subdir}/"):
@@ -44,13 +44,13 @@ class BinaryConsensusPipeline:
         return self.consensus.results_dataset_path / self.LABELS_FILE
 
     def _dataset_rows(self) -> pd.DataFrame:
-        """Linhas do dataset (keep_columns + text_id) tiradas da planilha de um modelo: mesmas linhas, mesma ordem"""
+        """Dataset rows (keep_columns + text_id) taken from a model's spreadsheet: same rows, same order"""
         model_sheet = sorted(self.consensus.results_dataset_path.glob(self.MODEL_LABELS_PATTERN))[0]
         columns = pd.read_csv(model_sheet, nrows=0).columns.tolist()
         return pd.read_csv(model_sheet, usecols=columns[:columns.index("text_id") + 1])
 
     def run(self) -> dict:
-        """Roda o consenso existente (um item por texto × classe) e salva o consenso como planilha texto × classe"""
+        """Runs the existing consensus (one item per text × class) and saves the consensus as a text × class spreadsheet"""
         result = self.consensus.run()
 
         df_labels = self.labels_builder.labels_by_text(result["df_with_consensus"], column="resolved_annotation")

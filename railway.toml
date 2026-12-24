@@ -1,10 +1,10 @@
-# Deploy da interface web da validação humana no Railway (ver docs/HUMAN_VALIDATION.md)
+# Deploy of the human validation web interface on Railway (see docs/HUMAN_VALIDATION.md)
 [build]
 builder = "DOCKERFILE"
 dockerfilePath = "docker/Dockerfile.validacao"
 
 [deploy]
-# Uma única instância: SQLite e o fechamento automático assumem um só servidor
+# A single instance: SQLite and automatic closing assume a single server
 numReplicas = 1
 healthcheckPath = "/api/saude"
 healthcheckTimeout = 120

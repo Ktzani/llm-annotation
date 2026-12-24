@@ -1,17 +1,17 @@
 """
-Pipeline de anotação em 2 fases (filtro de classes + LLM zero-shot).
+Two-phase annotation pipeline (class filter + zero-shot LLM).
 
-Por fold externo (auto-descoberto no HF Hub, como no fine-tuning):
-  1. Carrega o conjunto de treino do fold.
-  2. Divide o treino em pedaços; separa o held-out (o LLM anota; o classificador
-     treina no resto). Sem vazamento: o classificador nunca vê o held-out.
-  3. Fase 1: treina o filtro no fit part; prevê probabilidades no held-out.
-  4. Mede recall@k (teto de acurácia da Fase 2) e deriva as top-k candidatas.
-  5. Fase 2: o LLM anota o held-out zero-shot, vendo só as k candidatas.
-  6. Avalia contra o ground-truth e persiste os artefatos por fold.
+Per outer fold (auto-discovered on the HF Hub, as in fine-tuning):
+  1. Loads the fold's training set.
+  2. Splits the training set into chunks; sets aside the held-out (the LLM annotates;
+     the classifier trains on the rest). No leakage: the classifier never sees it.
+  3. Phase 1: trains the filter on the fit part; predicts probabilities on the held-out.
+  4. Measures recall@k (Phase 2 accuracy ceiling) and derives the top-k candidates.
+  5. Phase 2: the LLM annotates the held-out zero-shot, seeing only the k candidates.
+  6. Evaluates against the ground truth and persists the artifacts per fold.
 
-Com `filter_active=False`, anota o MESMO held-out com TODAS as classes — baseline
-comparável sobre exatamente os mesmos textos.
+With `filter_active=False`, annotates the SAME held-out with ALL classes — a
+comparable baseline over exactly the same texts.
 """
 import sys
 import json
@@ -36,13 +36,13 @@ from src.systems.class_filter_system.versioning.run_versioner import TwoPhaseRun
 
 
 class TwoPhaseAnnotationPipeline:
-    """Orquestra a anotação em 2 fases por fold, respeitando a divisão existente."""
+    """Orchestrates the two-phase annotation per fold, respecting the existing split."""
 
     def __init__(self, config: AnnotationConfig):
         """
         Args:
-            config: objeto AnnotationConfig (o mesmo construído por run_annotation),
-                já com `class_filter` populado a partir do experimento.
+            config: AnnotationConfig object (the same one built by run_annotation),
+                with `class_filter` already populated from the experiment.
         """
         self.config = config
         self.cf = config.class_filter
@@ -50,14 +50,14 @@ class TwoPhaseAnnotationPipeline:
         logger.success("✓ Setup 2 fases completo")
 
     # ------------------------------------------------------------------
-    # Descoberta de folds (mesma convenção do fine-tuning)
+    # Fold discovery (same convention as fine-tuning)
     # ------------------------------------------------------------------
     def _load_train_fold(self, fold: int) -> Optional[pd.DataFrame]:
-        """Carrega train_fold_{fold}.parquet como DataFrame (text, label). None se não existir.
+        """Loads train_fold_{fold}.parquet as a DataFrame (text, label). None if missing.
 
-        Respeita `sample_size`/`random_state` do `dataset_config` do experimento —
-        útil para limitar o tamanho do fold em smoke tests (o held-out é uma fração
-        desse total).
+        Respects `sample_size`/`random_state` from the experiment's `dataset_config` —
+        useful to limit the fold size in smoke tests (the held-out is a fraction
+        of that total).
         """
         hf_file = self.cf.train_fold_pattern.format(fold=fold)
         fold_config = DatasetConfig(
@@ -77,7 +77,7 @@ class TwoPhaseAnnotationPipeline:
             return None
 
     # ------------------------------------------------------------------
-    # Anotação de um held-out (Fase 2), com ou sem filtro
+    # Annotation of a held-out (Phase 2), with or without filter
     # ------------------------------------------------------------------
     async def _annotate_holdout(
         self,
@@ -90,9 +90,9 @@ class TwoPhaseAnnotationPipeline:
         out_dir.mkdir(parents=True, exist_ok=True)
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
 
-        # O checkpoint (intermediate.csv) fica em <run>/_checkpoints/, por fold/variante —
-        # retomar a execução (resume_from) pula os text_ids já anotados. Os artefatos
-        # finais (annotations.csv, model_metrics.csv) vão para `out_dir`.
+        # The checkpoint (intermediate.csv) lives in <run>/_checkpoints/, per fold/variant —
+        # resuming the run (resume_from) skips the text_ids already annotated. The final
+        # artifacts (annotations.csv, model_metrics.csv) go to `out_dir`.
         annotator = LLMAnnotator(
             dataset_name=self.config.dataset_name,
             models=self.config.models,
@@ -117,8 +117,8 @@ class TwoPhaseAnnotationPipeline:
         )
         df_ann = df_ann.drop_duplicates(subset=["text_id"])
 
-        # Mantém só o held-out atual: se o checkpoint estável acumulou text_ids de
-        # um held-out anterior (ex.: random_state diferente), eles são descartados.
+        # Keeps only the current held-out: if the stable checkpoint accumulated text_ids
+        # from a previous held-out (e.g. different random_state), they are discarded.
         holdout_ids = set(df_holdout["text_id"])
         df_ann = df_ann[df_ann["text_id"].isin(holdout_ids)]
 
@@ -135,22 +135,22 @@ class TwoPhaseAnnotationPipeline:
         logger.success(f"✓ Anotações + métricas em: {out_dir}")
 
     # ------------------------------------------------------------------
-    # Fase 1 (filtro) + orquestração por fold
+    # Phase 1 (filter) + per-fold orchestration
     # ------------------------------------------------------------------
     async def run(self, run_baseline: bool = False) -> Path:
         """
-        Executa a anotação em 2 fases para todos os folds externos.
+        Runs the two-phase annotation for all outer folds.
 
         Args:
-            run_baseline: se True, também anota o MESMO held-out de cada fold com
-                todas as classes (baseline comparável, mesmos textos).
+            run_baseline: if True, also annotates the SAME held-out of each fold with
+                all classes (comparable baseline, same texts).
         """
         versioner = TwoPhaseRunVersioner(Path(self.config.results_dir) / self.config.dataset_name)
         base_dir = versioner.get_run_dir(self.cf.resume_from)
         versioner.save_config(base_dir, self.config.request.model_dump(mode="json"))
         self.run_dir = base_dir
 
-        # Checkpoint dentro da execução: rodada nova começa do zero, resume_from retoma
+        # Checkpoint inside the run: a new run starts from scratch, resume_from resumes
         checkpoint_root = versioner.checkpoint_dir(base_dir)
 
         recall_frames = []
@@ -167,12 +167,12 @@ class TwoPhaseAnnotationPipeline:
             df_train["text"] = df_train["text"].astype(str)
             df_train["text_id"] = df_train["text"].apply(get_text_id_from_text)
 
-            # Alguns datasets (ex.: dblp) têm textos DUPLICADOS. Dedup por text_id
-            # ANTES do split interno resolve dois problemas:
-            #   (1) held-out com text_id repetido colapsaria `candidates_by_text_id`
-            #       (dict keyed por text_id), quebrando o assert de cobertura; e
-            #   (2) vazamento — a mesma instância cair em fit E held-out faria o LR
-            #       treinar no texto que depois prevê.
+            # Some datasets (e.g. dblp) have DUPLICATE texts. Dedup by text_id
+            # BEFORE the inner split solves two problems:
+            #   (1) a held-out with repeated text_id would collapse `candidates_by_text_id`
+            #       (dict keyed by text_id), breaking the coverage assert; and
+            #   (2) leakage — the same instance landing in fit AND held-out would make the
+            #       LR train on the text it later predicts.
             before = len(df_train)
             df_train = df_train.drop_duplicates(subset="text_id").reset_index(drop=True)
             if before != len(df_train):
@@ -183,7 +183,7 @@ class TwoPhaseAnnotationPipeline:
 
             categories = sorted(df_train["label"].unique().tolist())
 
-            # Split interno: fit part x held-out
+            # Inner split: fit part x held-out
             df_fit, df_holdout = inner_split(
                 df_train,
                 n_inner_folds=self.cf.n_inner_folds,
@@ -193,7 +193,7 @@ class TwoPhaseAnnotationPipeline:
             )
             df_holdout = df_holdout.reset_index(drop=True)
 
-            # Fase 1: treina o filtro no fit part, prevê no held-out
+            # Phase 1: trains the filter on the fit part, predicts on the held-out
             filt = get_class_filter(
                 self.cf.method,
                 random_state=self.cf.random_state,
@@ -202,7 +202,7 @@ class TwoPhaseAnnotationPipeline:
             filt.fit(df_fit["text"].tolist(), df_fit["label"].tolist())
             proba = filt.predict_proba(df_holdout["text"].tolist())
 
-            # recall@k (teto) — no MESMO held-out e com o MESMO proba das candidatas
+            # recall@k (ceiling) — on the SAME held-out and with the SAME proba as the candidates
             df_recall = recall_at_k_sweep(
                 y_true=df_holdout["label"].tolist(),
                 proba=proba,
@@ -216,7 +216,7 @@ class TwoPhaseAnnotationPipeline:
             df_recall.to_csv(fold_dir / "recall_at_k.csv", index=False)
             logger.info(f"recall@k (fold {fold}):\n{df_recall.to_string(index=False)}")
 
-            # Candidatas top-k (ordem canônica) -> mapa text_id -> [classes]
+            # Top-k candidates (canonical order) -> map text_id -> [classes]
             topk = filt.topk(df_holdout["text"].tolist(), k=self.cf.k)
             candidates_by_text_id = {
                 tid: cands
@@ -236,7 +236,7 @@ class TwoPhaseAnnotationPipeline:
                     "recall_at_k": df_recall.drop(columns=["fold"]).to_dict("records"),
                 }, f, indent=2, ensure_ascii=False)
 
-            # Fase 2: LLM anota o held-out com espaço reduzido
+            # Phase 2: LLM annotates the held-out with a reduced label space
             await self._annotate_holdout(
                 df_holdout,
                 categories,
@@ -245,7 +245,7 @@ class TwoPhaseAnnotationPipeline:
                 checkpoint_dir=checkpoint_root / f"fold_{fold}" / "filtered",
             )
 
-            # Baseline comparável (mesmos textos, todas as classes)
+            # Comparable baseline (same texts, all classes)
             if run_baseline:
                 await self._annotate_holdout(
                     df_holdout,
@@ -264,7 +264,7 @@ class TwoPhaseAnnotationPipeline:
             )
             return base_dir
 
-        # Agregação do recall@k entre folds (micro = teto accuracy; macro = teto f1-macro)
+        # Aggregation of recall@k across folds (micro = accuracy ceiling; macro = f1-macro ceiling)
         df_all = pd.concat(recall_frames, ignore_index=True)
         df_all.to_csv(base_dir / "recall_at_k_all_folds.csv", index=False)
         metric_cols = [c for c in ("recall_at_k", "recall_at_k_macro") if c in df_all.columns]
@@ -273,7 +273,7 @@ class TwoPhaseAnnotationPipeline:
             .agg(["mean", "std", "count"])
             .reset_index()
         )
-        # achata o MultiIndex de colunas: recall_at_k_mean, recall_at_k_macro_mean, ...
+        # flattens the column MultiIndex: recall_at_k_mean, recall_at_k_macro_mean, ...
         df_agg.columns = ["k" if c[0] == "k" else f"{c[0]}_{c[1]}" for c in df_agg.columns]
         df_agg.to_csv(base_dir / "recall_at_k_aggregated.csv", index=False)
         logger.success(f"✓ Pipeline 2 fases finalizado em {fold} folds. Artefatos: {base_dir}")

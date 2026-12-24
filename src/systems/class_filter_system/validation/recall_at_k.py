@@ -1,19 +1,19 @@
 """
-Recall@k — teto da Fase 2.
+Recall@k — Phase 2 ceiling.
 
-`recall@k` é a fração de textos cujo rótulo verdadeiro está entre as k classes
-mais prováveis do classificador da Fase 1. Como o LLM só vê essas k classes, o
-que o filtro descarta é irrecuperável: `recall@k` é o teto de acerto da Fase 2.
+`recall@k` is the fraction of texts whose true label is among the k most likely
+classes of the Phase 1 classifier. Since the LLM only sees those k classes, what
+the filter discards is unrecoverable: `recall@k` is the Phase 2 accuracy ceiling.
 
-Reportamos DUAS versões:
-- `recall_at_k` (MICRO): fração de instâncias — teto da **accuracy**. Ponderado
-  por instância, então as classes majoritárias dominam.
-- `recall_at_k_macro` (MACRO): recall@k por classe, depois média entre classes —
-  teto do **f1-macro**. Em dataset desbalanceado é a versão coerente (cada classe
-  pesa igual).
+We report TWO versions:
+- `recall_at_k` (MICRO): fraction of instances — ceiling of **accuracy**. Weighted
+  per instance, so the majority classes dominate.
+- `recall_at_k_macro` (MACRO): recall@k per class, then mean across classes —
+  ceiling of **f1-macro**. On an imbalanced dataset it is the coherent version (each
+  class weighs the same).
 
-Tudo aqui é medido no MESMO held-out e com o MESMO `predict_proba` que geram as
-candidatas do LLM — senão o "teto" não corresponde ao que o LLM enfrenta.
+Everything here is measured on the SAME held-out and with the SAME `predict_proba`
+that generate the LLM candidates — otherwise the "ceiling" does not match what the LLM faces.
 """
 from typing import List
 
@@ -28,38 +28,38 @@ def recall_at_k_sweep(
     k_values: List[int],
 ) -> pd.DataFrame:
     """
-    Calcula recall@k para vários k a partir de uma única matriz `predict_proba`.
+    Computes recall@k for several k from a single `predict_proba` matrix.
 
     Parameters
     ----------
-    y_true : lista de rótulos verdadeiros (canônicos) do held-out.
-    proba : matriz (n_texts x n_classes), colunas alinhadas a `classes`.
-    classes : rótulos canônicos na ordem das colunas de `proba`.
-    k_values : lista de k's a avaliar.
+    y_true : list of true (canonical) labels of the held-out.
+    proba : matrix (n_texts x n_classes), columns aligned to `classes`.
+    classes : canonical labels in the order of the `proba` columns.
+    k_values : list of k's to evaluate.
 
     Returns
     -------
-    DataFrame com colunas: k, recall_at_k (micro), recall_at_k_macro, n_texts.
+    DataFrame with columns: k, recall_at_k (micro), recall_at_k_macro, n_texts.
     """
     y_true = np.asarray(y_true)
     classes = np.asarray(classes)
     n_texts = len(y_true)
 
-    # posição da coluna correspondente ao rótulo verdadeiro de cada texto
+    # position of the column matching each text's true label
     class_to_col = {int(c): j for j, c in enumerate(classes)}
 
-    # ranking das classes por probabilidade (desc) para cada texto
-    ranking = np.argsort(proba, axis=1)[:, ::-1]  # (n_texts x n_classes) de índices de coluna
+    # ranking of the classes by probability (desc) for each text
+    ranking = np.argsort(proba, axis=1)[:, ::-1]  # (n_texts x n_classes) of column indices
 
-    gt_classes = sorted(set(int(v) for v in y_true))  # classes presentes no held-out
+    gt_classes = sorted(set(int(v) for v in y_true))  # classes present in the held-out
 
     rows = []
     n_classes = len(classes)
     for k in k_values:
         k_eff = min(k, n_classes)
-        topk_cols = ranking[:, :k_eff]  # colunas das top-k por texto
+        topk_cols = ranking[:, :k_eff]  # top-k columns per text
 
-        # hit por instância: rótulo verdadeiro (não visto no treino → nunca cai no top-k)
+        # hit per instance: true label (unseen in training → never in the top-k)
         hit = np.zeros(n_texts, dtype=bool)
         for i in range(n_texts):
             true_col = class_to_col.get(int(y_true[i]))
@@ -67,14 +67,14 @@ def recall_at_k_sweep(
                 hit[i] = True
 
         micro = hit.mean() if n_texts else 0.0
-        # MACRO: recall@k por classe, média entre as classes presentes
+        # MACRO: recall@k per class, mean across the classes present
         per_class = [hit[y_true == c].mean() for c in gt_classes]
         macro = float(np.mean(per_class)) if per_class else 0.0
 
         rows.append({
             "k": k,
-            "recall_at_k": micro,          # micro (teto da accuracy)
-            "recall_at_k_macro": macro,    # macro (teto do f1-macro)
+            "recall_at_k": micro,          # micro (accuracy ceiling)
+            "recall_at_k_macro": macro,    # macro (f1-macro ceiling)
             "n_texts": n_texts,
         })
 

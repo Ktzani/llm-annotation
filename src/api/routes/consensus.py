@@ -16,18 +16,18 @@ async def create_consensus_job(
     background_tasks: BackgroundTasks,
 ):
     """
-    Aplica o consenso entre LLMs sobre as anotações de um experimento já existente.
+    Applies the consensus among LLMs to the annotations of an existing experiment.
 
-    Equivale ao entry point `src/run_consensus.py`, porém executado no próprio
-    servidor onde as anotações foram geradas (evita baixar `annotations.csv`,
-    rodar localmente e devolver os artefatos).
+    Equivalent to the `src/run_consensus.py` entry point, but run on the same
+    server where the annotations were generated (avoids downloading `annotations.csv`,
+    running locally and sending the artifacts back).
 
-    Gera, em `<results_dir>/<dataset>/<date>/`:
-        consensus/dataset_consenso.csv   Dataset com `resolved_annotation` (sem casos problemáticos)
-        consensus/problematic_cases.csv  Casos de baixo consenso
+    Generates, in `<results_dir>/<dataset>/<date>/`:
+        consensus/dataset_consenso.csv   Dataset with `resolved_annotation` (without problematic cases)
+        consensus/problematic_cases.csv  Low-consensus cases
         summary/alta_confianca.csv       Score >= threshold
         summary/necessita_revisao.csv    Score < threshold
-        summary/sumario_experimento.json Métricas resumidas
+        summary/sumario_experimento.json Summary metrics
     """
     job_id = str(uuid.uuid4())
 
@@ -47,7 +47,7 @@ async def create_consensus_job(
 
 @router.get("/{job_id}", response_model=ConsensusStatus)
 async def get_consensus_job(job_id: str):
-    """Retorna o status e o relatório de um job de consenso."""
+    """Returns the status and report of a consensus job."""
     if job_id not in consensus_jobs:
         raise HTTPException(status_code=404, detail="Job não encontrado")
 
@@ -56,7 +56,7 @@ async def get_consensus_job(job_id: str):
 
 @router.get("/")
 async def list_consensus_jobs():
-    """Lista todos os jobs de consenso."""
+    """Lists all consensus jobs."""
     return {
         "total": len(consensus_jobs),
         "jobs": list(consensus_jobs.values()),
@@ -65,7 +65,7 @@ async def list_consensus_jobs():
 
 @router.delete("/{job_id}")
 async def delete_consensus_job(job_id: str):
-    """Remove um job do histórico (não cancela se estiver rodando)."""
+    """Removes a job from the history (does not cancel it if running)."""
     if job_id not in consensus_jobs:
         raise HTTPException(status_code=404, detail="Job não encontrado")
 

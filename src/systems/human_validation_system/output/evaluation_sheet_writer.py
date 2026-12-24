@@ -1,5 +1,5 @@
 """
-Evaluation Sheet Writer - Gera as planilhas de avaliação (uma cópia por avaliador)
+Evaluation Sheet Writer - Generates the evaluation spreadsheets (one copy per evaluator)
 """
 from pathlib import Path
 from typing import List
@@ -14,14 +14,14 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 class EvaluationSheetWriter:
     """
-    Gera as planilhas cegas de avaliação.
+    Generates the blind evaluation spreadsheets.
 
-    Responsabilidades:
-    - Escrever só id_anonimo e texto (demais colunas em branco)
-    - Aplicar validação de lista em rotulo_escolhido (classes + opção de informação
-      insuficiente), qual_outro_rotulo (classes) e outro_rotulo_possivel (sim/não)
-    - Gravar as cópias dos avaliadores com a mesma ordem de linhas
-    - Não sobrescrever planilhas existentes (podem já estar preenchidas)
+    Responsibilities:
+    - Write only id_anonimo and text (other columns blank)
+    - Apply list validation to rotulo_escolhido (classes + insufficient information
+      option), qual_outro_rotulo (classes) and outro_rotulo_possivel (sim/não)
+    - Write the evaluators' copies with the same row order
+    - Do not overwrite existing spreadsheets (they may already be filled in)
     """
 
     COLUMNS = ["id_anonimo", "texto", "rotulo_escolhido", "outro_rotulo_possivel", "qual_outro_rotulo"]
@@ -57,7 +57,7 @@ class EvaluationSheetWriter:
         return validation
 
     def build(self, rows: pd.DataFrame) -> Workbook:
-        """Workbook a partir de um DataFrame com id_anonimo e texto, já na ordem final."""
+        """Workbook from a DataFrame with id_anonimo and text, already in the final order."""
         wb = Workbook()
         ws = wb.active
         ws.title = "avaliacao"
@@ -81,7 +81,7 @@ class EvaluationSheetWriter:
         return wb
 
     def write_copies(self, rows: pd.DataFrame, evaluators: List[str], output_dir: Path) -> List[Path]:
-        """Uma planilha por avaliador, todas a partir do mesmo `rows`."""
+        """One spreadsheet per evaluator, all from the same `rows`."""
         paths = []
         for evaluator in evaluators:
             path = Path(output_dir) / f"planilha_avaliacao_{evaluator}.xlsx"

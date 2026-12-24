@@ -1,4 +1,4 @@
-"""Calibration By Agreement - Desempenho e calibração do classificador por padrão de concordância das LLMs (3x0 × 2x1)"""
+"""Calibration By Agreement - Classifier performance and calibration per LLM agreement pattern (3x0 × 2x1)"""
 
 import re
 from pathlib import Path
@@ -19,17 +19,17 @@ from src.utils.get_text_id_from_text import get_text_id_from_text
 
 class CalibrationByAgreement:
     """
-    Mede macro-F1, acurácia, ECE e Brier de cada fold separadamente por estrato de concordância das LLMs
-    Responsabilidades: mapear text_id → estrato pelo consenso, ler as predições dos folds e agregar média/desvio por estrato
+    Measures macro-F1, accuracy, ECE and Brier of each fold separately per LLM agreement stratum
+    Responsibilities: map text_id → stratum from the consensus, read the folds' predictions and aggregate mean/std per stratum
     """
 
     STRATA = {3: "3x0", 2: "2x1"}
-    OTHER_STRATUM = "1x1x1"  # discordância total: fora do dataset de consenso
-    INVALID_VOTE_STRATUM = "voto_invalido"  # alguma LLM votou -1: não é divergência real (fora do treino)
+    OTHER_STRATUM = "1x1x1"  # total disagreement: outside the consensus dataset
+    INVALID_VOTE_STRATUM = "voto_invalido"  # some LLM voted -1: not real disagreement (excluded from training)
     FOLD_PATTERN = re.compile(r"fold_(\d+)")
 
     def __init__(self, agreement: pd.Series):
-        self.agreement = agreement  # text_id → estrato
+        self.agreement = agreement  # text_id → stratum
         logger.debug(f"CalibrationByAgreement: {agreement.value_counts().to_dict()}")
 
     @classmethod
@@ -40,7 +40,7 @@ class CalibrationByAgreement:
         return cls(pd.Series(strata.to_numpy(), index=text_ids.to_numpy()))
 
     def evaluate(self, output_dir: Path) -> Dict:
-        """{"folds": {fold: {estrato: métricas}}, "cv": {estrato: {métrica: {mean, std}}}}"""
+        """{"folds": {fold: {stratum: metrics}}, "cv": {stratum: {metric: {mean, std}}}}"""
         folds = {
             self._fold_index(path): self._evaluate_fold(pd.read_csv(path))
             for path in sorted(Path(output_dir).rglob(PREDICTIONS_FILE))

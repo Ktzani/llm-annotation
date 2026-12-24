@@ -1,5 +1,5 @@
 """
-Consensus Metrics - Cálculo de métricas de concordância
+Consensus Metrics - Computation of agreement metrics
 """
 
 import numpy as np
@@ -14,14 +14,14 @@ from loguru import logger
 
 class ConsensusMetrics:
     """
-    Calcula métricas de concordância entre anotadores
-    Responsabilidades: métricas estatísticas, comparações par a par
+    Computes agreement metrics between annotators
+    Responsibilities: statistical metrics, pairwise comparisons
     """
     
     def __init__(self, categories: List[str]):
         """
         Args:
-            categories: Lista de categorias possíveis
+            categories: List of possible categories
         """
         self.categories = categories
         logger.debug(f"ConsensusMetrics inicializado com {len(categories)} categorias")
@@ -32,31 +32,31 @@ class ConsensusMetrics:
         annotator_cols: List[str]
     ) -> pd.DataFrame:
         """
-        Calcula concordância par a par
+        Computes pairwise agreement
         
         Args:
-            df: DataFrame com anotações
-            annotator_cols: Colunas com anotações
+            df: DataFrame with annotations
+            annotator_cols: Columns with annotations
             
         Returns:
-            DataFrame com matriz de concordância
+            DataFrame with the agreement matrix
         """
         logger.debug("Calculando concordância par a par")
         
         n_annotators = len(annotator_cols)
         agreement_matrix = np.zeros((n_annotators, n_annotators))
         
-        # Calcular para cada par
+        # Compute for each pair
         for i, j in itertools.combinations(range(n_annotators), 2):
             col_i = annotator_cols[i]
             col_j = annotator_cols[j]
             
-            # Concordância simples
+            # Simple agreement
             agreement = (df[col_i] == df[col_j]).sum() / len(df)
             agreement_matrix[i, j] = agreement
             agreement_matrix[j, i] = agreement
         
-        # Diagonal = 1 (concordância consigo mesmo)
+        # Diagonal = 1 (agreement with itself)
         np.fill_diagonal(agreement_matrix, 1.0)
         
         return pd.DataFrame(
@@ -72,12 +72,12 @@ class ConsensusMetrics:
         col2: str
     ) -> float:
         """
-        Calcula Cohen's Kappa entre dois anotadores
+        Computes Cohen's Kappa between two annotators
         
         Args:
             df: DataFrame
-            col1: Primeira coluna
-            col2: Segunda coluna
+            col1: First column
+            col2: Second column
             
         Returns:
             Cohen's Kappa
@@ -94,21 +94,21 @@ class ConsensusMetrics:
         annotator_cols: List[str]
     ) -> float:
         """
-        Calcula Fleiss' Kappa para múltiplos anotadores
+        Computes Fleiss' Kappa for multiple annotators
         
         Args:
             df: DataFrame
-            annotator_cols: Colunas com anotações
+            annotator_cols: Columns with annotations
             
         Returns:
             Fleiss' Kappa
         """
         logger.debug("Calculando Fleiss' Kappa")
         
-        n = len(df)  # número de itens
-        k = len(annotator_cols)  # número de anotadores
+        n = len(df)  # number of items
+        k = len(annotator_cols)  # number of annotators
         
-        # Matriz de frequências
+        # Frequency matrix
         matrix = np.zeros((n, len(self.categories)))
         
         for idx, row in df.iterrows():
@@ -118,11 +118,11 @@ class ConsensusMetrics:
                     cat_idx = self.categories.index(category)
                     matrix[idx, cat_idx] += 1
         
-        # Proporção de concordância observada
+        # Observed agreement proportion
         P_i = (np.sum(matrix ** 2, axis=1) - k) / (k * (k - 1))
         P_bar = np.mean(P_i)
         
-        # Proporção esperada por acaso
+        # Proportion expected by chance
         p_j = np.sum(matrix, axis=0) / (n * k)
         P_e = np.sum(p_j ** 2)
         
@@ -135,13 +135,13 @@ class ConsensusMetrics:
     
     def calculate_entropy(self, annotations: List[str]) -> float:
         """
-        Calcula entropia das anotações
+        Computes the entropy of the annotations
         
         Args:
-            annotations: Lista de anotações
+            annotations: List of annotations
             
         Returns:
-            Entropia
+            Entropy
         """
         counter = Counter(annotations)
         total = len(annotations)
@@ -150,13 +150,13 @@ class ConsensusMetrics:
     
     def interpret_kappa(self, kappa: float) -> str:
         """
-        Interpreta valor de Kappa
+        Interprets a Kappa value
         
         Args:
-            kappa: Valor de Kappa
+            kappa: Kappa value
             
         Returns:
-            Interpretação textual
+            Textual interpretation
         """
         if kappa > 0.8:
             return "Excelente"

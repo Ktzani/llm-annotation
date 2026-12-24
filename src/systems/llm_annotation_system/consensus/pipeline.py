@@ -1,31 +1,31 @@
 """
-Pipeline de aplicação do CONSENSO entre LLMs.
+Pipeline that applies the CONSENSUS between LLMs.
 
-Aplica o consenso sobre as anotações de um experimento (`annotations.csv`),
-de forma independente dos notebooks de análise. Reúne o que antes estava
-disperso no notebook de análise de consenso:
+Applies the consensus to an experiment's annotations (`annotations.csv`),
+independently of the analysis notebooks. Gathers what used to be
+scattered across the consensus analysis notebook:
 
-    1. Calcula o consenso (`ConsensusCalculator` / `ConsensusEvaluator`).
-    2. Gera o relatório de concordância (pairwise / Cohen / Fleiss) e os casos
-       problemáticos em `<results>/<dataset>/<date>/consensus/`.
-    3. (Opcional) Valida o consenso final contra o ground truth.
-    4. Exporta o dataset de consenso em
-       `<results>/<dataset>/<date>/consensus/dataset_consenso.csv` e os demais
-       artefatos consolidados em `<results>/<dataset>/<date>/summary/`:
-           consensus/dataset_consenso.csv   Dataset com consenso (resolved_annotation), sem casos problemáticos
-           summary/alta_confianca.csv       Subconjunto com score >= threshold
-           summary/necessita_revisao.csv    Subconjunto com score < threshold
-           summary/sumario_experimento.json Métricas resumidas
+    1. Computes the consensus (`ConsensusCalculator` / `ConsensusEvaluator`).
+    2. Generates the agreement report (pairwise / Cohen / Fleiss) and the problematic
+       cases in `<results>/<dataset>/<date>/consensus/`.
+    3. (Optional) Validates the final consensus against the ground truth.
+    4. Exports the consensus dataset to
+       `<results>/<dataset>/<date>/consensus/dataset_consenso.csv` and the other
+       consolidated artifacts to `<results>/<dataset>/<date>/summary/`:
+           consensus/dataset_consenso.csv   Dataset with consensus (resolved_annotation), without problematic cases
+           summary/alta_confianca.csv       Subset with score >= threshold
+           summary/necessita_revisao.csv    Subset with score < threshold
+           summary/sumario_experimento.json Summary metrics
 
-IMPORTANTE: o relatório e o summary refletem TODAS as anotações (inclusive
-instâncias inválidas/`-1` e problemáticas), que precisam ser identificadas e
-reportadas. Já o `dataset_consenso.csv` exclui os casos problemáticos (empate
-entre os votos, ex.: 1x1x1): sem voto majoritário o `resolved_annotation` seria
-apenas um desempate arbitrário, então eles são só reportados em
-`problematic_cases.csv`. As demais filtragens (ex.: `-1`, IS) seguem downstream.
+IMPORTANT: the report and the summary reflect ALL annotations (including
+invalid/`-1` and problematic instances), which must be identified and
+reported. The `dataset_consenso.csv`, on the other hand, excludes the problematic cases (tie
+between the votes, e.g. 1x1x1): without a majority vote the `resolved_annotation` would
+be just an arbitrary tie-break, so they are only reported in
+`problematic_cases.csv`. The other filters (e.g. `-1`, IS) happen downstream.
 
-A parte de gráficos (calibração, ECE/BBS, heatmaps) permanece em notebook para
-análise posterior — este pipeline materializa apenas os artefatos de dados.
+The plotting part (calibration, ECE/BBS, heatmaps) stays in a notebook for
+later analysis — this pipeline only materializes the data artifacts.
 """
 import json
 from pathlib import Path
@@ -42,7 +42,7 @@ DEFAULT_RESULTS_DIR = "C:\\Users\\gabri\\Documents\\GitHub\\llm-annotation\\data
 
 
 class ConsensusConfig:
-    """Configurações da aplicação de consenso."""
+    """Settings for applying the consensus."""
 
     def __init__(
         self,
@@ -58,19 +58,19 @@ class ConsensusConfig:
         self.specific_date = specific_date
         self.consensus_threshold = consensus_threshold
         self.consensus_strategy = consensus_strategy
-        # Categorias válidas; se None, são derivadas dos próprios dados.
+        # Valid categories; if None, they are derived from the data itself.
         self.categories = categories
 
 
 class ConsensusPipeline:
-    """Pipeline principal de aplicação de consenso."""
+    """Main pipeline for applying the consensus."""
 
-    #: Nome do dataset de consenso, salvo dentro da pasta `consensus/`.
+    #: Name of the consensus dataset, saved inside the `consensus/` folder.
     DATASET_FILENAME = "dataset_consenso.csv"
 
     @classmethod
     def dataset_path(cls, results_dataset_path: Path) -> Path:
-        """Caminho canônico do dataset de consenso (`consensus/dataset_consenso.csv`)."""
+        """Canonical path of the consensus dataset (`consensus/dataset_consenso.csv`)."""
         return Path(results_dataset_path) / "consensus" / cls.DATASET_FILENAME
 
     def __init__(self, config: ConsensusConfig):
@@ -87,7 +87,7 @@ class ConsensusPipeline:
         return Path(self.config.results_dir) / self.config.dataset_name / date
 
     # -------------------------------------------------------------------------
-    # CARGA
+    # LOADING
     # -------------------------------------------------------------------------
     def load_annotations(self) -> pd.DataFrame:
         path = self.results_dataset_path / "annotations.csv"
@@ -108,7 +108,7 @@ class ConsensusPipeline:
         df: pd.DataFrame,
         consensus_cols: List[str],
     ) -> List[int]:
-        """Define as categorias válidas (config explícita ou derivadas dos dados)."""
+        """Sets the valid categories (explicit config or derived from the data)."""
         if self.config.categories is not None:
             return list(self.config.categories)
 
@@ -124,10 +124,10 @@ class ConsensusPipeline:
         return categories
 
     # -------------------------------------------------------------------------
-    # EXPORTAÇÃO
+    # EXPORT
     # -------------------------------------------------------------------------
     def _drop_problematic(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Dataset de consenso sem os casos problemáticos (sem voto majoritário)."""
+        """Consensus dataset without the problematic cases (no majority vote)."""
         dataset = df[~df["is_problematic"]].reset_index(drop=True)
         logger.info(
             f"Casos problemáticos fora do {self.DATASET_FILENAME}: {len(df) - len(dataset)} "
@@ -192,7 +192,7 @@ class ConsensusPipeline:
         logger.success("✓ Resultados exportados com sucesso!")
 
     # -------------------------------------------------------------------------
-    # ORQUESTRAÇÃO
+    # ORCHESTRATION
     # -------------------------------------------------------------------------
     def run(self) -> dict:
         logger.info("=" * 60)
@@ -216,28 +216,28 @@ class ConsensusPipeline:
             output_dir=self.results_dataset_path,
         )
 
-        # 1. Consenso sobre TODAS as anotações — SEM filtragem. O summary e o
-        #    relatório precisam refletir o dataset completo (inclusive os casos
-        #    inválidos/problemáticos). A filtragem (-1, problemáticos, IS) é feita
-        #    downstream, no fine-tuning. Índice resetado p/ o cálculo posicional
-        #    do Fleiss' Kappa.
+        # 1. Consensus over ALL annotations — WITHOUT filtering. The summary and the
+        #    report must reflect the full dataset (including the invalid/problematic
+        #    cases). The filtering (-1, problematic, IS) is done
+        #    downstream, in the fine-tuning. Index reset for the positional
+        #    computation of Fleiss' Kappa.
         df = evaluator.compute_consensus(df_annotations).reset_index(drop=True)
 
-        # 2. Relatório de concordância sobre o df completo → identifica e salva
-        #    os casos problemáticos (consensus/problematic_cases.csv).
+        # 2. Agreement report over the full df → identifies and saves
+        #    the problematic cases (consensus/problematic_cases.csv).
         report = evaluator.generate_consensus_report(df=df)
 
-        # 3. Validação com ground truth (opcional). Aqui SIM filtramos os
-        #    inválidos (resolved_annotation == -1): eles não são uma classe real
-        #    e poluiriam as métricas (accuracy / classification_report). A
-        #    filtragem é aplicada APENAS na validação — o relatório e o export
-        #    permanecem sobre o df completo.
+        # 3. Validation against the ground truth (optional). Here we DO filter the
+        #    invalid ones (resolved_annotation == -1): they are not a real class
+        #    and would pollute the metrics (accuracy / classification_report). The
+        #    filtering is applied ONLY in the validation — the report and the export
+        #    stay on the full df.
         cls_report = None
         if "ground_truth" in df.columns and df["ground_truth"].notna().any():
             df_valid = df[df["resolved_annotation"] != -1]
             _, cls_report, _ = evaluator.evaluate_ground_truth(df_valid)
 
-        # 4. Exportação: dataset sem problemáticos; summary sobre o df completo.
+        # 4. Export: dataset without problematic cases; summary over the full df.
         df_dataset = self._drop_problematic(df)
         self._export(df, df_dataset, report, categories, models, cls_report)
 

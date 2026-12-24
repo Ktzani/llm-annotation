@@ -1,4 +1,4 @@
-"""Seed Contrasts - Diferenças entre regimes por fold e semente, resumidas por semente e consolidadas pela média entre sementes dentro do fold (RQ6, sementes 42–44)"""
+"""Seed Contrasts - Differences between regimes per fold and seed, summarized per seed and consolidated by the mean across seeds within the fold (RQ6, seeds 42–44)"""
 
 from typing import Iterable, Tuple
 
@@ -9,8 +9,8 @@ from src.systems.fine_tune_system.evaluation.paired_comparator import PairedSyst
 
 class SeedContrasts:
     """
-    Contrastes A − B pareados por fold dentro de cada semente
-    Responsabilidades: calcular as diferenças por fold e semente, resumir com Nadeau–Bengio (por semente ou consolidado) e consolidar só os folds com todas as sementes do contraste
+    A − B contrasts paired by fold within each seed
+    Responsibilities: compute the differences per fold and seed, summarize with Nadeau–Bengio (per seed or consolidated) and consolidate only the folds with all of the contrast's seeds
     """
 
     KEY = ["dataset", "family", "group", "metric"]
@@ -26,7 +26,7 @@ class SeedContrasts:
         return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
     def summarize(self, deltas: pd.DataFrame, by: Iterable[str], ci_bonferroni: int) -> pd.DataFrame:
-        """Média, IC (NB, Bonferroni no IC), p bilateral e folds positivos sobre os folds de cada grupo"""
+        """Mean, CI (NB, Bonferroni on the CI), two-sided p and positive folds over each group's folds"""
         rows = []
         for key, g in deltas.groupby(list(by)):
             m, lo, hi, p = self.comparator.corrected_diff(g["delta"], self.nb_ratio, ci_bonferroni)
@@ -35,10 +35,10 @@ class SeedContrasts:
         return pd.DataFrame(rows)
 
     def consolidate(self, deltas: pd.DataFrame, ci_bonferroni: int) -> pd.DataFrame:
-        """Média entre sementes dentro de cada fold e depois o resumo; 'sementes' lista as sementes usadas"""
+        """Mean across seeds within each fold and then the summary; 'sementes' lists the seeds used"""
         key = [*self.KEY, "A", "B"]
         seeds = deltas.groupby(key)["seed"].apply(lambda s: ", ".join(str(int(x)) for x in sorted(s.unique()))).rename("sementes")
         per_fold = deltas.groupby([*key, "fold"]).agg(delta=("delta", "mean"), n=("seed", "nunique")).reset_index()
         per_fold = per_fold.merge(seeds.reset_index(), on=key)
-        per_fold = per_fold[per_fold["n"] == per_fold["sementes"].str.count(",") + 1]  # só folds com todas as sementes do contraste
+        per_fold = per_fold[per_fold["n"] == per_fold["sementes"].str.count(",") + 1]  # only folds with all of the contrast's seeds
         return self.summarize(per_fold, [*key, "sementes"], ci_bonferroni)

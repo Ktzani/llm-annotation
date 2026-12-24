@@ -1,5 +1,5 @@
 """
-Job Store - Status dos jobs no Redis (sobrevive a reinícios da API e do worker)
+Job Store - Job status in Redis (survives API and worker restarts)
 """
 
 import json
@@ -15,8 +15,8 @@ Status = TypeVar("Status", bound=BaseModel)
 
 class JobStore(Generic[Status]):
     """
-    Guarda o status de um tipo de job: um hash por job (um campo por atributo) e um índice por criação
-    Campo a campo, a API (cancelamento) e o worker (progresso) atualizam o mesmo job sem se sobrescrever
+    Stores the status of one job type: one hash per job (one field per attribute) and an index by creation
+    Field by field, the API (cancellation) and the worker (progress) update the same job without overwriting each other
     """
 
     def __init__(self, redis: Redis, kind: str, model: Type[Status], id_field: str):
@@ -43,11 +43,11 @@ class JobStore(Generic[Status]):
         return self._model.model_validate({k: json.loads(v) for k, v in raw.items()}) if raw else None
 
     def list(self) -> List[Status]:
-        """Jobs em ordem de criação"""
+        """Jobs in creation order"""
         return [job for job_id in self._redis.zrange(self._index, 0, -1) if (job := self.get(job_id))]
 
     def update(self, job_id: str, **fields) -> None:
-        """Grava só os campos informados (validados pelo modelo)"""
+        """Writes only the given fields (validated by the model)"""
         current = self.get(job_id)
         if current is None:
             raise KeyError(f"Job {job_id} não encontrado")
