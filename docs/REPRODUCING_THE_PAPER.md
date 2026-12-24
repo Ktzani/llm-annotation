@@ -112,6 +112,7 @@ The analyses use the test fold as the unit: contrasts are averaged over seeds wi
 | Can a student match votes to texts? | within-block pairing AUROC, coverage, excess choice | `evaluation/dissent_ranking.py` |
 | What changes in classification? | top-1, top-2 entries and exits, macro-F1, ECE and Brier by stratum | `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
 | Uncertainty and status of the evidence | paired fold differences, seed consolidation, Holm over six tests, exploratory interaction | `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
+| Offering a second label selectively (Appendix F) | coverage with a second label on the 10% of test records with the most probable second choice, per 1,000 records | `evaluation/second_label_budget.py` |
 
 Paths in the Code column are relative to `src/systems/fine_tune_system/` unless they start with `src/` or `scripts/`. The notebook calls these modules for each seed in `SEEDS`.
 
