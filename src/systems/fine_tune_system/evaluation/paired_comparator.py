@@ -1,4 +1,4 @@
-"""Paired System Comparator - Comparação de sistemas pareada por fold (IC 95% por t de Student e t pareado com Bonferroni/BH; opcionalmente com a correção de Nadeau–Bengio)"""
+"""Paired System Comparator - Fold-paired system comparison (95% CI by Student's t and paired t with Bonferroni/BH; optionally with the Nadeau–Bengio correction)"""
 
 from typing import List, Optional, Tuple
 
@@ -11,8 +11,8 @@ from statsmodels.stats.multitest import multipletests
 
 class PairedSystemComparator:
     """
-    Compara sistemas avaliados nos mesmos folds (método da comparação de sistemas de Jain, como no notebook de linha de base)
-    Responsabilidades: IC individual de cada sistema, IC da diferença pareada por fold e t pareado com correção de múltiplas comparações
+    Compares systems evaluated on the same folds (Jain's system comparison method, as in the baseline notebook)
+    Responsibilities: individual CI of each system, CI of the fold-paired difference and paired t with multiple-comparison correction
     """
 
     def __init__(self, conf: float = 0.95, alpha: float = 0.05):
@@ -21,7 +21,7 @@ class PairedSystemComparator:
         logger.debug(f"PairedSystemComparator: conf={conf} alpha={alpha}")
 
     def mean_ci(self, values) -> Tuple[float, float, float]:
-        """Média e IC (low, high) via t de Student"""
+        """Mean and CI (low, high) via Student's t"""
         x = np.asarray(values, dtype=float)
         m = float(x.mean())
         if len(x) < 2:
@@ -30,7 +30,7 @@ class PairedSystemComparator:
         return m, m - h, m + h
 
     def individual(self, folds: pd.DataFrame) -> pd.DataFrame:
-        """IC de cada sistema; `folds` em formato longo: dataset, system, metric, fold, value"""
+        """CI of each system; `folds` in long format: dataset, system, metric, fold, value"""
         rows = []
         for (dataset, metric, system), group in folds.groupby(["dataset", "metric", "system"]):
             m, lo, hi = self.mean_ci(group["value"])
@@ -47,10 +47,10 @@ class PairedSystemComparator:
         nb_ratio: Optional[float] = None,
         ci_bonferroni: int = 1,
     ) -> pd.DataFrame:
-        """diff = A − B por fold, para cada dataset e contraste; correção de múltiplas comparações dentro da métrica
+        """diff = A − B per fold, for each dataset and contrast; multiple-comparison correction within the metric
 
-        nb_ratio: razão teste/treino da correção de Nadeau–Bengio (1/9 em 10 folds); None = t pareado clássico
-        ci_bonferroni: nº de comparações do ajuste de Bonferroni aplicado ao IC da diferença (1 = sem ajuste)
+        nb_ratio: test/train ratio of the Nadeau–Bengio correction (1/9 with 10 folds); None = classic paired t
+        ci_bonferroni: no. of comparisons of the Bonferroni adjustment applied to the difference CI (1 = no adjustment)
         """
         data = folds[folds["metric"] == metric]
         rows = []
@@ -78,12 +78,12 @@ class PairedSystemComparator:
         return self._correct(result) if not result.empty else result
 
     def corrected_diff(self, diff: pd.Series, nb_ratio: Optional[float], ci_bonferroni: int) -> Tuple[float, float, float, float]:
-        """Média, IC e p bilateral da diferença com EP de Nadeau–Bengio, s·√(1/k + n_teste/n_treino), e IC com Bonferroni"""
+        """Mean, CI and two-sided p of the difference with Nadeau–Bengio SE, s·√(1/k + n_test/n_train), and CI with Bonferroni"""
         x = np.asarray(diff, dtype=float)
         k, m = len(x), float(x.mean())
         if k < 2:
             return m, np.nan, np.nan, np.nan
-        se = x.std(ddof=1) * np.sqrt(1 / k + (nb_ratio or 0.0))  # sem nb_ratio: EP clássico s/√k
+        se = x.std(ddof=1) * np.sqrt(1 / k + (nb_ratio or 0.0))  # without nb_ratio: classic SE s/√k
         h = se * stats.t.ppf(1 - (1 - self.conf) / (2 * ci_bonferroni), k - 1)
         p = 2 * stats.t.sf(abs(m) / se, k - 1) if se > 0 else np.nan
         return m, m - h, m + h, float(p)
@@ -91,12 +91,12 @@ class PairedSystemComparator:
     @staticmethod
     def _conclusion(a: str, b: str, lo: float, hi: float, lower_is_better: bool) -> str:
         if np.isnan(lo) or lo <= 0 <= hi:
-            return "sem diferença detectada (IC contém 0)"  # IC com zero não demonstra equivalência
+            return "sem diferença detectada (IC contém 0)"  # a CI containing zero does not demonstrate equivalence
         a_better = (lo > 0) != lower_is_better
         return f"{a} melhor" if a_better else f"{b} melhor"
 
     def _correct(self, result: pd.DataFrame) -> pd.DataFrame:
-        """Bonferroni (FWER) e Benjamini-Hochberg (FDR) sobre os p-valores válidos da métrica"""
+        """Bonferroni (FWER) and Benjamini-Hochberg (FDR) over the metric's valid p-values"""
         valid = result["t_paired_p"].notna()
         for method, column in [("bonferroni", "p_bonferroni"), ("fdr_bh", "p_bh")]:
             result[column] = np.nan

@@ -1,5 +1,5 @@
 """
-Envio do dataset_consenso.csv pela tela do administrador (deploy sem acesso ao disco do servidor).
+Upload of dataset_consenso.csv through the administrator screen (deploy without access to the server disk).
 """
 import pytest
 from fastapi.testclient import TestClient
@@ -13,7 +13,7 @@ NEW_DATE = "sem_csv"
 
 @pytest.fixture
 def empty_client(results_dir):
-    """Experimento cujo CSV ainda não está no servidor."""
+    """Experiment whose CSV is not on the server yet."""
     client = TestClient(create_app(InterfaceSettings({DATASET: NEW_DATE}, str(results_dir), CODES, ADMIN_CODE, evaluators_by_dataset=EVALUATORS_MAP)))
     return client, login(client, "admin", ADMIN_CODE)
 
@@ -62,7 +62,7 @@ def test_only_admin_uploads(empty_client):
 
 
 def test_consensus_is_locked_after_first_draw(client, admin, results_dir):
-    """Depois do sorteio, só o MESMO arquivo é aceito (outro quebraria o registro da amostragem)."""
+    """After the draw, only the SAME file is accepted (another one would break the sampling ledger)."""
     client.post(f"/api/admin/{DATASET}/rodadas", headers=admin)
     assert client.get("/api/admin/status", headers=admin).json()[0]["consenso_bloqueado"] is True
 

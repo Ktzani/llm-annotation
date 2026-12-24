@@ -1,5 +1,5 @@
 """
-Guide Example Selector - Reserva os exemplos do guia do avaliador
+Guide Example Selector - Reserves the examples of the evaluator guide
 """
 import pandas as pd
 from loguru import logger
@@ -9,13 +9,13 @@ from src.systems.human_validation_system.sampling.seeded_hasher import SeededHas
 
 class GuideExampleSelector:
     """
-    Escolhe os exemplos do guia antes de qualquer rodada.
+    Chooses the guide examples before any round.
 
-    Responsabilidades:
-    - Usar apenas o grupo C (as três LLMs e a referência coincidem)
-    - Preferir textos curtos: sorteia entre os do quantil inferior de tamanho da classe
-    - Devolver os exemplos para que sejam retirados do pool de amostragem,
-      o que os mantém fora desta e de todas as rodadas futuras
+    Responsibilities:
+    - Use only group C (the three LLMs and the reference coincide)
+    - Prefer short texts: draws among those in the lower length quantile of the class
+    - Return the examples so that they are removed from the sampling pool,
+      which keeps them out of this and all future rounds
     """
 
     def __init__(
@@ -32,7 +32,7 @@ class GuideExampleSelector:
         logger.debug(f"GuideExampleSelector inicializado ({per_class} por classe)")
 
     def select(self, pool: pd.DataFrame) -> pd.DataFrame:
-        """Exemplos por classe (text_id, text, classe), ordenados por classe."""
+        """Examples per class (text_id, text, class), sorted by class."""
         group_c = pool[pool["grupo"] == "C"]
         picked = []
 

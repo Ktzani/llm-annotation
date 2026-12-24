@@ -1,14 +1,14 @@
 """
-Simulação de Monte Carlo da pseudo-contagem k na variância do estimador estratificado.
+Monte Carlo simulation of the pseudo-count k in the variance of the stratified estimator.
 
-Reproduz o procedimento sequencial da validação humana (rodada inicial, incrementos sem
-reposição, parada com MoE <= ε após o n mínimo) sobre os estratos reais de cada grupo e mede,
-para cada k, o n até parar e a cobertura real do IC de 95% (a nominal é 95%).
-Usa as mesmas classes da interface (ProportionalAllocator e StratifiedEstimator).
+Reproduces the sequential human validation procedure (initial round, increments without
+replacement, stop at MoE <= ε after the minimum n) on each group's real strata and measures,
+for each k, the n until stopping and the actual coverage of the 95% CI (nominal is 95%).
+Uses the same classes as the interface (ProportionalAllocator and StratifiedEstimator).
 
-Uso:
+Usage:
     poetry run python -m scripts.simulate_pseudo_count
-Configuração: constantes abaixo. Saída: data/validacao_humana/simulacao/pseudo_contagem.csv
+Configuration: constants below. Output: data/validacao_humana/simulacao/pseudo_contagem.csv
 """
 import json
 import os
@@ -31,14 +31,14 @@ from src.config.human_validation import (
 from src.systems.human_validation_system.estimation.stratified_estimator import StratifiedEstimator
 from src.systems.human_validation_system.sampling.proportional_allocator import ProportionalAllocator
 
-# Experimentos cujos estratos (N_h por classe, sem os exemplos do guia) são usados
+# Experiments whose strata (N_h per class, without the guide examples) are used
 EXPERIMENTS = {"books": "2026-09-13_07-19-54", "dblp": "2026-09-13_18-46-30"}
 VALIDATION_ROOT = Path("data/validacao_humana")
 OUTPUT_PATH = VALIDATION_ROOT / "simulacao" / "pseudo_contagem.csv"
 
-PSEUDO_COUNTS = [0, 0.25, 0.5, 1]  # 0 = Wald original (Merlo et al.)
-TRUE_THETAS = [0.10, 0.30, 0.50, 0.70, 0.90, 0.96, 0.98]  # θ médio do grupo
-RATE_CONCENTRATION = 20  # taxas por classe ~ Beta em torno de θ (heterogeneidade entre classes)
+PSEUDO_COUNTS = [0, 0.25, 0.5, 1]  # 0 = original Wald (Merlo et al.)
+TRUE_THETAS = [0.10, 0.30, 0.50, 0.70, 0.90, 0.96, 0.98]  # mean θ of the group
+RATE_CONCENTRATION = 20  # per-class rates ~ Beta around θ (heterogeneity across classes)
 REPETITIONS = 500
 SIMULATION_SEED = 0
 WORKERS = max(1, (os.cpu_count() or 2) - 2)
@@ -46,13 +46,13 @@ WORKERS = max(1, (os.cpu_count() or 2) - 2)
 
 class SequentialProcedureSimulator:
     """
-    Simula o procedimento sequencial estratificado num grupo de população finita.
+    Simulates the stratified sequential procedure on a finite-population group.
 
-    Responsabilidades:
-    - Gerar a população 0/1 por classe a partir das taxas de cada classe
-    - Sortear rodadas sem reposição com a alocação proporcional da interface
-    - Parar como a interface (n >= mínimo e MoE <= ε, ou população esgotada)
-    - Medir n final, MoE final e se o IC cobre o θ real da população
+    Responsibilities:
+    - Generate the 0/1 population per class from each class's rate
+    - Draw rounds without replacement with the interface's proportional allocation
+    - Stop like the interface (n >= minimum and MoE <= ε, or population exhausted)
+    - Measure final n, final MoE and whether the CI covers the population's true θ
     """
 
     def __init__(self, sizes: Dict[int, int], pseudo_count: float, rng: np.random.Generator):
@@ -62,7 +62,7 @@ class SequentialProcedureSimulator:
         self.estimator = StratifiedEstimator(CONFIDENCE_LEVEL, pseudo_count)
 
     def _population(self, rates: Dict[int, float]) -> Dict[int, np.ndarray]:
-        """Ordem aleatória já embaralhada: tomar os primeiros = sortear sem reposição."""
+        """Random order, already shuffled: taking the first ones = drawing without replacement."""
         return {h: self.rng.permutation(self.rng.random(n) < rates[h]) for h, n in self.sizes.items()}
 
     def run_once(self, rates: Dict[int, float]) -> Dict:
@@ -94,7 +94,7 @@ class SequentialProcedureSimulator:
 
 
 def simulate_scenario(scenario: Dict) -> Dict:
-    """Roda as repetições de um cenário (função de módulo para rodar em outro processo)."""
+    """Runs a scenario's repetitions (module-level function to run in another process)."""
     logger.remove()
     simulator = SequentialProcedureSimulator(scenario["sizes"], scenario["k"], np.random.default_rng(scenario["seed"]))
     runs = pd.DataFrame([simulator.run_once(scenario["rates"]) for _ in range(REPETITIONS)])
@@ -108,12 +108,12 @@ def simulate_scenario(scenario: Dict) -> Dict:
 
 class PseudoCountStudy:
     """
-    Varre datasets, grupos, θ e k e resume cobertura e custo.
+    Sweeps datasets, groups, θ and k and summarizes coverage and cost.
 
-    Responsabilidades:
-    - Ler os N_h reais de cada grupo no amostragem.json do experimento
-    - Gerar taxas por classe heterogêneas em torno de cada θ (mesmas taxas para todos os k)
-    - Rodar os cenários em paralelo, cada um com semente própria (resultado independe da ordem)
+    Responsibilities:
+    - Read each group's real N_h from the experiment's amostragem.json
+    - Generate heterogeneous per-class rates around each θ (same rates for every k)
+    - Run the scenarios in parallel, each with its own seed (result independent of order)
     """
 
     def __init__(self):

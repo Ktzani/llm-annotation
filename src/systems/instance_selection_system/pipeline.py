@@ -1,16 +1,16 @@
 """
-Pipeline de filtragem por Seleção de Instâncias (biO-IS).
+Instance Selection filtering pipeline (biO-IS).
 
-Carrega o dataset anotado (consenso das LLMs) de um experimento, aplica a
-filtragem de instâncias redundantes e ruidosas e salva o conjunto filtrado,
-pronto para o fine-tuning supervisionado.
+Loads the annotated dataset (LLM consensus) of an experiment, applies the
+filtering of redundant and noisy instances and saves the filtered set,
+ready for supervised fine-tuning.
 
-Cada combinação de parâmetros é salva em sua própria pasta
-(``<results>/<dataset>/<date>/instance_selection/<método>_<params>_seed<N>/``):
-    dataset_filtrado.csv             Conjunto limpo (instâncias mantidas)
-    instancias_removidas.csv         Removidas, com a coluna `removal_reason`
-    instancias_excluidas.csv         Sem consenso / rótulo inválido (se houver)
-    instance_selection_report.json   Métricas da filtragem
+Each parameter combination is saved in its own folder
+(``<results>/<dataset>/<date>/instance_selection/<method>_<params>_seed<N>/``):
+    dataset_filtrado.csv             Clean set (kept instances)
+    instancias_removidas.csv         Removed, with the `removal_reason` column
+    instancias_excluidas.csv         No consensus / invalid label (if any)
+    instance_selection_report.json   Filtering metrics
 """
 from pathlib import Path
 from typing import Any, Dict, List
@@ -31,7 +31,7 @@ DEFAULT_RESULTS_DIR = "C:\\Users\\gabri\\Documents\\GitHub\\llm-annotation\\data
 
 
 class InstanceSelectionConfig:
-    """Configurações do experimento de seleção de instâncias."""
+    """Instance selection experiment settings."""
 
     def __init__(
         self,
@@ -46,13 +46,13 @@ class InstanceSelectionConfig:
         self.results_dir = results_dir
         self.specific_date = specific_date
         self.method = method
-        # Parâmetros próprios do método de IS (ex.: {"beta": .., "theta": ..}).
+        # Parameters specific to the IS method (e.g. {"beta": .., "theta": ..}).
         self.params = params
         self.random_state = random_state
 
 
 class InstanceSelectionPipeline:
-    """Pipeline principal de filtragem por seleção de instâncias."""
+    """Main instance selection filtering pipeline."""
 
     def __init__(self, config: InstanceSelectionConfig):
         self.config = config
@@ -68,7 +68,7 @@ class InstanceSelectionPipeline:
         return Path(self.config.results_dir) / self.config.dataset_name / date
 
     def store_for(self, params: Dict[str, Any]) -> InstanceSelectionStore:
-        """Pasta versionada da seleção para um conjunto de params"""
+        """Versioned selection folder for a set of params"""
         return InstanceSelectionStore(
             base_dir=self.output_dir,
             method=self.config.method,
@@ -77,7 +77,7 @@ class InstanceSelectionPipeline:
         )
 
     def load_annotated_data(self) -> pd.DataFrame:
-        """Consenso sem os casos problemáticos — o mesmo conjunto que o fine-tuning treina"""
+        """Consensus without the problematic cases — the same set fine-tuning trains on"""
         path = self.results_dataset_path / "consensus" / "dataset_consenso.csv"
         if not path.exists():
             raise FileNotFoundError(f"Dataset de consenso não encontrado: {path}")
@@ -110,14 +110,14 @@ class InstanceSelectionPipeline:
         return self._filter_and_save(self.load_annotated_data(), self.store)
 
     def load_or_run(self) -> pd.DataFrame:
-        """Instâncias selecionadas: reutiliza a seleção salva com estes params ou executa e salva"""
+        """Selected instances: reuses the selection saved with these params or runs and saves it"""
         if self.store.exists():
             logger.info(f"Seleção reutilizada: {self.store.run_dir.name}")
             return self.store.load_filtered()
         return self.run().filtered_df
 
     def sweep(self, param: str, values: List[float]) -> pd.DataFrame:
-        """Varia um parâmetro (demais fixos na config) e resume a retenção de cada seleção"""
+        """Varies one parameter (others fixed in the config) and summarizes the retention of each selection"""
         df = self.load_annotated_data()
         rows = []
 
@@ -146,7 +146,7 @@ class InstanceSelectionPipeline:
             "retention": stats["kept_instances"] / labeled if labeled else None,
             "removed_redundant": stats["removed_redundant"],
             "removed_noise": stats["removed_noise"],
-            # biO-IS só remove como redundante o que o classificador fraco acerta: acima disso o beta satura
+            # biO-IS only removes as redundant what the weak classifier gets right: above that, beta saturates
             "beta_saturated": beta is not None and int(labeled * beta) > stats["removed_redundant"],
             "weak_classifier_accuracy": stats["weak_classifier_accuracy"],
             "selection_dir": store.run_dir.name,

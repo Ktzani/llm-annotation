@@ -1,20 +1,20 @@
 """
-Pipeline de ESTIMAÇÃO da validação humana (margem de erro e critério de parada).
+Human validation ESTIMATION pipeline (margin of error and stopping criterion).
 
-Lê as planilhas preenchidas de todas as rodadas entregues, consolida os
-avaliadores por maioria, classifica cada documento nos cinco desfechos do RQ4
-(SituationClassifier) e estima, por grupo de concordância, cada métrica com o
-estimador estratificado por classe (pesos N_h do `amostragem.json`) e IC de
-Wald. O grupo pode parar quando a métrica principal tem MoE <= ε e ao menos
-MIN_SAMPLE_FOR_STOPPING documentos válidos (regra do TLC, Merlo et al., CIKM'25).
-Como a MoE é verificada a cada rodada (parada sequencial), a cobertura real do
-IC fica um pouco abaixo da nominal; vale registrar isso ao reportar.
+Reads the filled spreadsheets of all delivered rounds, consolidates the
+evaluators by majority, classifies each document into the five RQ4 outcomes
+(SituationClassifier) and estimates, per agreement group, each metric with the
+class-stratified estimator (N_h weights from `amostragem.json`) and Wald
+CI. A group may stop when the main metric has MoE <= ε and at least
+MIN_SAMPLE_FOR_STOPPING valid documents (CLT rule, Merlo et al., CIKM'25).
+Since the MoE is checked every round (sequential stopping), the actual CI
+coverage is slightly below the nominal one; worth noting when reporting.
 
-Estrutura de saída (em ``data/validacao_humana/<dataset>/<date>/estimativas/``):
-    estimativa_ate_rodada_XX.csv    θ̂, IC, MoE e status por grupo e métrica
-    estratos_ate_rodada_XX.csv      Detalhe por estrato (N_h, n_h, θ̂_h, W_h)
-    documentos_ate_rodada_XX.csv    Gabarito + rótulo humano, situação e métricas por documento
-    historico.csv                   Uma linha por grupo/métrica/rodada (recalcular a rodada substitui as linhas dela)
+Output structure (in ``data/validacao_humana/<dataset>/<date>/estimativas/``):
+    estimativa_ate_rodada_XX.csv    θ̂, CI, MoE and status per group and metric
+    estratos_ate_rodada_XX.csv      Per-stratum detail (N_h, n_h, θ̂_h, W_h)
+    documentos_ate_rodada_XX.csv    Answer key + human label, situation and per-document metrics
+    historico.csv                   One row per group/metric/round (recomputing a round replaces its rows)
 """
 from datetime import datetime
 from pathlib import Path
@@ -46,14 +46,14 @@ from src.systems.human_validation_system.sampling.sampling_ledger import Samplin
 
 
 class ResponseSource(Protocol):
-    """Origem das respostas: planilhas (EvaluationResponseLoader) ou banco da interface web."""
+    """Source of the answers: spreadsheets (EvaluationResponseLoader) or the web interface database."""
 
     def load(self, validation_dir: Path, n_rounds: int) -> Tuple[pd.DataFrame, pd.DataFrame]:
         ...
 
 
 class HumanValidationEstimationConfig:
-    """Configurações da estimação da validação humana."""
+    """Settings for the human validation estimation."""
 
     def __init__(
         self,
@@ -74,13 +74,13 @@ class HumanValidationEstimationConfig:
         self.moe_threshold = moe_threshold
         self.confidence_level = confidence_level
         self.primary_metric = primary_metric
-        # n mínimo antes de ativar o critério de parada
+        # minimum n before enabling the stopping criterion
         self.min_sample = min_sample
         self.pseudo_count = pseudo_count
 
 
 class HumanValidationEstimationPipeline:
-    """Pipeline de estimação da validação humana."""
+    """Human validation estimation pipeline."""
 
     GROUPS = ("A", "B", "C")
 
@@ -95,7 +95,7 @@ class HumanValidationEstimationPipeline:
         label_names = LABEL_MEANINGS[config.dataset_name]
         self.class_names = {int(k): v for k, v in label_names.items()}
 
-        # Inicializar componentes
+        # Initialize components
         n = len(config.evaluators)
         self.ledger = SamplingLedger(self.validation_dir)
         self.loader = response_source or EvaluationResponseLoader(
@@ -151,7 +151,7 @@ class HumanValidationEstimationPipeline:
         return summaries, details
 
     def _kappa_by_block(self, group_docs: pd.DataFrame, responses: pd.DataFrame) -> dict:
-        """κ de Fleiss e nº de documentos completos nas rodadas antes e a partir de KAPPA_SPLIT_ROUND."""
+        """Fleiss' κ and number of complete documents in the rounds before and from KAPPA_SPLIT_ROUND on."""
         complete = group_docs[group_docs["completo"]]
         blocks = {"inicio": complete["rodada"] < KAPPA_SPLIT_ROUND, "fim": complete["rodada"] >= KAPPA_SPLIT_ROUND}
         out = {}
@@ -193,7 +193,7 @@ class HumanValidationEstimationPipeline:
         logger.success(f"Estimativas salvas em: {self.output_dir}")
 
     def run(self, n_rounds: Optional[int] = None) -> pd.DataFrame:
-        """Estima com as rodadas 1..n_rounds (padrão: todas as registradas)."""
+        """Estimates with rounds 1..n_rounds (default: all recorded ones)."""
         logger.info("=" * 60)
         logger.info(f"Estimação da validação humana — {self.config.dataset_name}")
         logger.info("=" * 60)

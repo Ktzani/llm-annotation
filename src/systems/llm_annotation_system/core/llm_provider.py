@@ -1,5 +1,5 @@
 """
-LLM Provider - Gerencia inicialização e comunicação com LLMs
+LLM Provider - Manages initialization of and communication with LLMs
 """
 
 import os
@@ -12,7 +12,7 @@ import httpx
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
-# Providers realmente utilizados
+# Providers actually used
 try:
     from langchain_ollama import ChatOllama
 except ImportError:
@@ -34,8 +34,8 @@ from src.config.llms import LLM_CONFIGS, PROVIDER_CONFIGS
 
 class LLMProvider:
     """
-    Gerencia provedores de LLM
-    Responsabilidades: inicialização, configuração de API keys, criação de chains
+    Manages LLM providers
+    Responsibilities: initialization, API key configuration, chain creation
     """
 
     def __init__(self, keep_alive: int | str | None = None):
@@ -47,7 +47,7 @@ class LLMProvider:
         self.keep_alive = keep_alive
 
     def _setup_api_keys(self):
-        """Configura chaves de API a partir do ambiente ou parâmetros"""
+        """Configures API keys from the environment or parameters"""
     
         expected_keys = {
             'huggingface': 'HUGGINGFACEHUB_API_TOKEN',
@@ -70,13 +70,13 @@ class LLMProvider:
         
     def initialize_llm(self, model: str) -> Any:
         """
-        Inicializa uma LLM
+        Initializes an LLM
         
         Args:
-            model: Nome do modelo
+            model: Model name
             
         Returns:
-            Instância da LLM inicializada
+            Initialized LLM instance
         """
         if model not in LLM_CONFIGS:
             raise ValueError(f"Modelo '{model}' não configurado")
@@ -88,7 +88,7 @@ class LLMProvider:
 
         logger.debug(f"Inicializando {model} (provider: {provider})")
         
-        # valida API key ANTES de instanciar
+        # validates the API key BEFORE instantiating
         self._validate_required_keys(provider)
 
         try:
@@ -105,14 +105,14 @@ class LLMProvider:
         load_params: Optional[Dict] = None,
     ) -> Any:
         """
-        Cria instância de LLM baseado no provider
+        Creates an LLM instance based on the provider
 
         Args:
-            load_params: kwargs de carregamento dos pesos (só provider "transformers")
+            load_params: weight loading kwargs ("transformers" provider only)
         """
 
         # ------------------------------------------------------
-        # OLLAMA (Modelos Locais)
+        # OLLAMA (Local Models)
         # ------------------------------------------------------
         if provider == "ollama":
 
@@ -136,10 +136,10 @@ class LLMProvider:
             )
 
         # ------------------------------------------------------
-        # TRANSFORMERS (modelos do HF rodando LOCALMENTE)
+        # TRANSFORMERS (HF models running LOCALLY)
         # ------------------------------------------------------
         elif provider == "transformers":
-            # Import tardio: só carrega torch/transformers quando usado
+            # Lazy import: only loads torch/transformers when used
             from src.systems.llm_annotation_system.core.transformers_chat_model import TransformersChatModel
 
             transformers_allowed = {
@@ -160,7 +160,7 @@ class LLMProvider:
             )
 
         # ------------------------------------------------------
-        # HUGGINGFACE HUB (API inference - consome créditos)
+        # HUGGINGFACE HUB (inference API - uses credits)
         # ------------------------------------------------------
         elif provider == "huggingface":
             if ChatHuggingFace is None or HuggingFaceEndpoint is None:
@@ -187,7 +187,7 @@ class LLMProvider:
             return ChatHuggingFace(llm=endpoint)
 
         # ------------------------------------------------------
-        # GROQ (ultra rápido)
+        # GROQ (ultra fast)
         # ------------------------------------------------------
         elif provider == "groq":
             if ChatGroq is None:
@@ -207,8 +207,8 @@ class LLMProvider:
         
     def _filter_explicit_params(self, params: Dict[str, Any], allowed: set) -> Dict[str, Any]:
         """
-        Retorna apenas parâmetros explicitamente definidos
-        e suportados pelo provider
+        Returns only parameters that are explicitly set
+        and supported by the provider
         """
         if not params:
             return {}
@@ -222,15 +222,15 @@ class LLMProvider:
 
     def create_chain(self, llm: Any, template: str):
         """
-        Cria uma chain LangChain
+        Creates a LangChain chain
         
         Args:
-            llm: Instância da LLM
-            template: Template do prompt
-            variables: Variáveis do template
+            llm: LLM instance
+            template: Prompt template
+            variables: Template variables
             
         Returns:
-            Chain configurada
+            Configured chain
         """
         prompt = ChatPromptTemplate.from_template(template)
         chain = prompt | llm 

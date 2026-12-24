@@ -4,7 +4,7 @@ from loguru import logger
 
 
 def clean_checkpoints(root_dir: str | Path, keep_suffixes: tuple[str, ...] = (".json",)) -> int:
-    """Apaga de toda pasta checkpoint-* sob root_dir os arquivos fora de keep_suffixes (pesos, optimizer, scheduler...); retorna os bytes liberados."""
+    """Deletes from every checkpoint-* folder under root_dir the files not in keep_suffixes (weights, optimizer, scheduler...); returns the freed bytes."""
     freed = 0
     for checkpoint_dir in Path(root_dir).rglob("checkpoint-*"):
         if not checkpoint_dir.is_dir():
@@ -19,8 +19,8 @@ def clean_checkpoints(root_dir: str | Path, keep_suffixes: tuple[str, ...] = (".
 
 
 def main() -> None:
-    # Configuração estática: pasta raiz a limpar (ex.: "data/results/agnews/2026-04-09_13-20-16/finetuning")
-    # Não rode sobre um fine-tuning em andamento: o Trainer recarrega os pesos do melhor checkpoint no fim
+    # Static configuration: root folder to clean (e.g., "data/results/agnews/2026-04-09_13-20-16/finetuning")
+    # Do not run on an ongoing fine-tuning: the Trainer reloads the best checkpoint weights at the end
     root_dir = "data/results"
 
     clean_checkpoints(root_dir)

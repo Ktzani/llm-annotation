@@ -1,9 +1,9 @@
 """
-Configurações de LLMs - Apenas Open-Source
+LLM Configurations - Open-Source Only
 """
 
 # =============================================================================
-# CONFIGURAÇÕES DE LLMs - OPEN-SOURCE (Atualizado 2025)
+# LLM CONFIGURATIONS - OPEN-SOURCE (Updated 2025)
 # =============================================================================
 
 LLM_CONFIGS = {
@@ -275,10 +275,10 @@ LLM_CONFIGS = {
         "model_name": "deepseek-r1:8b",
         "description": "DeepSeek R1 8B - Raciocínio muito acima da média",
         "params": {},
-        "binary_params": {"reasoning": False},  # Só a anotação binária: thinking desligado (o multiclasse usa o padrão do modelo)
+        "binary_params": {"reasoning": False},  # Binary annotation only: thinking off (multiclass uses the model default)
         "alternative_params": {
             "alt1": {"temperature": 0, "num_predict": 4096},
-            "alt2": {"temperature": 0.5, "num_predict": 4096},  # mais criativo
+            "alt2": {"temperature": 0.5, "num_predict": 4096},  # more creative
             "alt3": {"temperature": 0.8, "num_predict": 4096},  # brainstorming
         },
         "requirements": "~10GB RAM",
@@ -385,7 +385,7 @@ LLM_CONFIGS = {
         "model_name": "qwen3:8b",
         "description": "Qwen 3 8B - Novo modelo com melhorias significativas",
         "params": {},
-        "binary_params": {"reasoning": False},  # Só a anotação binária: thinking desligado (o multiclasse usa o padrão do modelo)
+        "binary_params": {"reasoning": False},  # Binary annotation only: thinking off (multiclass uses the model default)
         "alternative_params": {
             "alt1": {"temperature": 0.2, "num_predict": 4096},
             "alt2": {"temperature": 0.4, "num_predict": 4096},
@@ -455,7 +455,7 @@ LLM_CONFIGS = {
 
 
 # ============================================================================
-# CONFIGURAÇÕES DE PROVIDERS
+# PROVIDER CONFIGURATIONS
 # ============================================================================
 
 PROVIDER_CONFIGS = {
@@ -479,13 +479,13 @@ PROVIDER_CONFIGS = {
     "transformers": {
         "provider_name": "HuggingFace Transformers (local)",
         "hub_url": "https://huggingface.co/models",
-        "api_key_env": "HUGGINGFACEHUB_API_TOKEN",  # só para baixar modelos gated
+        "api_key_env": "HUGGINGFACEHUB_API_TOKEN",  # only to download gated models
         "free": True,
         "privacy": "100% local (pesos em cache no HF_HOME)",
-        # "load_params" opcional por modelo (kwargs do from_pretrained)
+        # optional "load_params" per model (from_pretrained kwargs)
     },
 
-    # Consome créditos do HF - prefira "transformers"
+    # Uses HF credits - prefer "transformers"
     "huggingface": {
         "provider_name": "HuggingFace Inference API",
         "api_url": "https://huggingface.co/models",

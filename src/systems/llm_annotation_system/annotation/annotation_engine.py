@@ -1,5 +1,5 @@
 """
-Annotation Engine - Motor de anotação
+Annotation Engine - Annotation engine
 """
 
 from typing import List, Dict, Optional
@@ -19,8 +19,8 @@ from src.utils.get_text_id_from_text import get_text_id_from_text
 
 class AnnotationEngine:
     """
-    Motor de anotação
-    Responsabilidades: anotar textos, gerenciar repetições, coordenar componentes
+    Annotation engine
+    Responsibilities: annotate texts, manage repetitions, coordinate components
     """
     
     def __init__(
@@ -35,14 +35,14 @@ class AnnotationEngine:
     ):
         """
         Args:
-            llm_provider: Provedor de LLMs
-            cache_manager: Gerenciador de cache
-            response_processor: Processador de respostas
-            candidates_by_text_id: Mapa opcional text_id -> lista de classes
-                candidatas (índices canônicos) da Fase 1. Quando fornecido, o
-                prompt de cada texto apresenta apenas essas classes (Fase 2).
-                Quando None (default), o comportamento é idêntico ao baseline
-                (todas as classes no prompt).
+            llm_provider: LLM provider
+            cache_manager: Cache manager
+            response_processor: Response processor
+            candidates_by_text_id: Optional map text_id -> list of candidate
+                classes (canonical indices) from Phase 1. When given, each
+                text's prompt shows only those classes (Phase 2).
+                When None (default), the behavior is identical to the baseline
+                (all classes in the prompt).
         """
         self.llm_provider = llm_provider
         self.cache_manager = cache_manager
@@ -52,8 +52,8 @@ class AnnotationEngine:
         self._prompt_template = prompt_template
         logger.debug(f"AnnotationEngine inicializado para dataset: {dataset_name}")
 
-        # Preparar template completo (baseline). Também popula self._categories_indexed,
-        # reutilizado para renderizar subconjuntos por-texto na Fase 2.
+        # Prepare the full template (baseline). Also fills self._categories_indexed,
+        # reused to render per-text subsets in Phase 2.
         self.template = self._prepare_template(prompt_template, examples)
         logger.info("Template do prompt preparado")
         if self.candidates_by_text_id is not None:
@@ -74,11 +74,11 @@ class AnnotationEngine:
     ) -> dict:
         try:
 
-            # NOTA: a chave de cache NÃO inclui as candidatas da Fase 1. Como o
-            # cache está desligado neste fluxo, não há colisão. Se o cache for
-            # reativado junto com o filtro de classes, incluir aqui uma
-            # assinatura das candidatas (ex.: {"rep": rep, "cand": sorted(...)})
-            # para não reusar a resposta do baseline (todas as classes).
+            # NOTE: the cache key does NOT include the Phase 1 candidates. Since the
+            # cache is off in this flow, there is no collision. If the cache is
+            # re-enabled together with the class filter, include here a
+            # signature of the candidates (e.g. {"rep": rep, "cand": sorted(...)})
+            # so the baseline response (all classes) is not reused.
             cache_key = self.cache_manager.get_key(model, text, {"rep": rep})
 
             if use_cache:
@@ -106,9 +106,9 @@ class AnnotationEngine:
                 f"Erro em {model} rep {rep+1}: {str(e)}",
                 exc_info=True
             )
-            # Degrada para rótulo inválido (-1) em vez de quebrar o run inteiro.
-            # Os chamadores esperam um dict {"label", "confidence"}; retornar a
-            # string "ERROR" fazia `a["label"]` estourar e derrubava o experimento.
+            # Degrades to an invalid label (-1) instead of breaking the whole run.
+            # Callers expect a dict {"label", "confidence"}; returning the
+            # string "ERROR" made `a["label"]` blow up and killed the experiment.
             return {"label": -1, "confidence": None}
     
     async def annotate(
@@ -121,25 +121,25 @@ class AnnotationEngine:
         rep_strategy: ExecutionStrategy = ExecutionStrategy.SEQUENTIAL
     ) -> List[str]:
         """
-        Anota um texto com múltiplas repetições
+        Annotates a text with multiple repetitions
         
         Args:
-            text: Texto para anotar
-            model: Nome do modelo
-            llm: Instância da LLM
-            num_repetitions: Número de repetições
-            prompt_template: Template do prompt
-            examples: Exemplos para few-shot
-            use_cache: Se True, usa cache
+            text: Text to annotate
+            model: Model name
+            llm: LLM instance
+            num_repetitions: Number of repetitions
+            prompt_template: Prompt template
+            examples: Few-shot examples
+            use_cache: If True, uses the cache
             
         Returns:
-            Lista de classificações
+            List of classifications
         """
         classifications = []
 
-        # Resolve as candidatas da Fase 1 (ou None = baseline) e o template do
-        # texto. Todas as repetições deste texto compartilham ambos (as
-        # candidatas não mudam entre repetições).
+        # Resolves the Phase 1 candidates (or None = baseline) and the text's
+        # template. All repetitions of this text share both (the
+        # candidates do not change between repetitions).
         candidate_indices = self._resolve_candidates(text)
         template = (
             self.template
@@ -147,7 +147,7 @@ class AnnotationEngine:
             else self._template_for_indices(candidate_indices)
         )
 
-        # Criar chain
+        # Create chain
         if isinstance(llm, dict) and llm.get("provider") == "ollama":
             chain = llm
         else:
@@ -157,7 +157,7 @@ class AnnotationEngine:
             )
 
         # ===============================
-        # 🔁 SEQUENCIAL
+        # 🔁 SEQUENTIAL
         # ===============================
         if rep_strategy == ExecutionStrategy.SEQUENTIAL:
             for rep in range(num_repetitions):
@@ -168,7 +168,7 @@ class AnnotationEngine:
             return classifications
 
         # ===============================
-        # 🚀 PARALELO
+        # 🚀 PARALLEL
         # ===============================
         elif rep_strategy == ExecutionStrategy.PARALLEL:
             tasks = [
@@ -191,18 +191,18 @@ class AnnotationEngine:
         examples: Optional[List[Dict]] = None
     ) -> str:
         """
-        Prepara o template do prompt com TODAS as categorias do dataset (baseline).
+        Prepares the prompt template with ALL the dataset categories (baseline).
 
-        Também popula ``self._categories_indexed`` (dict canônico ``{idx: label}``),
-        reutilizado por ``_template_for_indices`` para renderizar subconjuntos de
-        classes por-texto na Fase 2.
+        Also fills ``self._categories_indexed`` (canonical dict ``{idx: label}``),
+        reused by ``_template_for_indices`` to render per-text class
+        subsets in Phase 2.
 
         Args:
-            prompt_template: Template base
-            examples: Exemplos para few-shot
+            prompt_template: Base template
+            examples: Few-shot examples
 
         Returns:
-            Template formatado (com ``{text}`` ainda como placeholder)
+            Formatted template (with ``{text}`` still as a placeholder)
         """
         self._categories_indexed = self._get_categories_indexed()
         description = DATASETS.get(self.dataset_name, {}).get("prompt", "Text")
@@ -220,7 +220,7 @@ class AnnotationEngine:
         return prompt_template.format(**format_kwargs)
 
     def _render_examples(self, examples: Optional[List[Dict]]) -> str:
-        """Renderiza os exemplos do few-shot com o código da classe — o formato pedido na resposta"""
+        """Renders the few-shot examples with the class code — the format requested in the answer"""
         if not examples:
             raise ValueError(
                 "prompt_type='few_shot' exige 'annotation.few_shot_examples' no experimento "
@@ -247,9 +247,9 @@ class AnnotationEngine:
 
     def _get_categories_indexed(self) -> Dict[str, str]:
         """
-        Retorna o dict canônico ``{idx: label}`` do dataset, com a mesma
-        precedência usada historicamente: primeiro ``LABEL_MEANINGS``; senão,
-        enumera a lista de categorias do processor.
+        Returns the dataset's canonical dict ``{idx: label}``, with the same
+        precedence used historically: first ``LABEL_MEANINGS``; otherwise,
+        enumerates the processor's category list.
         """
         if self.dataset_name in LABEL_MEANINGS:
             return LABEL_MEANINGS[self.dataset_name]
@@ -263,29 +263,29 @@ class AnnotationEngine:
 
     def _render_categories_str(self, indices: Optional[List[int]] = None) -> str:
         """
-        Renderiza o bloco ``{categories}`` como linhas ``- idx: label``.
+        Renders the ``{categories}`` block as ``- idx: label`` lines.
 
         Args:
-            indices: Se None, renderiza TODAS as classes (baseline). Se fornecido,
-                renderiza apenas esse subconjunto de índices canônicos, ordenado
-                por índice ascendente — ordem neutra que preserva os índices
-                originais e NÃO revela o ranking do classificador da Fase 1.
+            indices: If None, renders ALL classes (baseline). If given,
+                renders only that subset of canonical indices, sorted
+                by ascending index — a neutral order that keeps the original
+                indices and does NOT reveal the Phase 1 classifier's ranking.
         """
         items = list(self._categories_indexed.items())
 
         if indices is not None:
             wanted = {str(i) for i in indices}
             items = [(idx, label) for idx, label in items if idx in wanted]
-            items.sort(key=lambda kv: int(kv[0]))  # ordem canônica ascendente (neutra)
+            items.sort(key=lambda kv: int(kv[0]))  # ascending canonical order (neutral)
 
         return "\n".join([f"- {idx}: {label}" for idx, label in items])
 
     def _template_for_indices(self, indices: List[int]) -> str:
         """
-        Monta um template por-texto apresentando apenas as classes ``indices``.
+        Builds a per-text template showing only the ``indices`` classes.
 
-        Mantém o mesmo estilo de prompt e as mesmas descrições de classe do
-        baseline — a única diferença é o tamanho da lista de categorias.
+        Keeps the same prompt style and the same class descriptions as the
+        baseline — the only difference is the size of the category list.
         """
         if self._prompt_template == FEW_SHOT_PROMPT:
             raise ValueError(
@@ -304,9 +304,9 @@ class AnnotationEngine:
 
     def _resolve_candidates(self, text: str) -> Optional[List[int]]:
         """
-        Retorna as classes candidatas da Fase 1 para um texto, ou None quando o
-        filtro está desligado ou o texto não tem candidatas mapeadas (fallback
-        para todas as classes).
+        Returns the Phase 1 candidate classes for a text, or None when the
+        filter is off or the text has no mapped candidates (falls back
+        to all classes).
         """
         if self.candidates_by_text_id is None:
             return None
@@ -324,8 +324,8 @@ class AnnotationEngine:
 
     def _resolve_template(self, text: str) -> str:
         """
-        Escolhe o template para um texto: o completo (baseline) ou um reduzido
-        às candidatas da Fase 1, quando ``candidates_by_text_id`` está ativo.
+        Picks the template for a text: the full one (baseline) or one reduced
+        to the Phase 1 candidates, when ``candidates_by_text_id`` is active.
         """
         indices = self._resolve_candidates(text)
         if indices is None:
@@ -334,23 +334,23 @@ class AnnotationEngine:
     
     def _invoke_chain(self, chain: any, text: str) -> str:
         """
-        Invoca chain e retorna resposta
+        Invokes the chain and returns the response
         
         Args:
-            chain: Chain configurada
-            text: Texto para anotar
+            chain: Configured chain
+            text: Text to annotate
             
         Returns:
-            Resposta da LLM
+            LLM response
         """
         return chain.invoke({"text": text})
     
     async def _ainvoke_chain(self, chain: any, text: str, template: Optional[str] = None) -> dict:
-        # Template por-texto (Fase 2) quando fornecido; senão o completo (baseline).
+        # Per-text template (Phase 2) when given; otherwise the full one (baseline).
         template = template if template is not None else self.template
 
         # -----------------------------
-        # OLLAMA VIA API (httpx direto)
+        # OLLAMA VIA API (direct httpx)
         # -----------------------------
         if isinstance(chain, dict) and chain.get("provider") == "ollama":
 

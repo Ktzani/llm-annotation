@@ -1,5 +1,5 @@
 """
-Consensus File Manager - Recebe e valida o dataset_consenso.csv enviado pela interface
+Consensus File Manager - Receives and validates the dataset_consenso.csv sent through the interface
 """
 import hashlib
 import io
@@ -13,16 +13,16 @@ from src.systems.human_validation_system.sampling.agreement_grouper import Agree
 
 
 class InvalidConsensusError(ValueError):
-    """Arquivo enviado não é um dataset de consenso utilizável."""
+    """Uploaded file is not a usable consensus dataset."""
 
 
 class ConsensusFileManager:
     """
-    Guarda o CSV de consenso de cada experimento no servidor.
+    Stores the consensus CSV of each experiment on the server.
 
-    Responsabilidades:
-    - Validar o arquivo (colunas obrigatórias e as 3 colunas de rótulo das LLMs)
-    - Gravar de forma atômica em `<results>/<dataset>/<date>/consensus/dataset_consenso.csv`
+    Responsibilities:
+    - Validate the file (required columns and the 3 LLM label columns)
+    - Write atomically to `<results>/<dataset>/<date>/consensus/dataset_consenso.csv`
     """
 
     FILE_NAME = "dataset_consenso.csv"
@@ -60,7 +60,7 @@ class ConsensusFileManager:
         return df
 
     def save(self, dataset: str, date: str, content: bytes) -> Dict:
-        """Valida e grava (arquivo temporário + replace); retorna linhas e sha256."""
+        """Validates and writes (temporary file + replace); returns rows and sha256."""
         df = self.validate(content)
         target = self.path(dataset, date)
         target.parent.mkdir(parents=True, exist_ok=True)

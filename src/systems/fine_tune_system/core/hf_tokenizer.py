@@ -12,11 +12,11 @@ class HFTokenizer(Tokenizer):
         self.max_length = max_length
 
     def encode(self, dataset: Dataset) -> Dataset:
-        # 1. Garantir labels
+        # 1. Ensure labels
         if "label" in dataset.column_names:
             dataset = dataset.rename_column("label", "labels")
 
-        # 2. Tokenizar
+        # 2. Tokenize
         def tokenize_fn(batch):
             return self.tokenizer(
                 batch["text"],
@@ -27,11 +27,11 @@ class HFTokenizer(Tokenizer):
 
         dataset = dataset.map(tokenize_fn, batched=True)
 
-        # 3. Remover texto cru
+        # 3. Drop the raw text
         if "text" in dataset.column_names:
             dataset = dataset.remove_columns(["text"])
 
-        # 4. Setar formato corretamente
+        # 4. Set the format correctly
         dataset.set_format(
             type="torch",
             columns=["input_ids", "attention_mask", "labels"]

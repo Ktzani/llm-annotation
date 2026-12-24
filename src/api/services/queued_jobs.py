@@ -1,5 +1,5 @@
 """
-Queued Jobs - Operações da API sobre os jobs que passam pela fila (anotação e fine-tuning)
+Queued Jobs - API operations on the jobs that go through the queue (annotation and fine-tuning)
 """
 
 from datetime import datetime
@@ -15,7 +15,7 @@ from src.api.core.state import ACTIVE_STATUSES
 
 class QueuedJobs:
     """
-    Cria, consulta, cancela e remove os jobs de um tipo; quem os executa é o worker
+    Creates, queries, cancels and removes the jobs of one type; the worker is the one that runs them
     """
 
     def __init__(self, kind: str, store: JobStore, queue: JobQueue):
@@ -24,7 +24,7 @@ class QueuedJobs:
         self._queue = queue
 
     def enqueue(self, job_id: str, status: BaseModel, request: BaseModel, label: str) -> BaseModel:
-        """Grava o status (queued) antes de enfileirar, para o worker nunca pegar um job sem status"""
+        """Writes the status (queued) before enqueuing, so the worker never picks up a job without status"""
         self._store.create(status)
         self._queue.push(self._kind, job_id, request, label)
         return self.get(job_id)
@@ -39,7 +39,7 @@ class QueuedJobs:
         return [self.get(self._id(job)) for job in self._store.list()]
 
     def cancel(self, job_id: str) -> str:
-        """Na fila: sai dela na hora. Em execução: o worker interrompe o job em até ~2 s"""
+        """Queued: leaves the queue right away. Running: the worker stops the job within ~2 s"""
         if self.get(job_id).status not in ACTIVE_STATUSES:
             raise HTTPException(status_code=400, detail="Job não está na fila nem em execução")
 
@@ -61,7 +61,7 @@ class QueuedJobs:
         return getattr(job, "annotation_id", None) or job.job_id
 
     def _with_position(self, job_id: str, job: BaseModel) -> BaseModel:
-        """Mensagem de quem está na fila: posição atual e aviso se o worker estiver parado"""
+        """Message for a queued job: current position and a warning if the worker is stopped"""
         if job.status != "queued":
             return job
         queued = self._queue.queued()

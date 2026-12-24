@@ -1,5 +1,5 @@
 """
-Consolidated Workbook - Planilha Excel cumulativa da validação humana (uma por dataset)
+Consolidated Workbook - Cumulative Excel spreadsheet of the human validation (one per dataset)
 """
 from pathlib import Path
 
@@ -11,13 +11,13 @@ from src.config.human_validation import PRIMARY_METRIC
 
 class ConsolidatedWorkbookWriter:
     """
-    Reescreve a planilha consolidada a cada fechamento de rodada.
+    Rewrites the consolidated spreadsheet at every round closing.
 
-    É sempre regerada a partir das fontes cumulativas (banco com todas as
-    respostas, estimativa até a última rodada e histórico), então nenhuma rodada
-    anterior se perde.
+    It is always regenerated from the cumulative sources (database with all
+    answers, estimate up to the last round and history), so no earlier
+    round is lost.
 
-    Abas: respostas_individuais, consolidado_documentos, resumo, historico.
+    Sheets: respostas_individuais, consolidado_documentos, resumo, historico.
     """
 
     SHEETS = ("respostas_individuais", "consolidado_documentos", "resumo", "historico")
@@ -27,7 +27,7 @@ class ConsolidatedWorkbookWriter:
         logger.debug("ConsolidatedWorkbookWriter inicializado")
 
     def history_by_round(self, history: pd.DataFrame) -> pd.DataFrame:
-        """Histórico longo (rodada x grupo x métrica) -> uma linha por rodada."""
+        """Long history (round x group x metric) -> one row per round."""
         rows = []
         for rodada, by_round in history.groupby("rodadas"):
             row = {"rodada": int(rodada), "calculado_em": by_round["calculado_em"].max()}

@@ -1,8 +1,8 @@
 """
-Fábrica de seletores de instâncias.
+Factory of instance selectors.
 
-Espelha o ``get_selector`` do repositório bio-is. Novos métodos (CNN, ENN,
-DROP3, e2sc, ...) podem ser registrados aqui sem alterar o restante do pipeline.
+Mirrors ``get_selector`` from the bio-is repository. New methods (CNN, ENN,
+DROP3, e2sc, ...) can be registered here without changing the rest of the pipeline.
 """
 from src.config.instance_selection import INSTANCE_SELECTION_STRATEGIES, RANDOM_STATE
 from src.systems.instance_selection_system.selection.biois import BIOIS
@@ -10,16 +10,16 @@ from src.systems.instance_selection_system.selection.biois import BIOIS
 
 def get_selector(method: str, random_state: int = RANDOM_STATE, **overrides):
     """
-    Retorna um seletor de instâncias configurado.
+    Returns a configured instance selector.
 
     Parameters
     ----------
     method : str
-        Nome do método (ex.: ``"bio-is"``).
+        Method name (e.g. ``"bio-is"``).
     random_state : int
-        Semente para reprodutibilidade.
+        Seed for reproducibility.
     **overrides
-        Sobrescreve hiperparâmetros padrão do método (ex.: ``beta=0.3``).
+        Overrides the method's default hyperparameters (e.g. ``beta=0.3``).
     """
     if method not in INSTANCE_SELECTION_STRATEGIES:
         raise ValueError(

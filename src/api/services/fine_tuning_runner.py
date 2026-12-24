@@ -11,8 +11,8 @@ from src.systems.fine_tune_system.pipeline import FineTuningConfig, FineTuningPi
 
 
 def run_fine_tuning_job(report: Callable[..., None], config: FineTuningRequest) -> dict:
-    """Executa o fine-tuning no processo separado; report envia o progresso para a API"""
-    # A API passa o request já validado (forma em memória do FineTuningConfig).
+    """Runs the fine-tuning in the separate process; report sends the progress to the API"""
+    # The API passes the already validated request (in-memory form of FineTuningConfig).
     ft_config = FineTuningConfig(experiment_config=config)
     pipeline = FineTuningPipeline(ft_config)
     report(run_name=pipeline.fine_tune_output_dir.name, output_dir=str(pipeline.fine_tune_output_dir))
@@ -24,7 +24,7 @@ async def run_fine_tuning_background(
     job_id: str,
     config: FineTuningRequest,
 ) -> None:
-    # Processo separado: o treino não trava o worker e o cancelamento mata o processo (libera a GPU)
+    # Separate process: training does not block the worker and cancellation kills the process (frees the GPU)
     update = lambda **fields: fine_tuning_jobs.update(job_id, **fields)
     process = JobProcess(run_fine_tuning_job, config)
     run_info: dict = {}

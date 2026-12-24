@@ -1,17 +1,17 @@
 #!/bin/bash
 # =============================================================
-# scripts/runpod_auto_stop.sh — para o pod (Stop, não Terminate) quando a fila esvaziar
+# scripts/runpod_auto_stop.sh — stops the pod (Stop, not Terminate) when the queue empties
 #
-# Para só quando a API responde e não há job rodando nem na fila (GET /queue/ → "active":0).
-# API ou Redis fora do ar: espera e não para (nunca derruba um treino por engano).
+# Stops only when the API responds and no job is running or queued (GET /queue/ → "active":0).
+# API or Redis down: waits and does not stop (never kills a training run by mistake).
 #
-# Uso (no pod, depois de enfileirar os jobs):
+# Usage (on the pod, after enqueuing the jobs):
 #   tmux new-session -d -s watch "bash /workspace/llm-annotation/scripts/runpod_auto_stop.sh 2>&1 | tee -a /workspace/auto_stop_$RUNPOD_POD_ID.log; exec bash"
-#   API=localhost:8000  INTERVALO=300  (opcionais)
+#   API=localhost:8000  INTERVALO=300  (optional)
 # =============================================================
 
-# Tudo dentro de main: o bash lê a função inteira antes de rodar, então um git pull
-# que altere este arquivo não quebra o vigia em execução
+# Everything inside main: bash reads the whole function before running it, so a git pull
+# that changes this file does not break the running watcher
 main() {
     local api="${API:-localhost:8000}" intervalo="${INTERVALO:-300}" fila ativos
 

@@ -1,5 +1,5 @@
 """
-Run Versioner - Versiona as execuções da anotação em 2 fases de um dataset
+Run Versioner - Versions the two-phase annotation runs of a dataset
 """
 
 import json
@@ -11,8 +11,8 @@ from loguru import logger
 
 class TwoPhaseRunVersioner:
     """
-    Versiona as execuções da anotação em 2 fases em <results>/<dataset>/two_phase/<data>/
-    Responsabilidades: criar ou retomar a pasta da execução, salvar a config e isolar o checkpoint
+    Versions the two-phase annotation runs in <results>/<dataset>/two_phase/<date>/
+    Responsibilities: create or resume the run folder, save the config and isolate the checkpoint
     """
 
     RUNS_DIR = "two_phase"
@@ -23,13 +23,13 @@ class TwoPhaseRunVersioner:
         self.runs_dir = Path(dataset_dir) / self.RUNS_DIR
 
     def get_run_dir(self, resume_from: Optional[str] = None) -> Path:
-        """Execução nova (do zero) ou, com resume_from, a execução existente a retomar"""
+        """New run (from scratch) or, with resume_from, the existing run to resume"""
         if resume_from:
             return self.resume_run_dir(resume_from)
         return self.create_run_dir()
 
     def create_run_dir(self) -> Path:
-        """Cria a pasta <data> da execução (nunca reutiliza uma existente)"""
+        """Creates the run's <date> folder (never reuses an existing one)"""
         stamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         run_dir = self.runs_dir / stamp
 
@@ -44,7 +44,7 @@ class TwoPhaseRunVersioner:
                 run_dir = self.runs_dir / f"{stamp}_{suffix}"
 
     def resume_run_dir(self, run_name: str) -> Path:
-        """Pasta de uma execução existente, para retomar do seu checkpoint"""
+        """Folder of an existing run, to resume from its checkpoint"""
         run_dir = self.runs_dir / run_name
         if not run_dir.is_dir():
             raise FileNotFoundError(f"Execução 2 fases não encontrada para retomar: {run_dir}")
@@ -52,7 +52,7 @@ class TwoPhaseRunVersioner:
         return run_dir
 
     def save_config(self, run_dir: Path, config: Dict[str, Any]) -> Path:
-        """Salva a config da execução; ao retomar, mantém a original e avisa se mudou"""
+        """Saves the run config; on resume, keeps the original and warns if it changed"""
         config_path = Path(run_dir) / self.CONFIG_FILE
         if config_path.exists():
             with open(config_path, encoding="utf-8") as f:
@@ -69,11 +69,11 @@ class TwoPhaseRunVersioner:
         return config_path
 
     def checkpoint_dir(self, run_dir: Path) -> Path:
-        """Checkpoint dentro da execução: execução nova começa do zero"""
+        """Checkpoint inside the run: a new run starts from scratch"""
         return Path(run_dir) / self.CHECKPOINTS_DIR
 
     @staticmethod
     def _without_resume(config: Dict[str, Any]) -> Dict[str, Any]:
-        """Config sem o resume_from (que muda justamente ao retomar)"""
+        """Config without resume_from (which changes precisely on resume)"""
         class_filter = {k: v for k, v in config.get("class_filter", {}).items() if k != "resume_from"}
         return {**config, "class_filter": class_filter}

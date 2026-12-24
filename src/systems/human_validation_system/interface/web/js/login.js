@@ -1,4 +1,4 @@
-// Tela de login: avaliadores vão para /avaliar, administrador para /admin.
+// Login screen: evaluators go to /avaliar, the administrator to /admin.
 const ROUTES = { avaliador: "/avaliar", admin: "/admin" };
 
 async function initLogin() {

@@ -1,21 +1,21 @@
 """
-Roda o CONSENSO (resolved_annotation, combinando os modelos) para um run de 2 fases.
+Runs the CONSENSUS (resolved_annotation, combining the models) for a 2-phase run.
 
-Aplica o `ConsensusPipeline` existente em:
-  1. cada `fold_*/filtered/annotations.csv` do run de 2 fases, e
-  2. o diretório de baseline correspondente (o consenso do baseline completo).
+Applies the existing `ConsensusPipeline` to:
+  1. each `fold_*/filtered/annotations.csv` of the 2-phase run, and
+  2. the matching baseline directory (the consensus of the full baseline).
 
-O `ConsensusPipeline` espera as anotações em `<results_dir>/<dataset_name>/<date>/
-annotations.csv` e escreve `consensus/dataset_consenso.csv` (com `resolved_annotation`)
-lá dentro. Mapeamos os componentes de caminho para reusá-lo sem alterar nada:
+`ConsensusPipeline` expects the annotations at `<results_dir>/<dataset_name>/<date>/
+annotations.csv` and writes `consensus/dataset_consenso.csv` (with `resolved_annotation`)
+in there. The path components are mapped so it can be reused without any change:
 
   fold : results_dir=<run_dir>, dataset_name="fold_N", date="filtered"
          → <run_dir>/fold_N/filtered/
   base : results_dir=<results_root>, dataset_name=<dataset>, date=<baseline_ts>
          → <results_root>/<dataset>/<baseline_ts>/
 
-Uso
----
+Usage
+-----
     python -m scripts.run_consensus_two_phase --datasets books
     python -m scripts.run_consensus_two_phase --datasets books --force
     python -m scripts.run_consensus_two_phase --datasets books --skip-baseline
@@ -37,7 +37,7 @@ from scripts.compare_filtered_vs_baseline import (
 
 
 def run_consensus(results_dir: Path, dataset_name: str, date: str, force: bool) -> bool:
-    """Roda o consenso num diretório <results_dir>/<dataset_name>/<date>. Idempotente."""
+    """Runs the consensus in a <results_dir>/<dataset_name>/<date> directory. Idempotent."""
     target = Path(results_dir) / dataset_name / date
     consenso = ConsensusPipeline.dataset_path(target)
     if consenso.exists() and not force:
@@ -84,20 +84,20 @@ def main():
         print(f"\n=== {ds_dir.name} ===")
         print(f"  run 2 fases: {run_dir}")
 
-        # 1) Consenso por fold (filtered)
+        # 1) Consensus per fold (filtered)
         folds = sorted(run_dir.glob("fold_*/filtered/annotations.csv"))
         for f in folds:
             fold_name = f.parts[-3]  # fold_N
             run_consensus(run_dir, fold_name, "filtered", args.force)
 
-        # 2) Consenso do baseline
+        # 2) Baseline consensus
         if not args.skip_baseline:
             baseline_dir = Path(args.baseline) if args.baseline else latest_baseline_dir(ds_dir)
             if baseline_dir is None:
                 print(f"  [aviso] sem baseline com annotations.csv — pulando consenso do baseline.")
             else:
                 print(f"  baseline: {baseline_dir}")
-                # baseline_dir == <root>/<dataset>/<date> → results_dir é a raiz.
+                # baseline_dir == <root>/<dataset>/<date> → results_dir is the root.
                 run_consensus(root, ds_dir.name, baseline_dir.name, args.force)
 
     print("\n[OK] Consenso concluído.")

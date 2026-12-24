@@ -1,12 +1,12 @@
 # =============================================================
-# docker/docker-compose.validacao.yml — interface web da validação humana
+# docker/docker-compose.validacao.yml — human validation web interface
 #
-# Subir:   docker compose -f docker/docker-compose.validacao.yml up -d --build
+# Start:   docker compose -f docker/docker-compose.validacao.yml up -d --build
 # Logs:    docker compose -f docker/docker-compose.validacao.yml logs -f
 #
-# Configuração em ../.env (ver .env-example): HV_ADMIN_CODE, HV_EVALUATOR_<LOGIN>_CODE (e _NAME),
-# HV_EXPERIMENT_BOOKS, HV_EXPERIMENT_DBLP e HV_RESULTS_DIR=/app/data/results.
-# O SQLite (validacao_humana.db) e os resultados ficam em ../data (volume persistente).
+# Configuration in ../.env (see .env-example): HV_ADMIN_CODE, HV_EVALUATOR_<LOGIN>_CODE (and _NAME),
+# HV_EXPERIMENT_BOOKS, HV_EXPERIMENT_DBLP and HV_RESULTS_DIR=/app/data/results.
+# The SQLite (validacao_humana.db) and the results live in ../data (persistent volume).
 # =============================================================
 name: validacao-humana
 

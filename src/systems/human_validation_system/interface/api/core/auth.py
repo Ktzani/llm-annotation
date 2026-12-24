@@ -1,5 +1,5 @@
 """
-Auth - Login por nome + código de acesso e dependências de papel (avaliador/admin)
+Auth - Login by name + access code and role dependencies (evaluator/admin)
 """
 import secrets
 from typing import Tuple
@@ -14,7 +14,7 @@ ADMIN_ROLE = "admin"
 
 
 def check_credentials(settings: InterfaceSettings, user: str, code: str) -> str:
-    """Papel do usuário se o código confere; erro 401 caso contrário."""
+    """User role if the code matches; error 401 otherwise."""
     if user == ADMIN_USER:
         expected, role = settings.admin_code, ADMIN_ROLE
     elif user in settings.evaluator_codes:

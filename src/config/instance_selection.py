@@ -1,16 +1,16 @@
 """
-Configuração da filtragem por Seleção de Instâncias (Instance Selection).
+Configuration of the Instance Selection filtering.
 
-Implementa o framework biO-IS (Noise-Oriented and Redundancy-Aware Instance
-Selection), de Cunha et al., adaptado para filtrar os dados anotados pelas LLMs
-(coluna de consenso agregado `resolved_annotation`) antes do fine-tuning.
+Implements the biO-IS framework (Noise-Oriented and Redundancy-Aware Instance
+Selection), by Cunha et al., adapted to filter the data annotated by the LLMs
+(aggregated consensus column `resolved_annotation`) before fine-tuning.
 
-Referência:
-    Repositório: https://github.com/waashk/bio-is
+Reference:
+    Repository: https://github.com/waashk/bio-is
 """
 
 # -----------------------------------------------------------------------------
-# Hiperparâmetros por método de seleção de instâncias
+# Hyperparameters per instance selection method
 # -----------------------------------------------------------------------------
 INSTANCE_SELECTION_STRATEGIES = {
     "bio-is": {
@@ -19,21 +19,21 @@ INSTANCE_SELECTION_STRATEGIES = {
             "classificador fraco calibrado (Regressão Logística) e instâncias "
             "ruidosas (theta) via critério de entropia das probabilidades."
         ),
-        # Taxa de remoção de redundância (fração do total de instâncias rotuladas).
+        # Redundancy removal rate (fraction of all labeled instances).
         "beta": 0.25,
-        # Taxa de remoção de ruído (fração das instâncias que o classificador
-        # fraco classifica ERRADO).
+        # Noise removal rate (fraction of the instances that the weak classifier
+        # classifies WRONG).
         "theta": 0.50,
     },
 }
 
-# Método padrão (corresponde a `biois.BIOIS(beta=0.25, theta=0.50)` do repo).
+# Default method (matches `biois.BIOIS(beta=0.25, theta=0.50)` in the repo).
 DEFAULT_IS_METHOD = "bio-is"
 
 # -----------------------------------------------------------------------------
-# Pré-processamento textual (TF-IDF) — espelha o pré-processamento do bio-is:
-# remoção de stopwords (lista padrão do scikit-learn) e descarte de termos que
-# aparecem em menos de `min_df` documentos.
+# Text preprocessing (TF-IDF) — mirrors the bio-is preprocessing:
+# stopword removal (scikit-learn default list) and dropping of terms that
+# appear in fewer than `min_df` documents.
 # -----------------------------------------------------------------------------
 TFIDF_CONFIG = {
     "stop_words": "english",
@@ -43,14 +43,14 @@ TFIDF_CONFIG = {
 }
 
 # -----------------------------------------------------------------------------
-# Colunas esperadas no dataset anotado (genéricas para todo o framework)
+# Expected columns in the annotated dataset (generic for the whole framework)
 # -----------------------------------------------------------------------------
 TEXT_COLUMN = "text"
 LABEL_COLUMN = "resolved_annotation"
 ID_COLUMN = "text_id"
 
-# Rótulo considerado inválido (LLM respondeu fora das categorias configuradas).
+# Label considered invalid (LLM answered outside the configured categories).
 INVALID_LABEL = -1
 
-# Semente para reprodutibilidade (o biO-IS é estocástico).
+# Seed for reproducibility (biO-IS is stochastic).
 RANDOM_STATE = 42

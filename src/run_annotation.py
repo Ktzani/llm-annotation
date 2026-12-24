@@ -16,8 +16,8 @@ from src.systems.llm_annotation_system.pipeline_binary import BinaryAnnotationPi
 
 
 async def main():
-    mode = "multiclass" # "multiclass" (uma classe por texto) ou "binary" (sim/não por classe, experimentos em experiments/binary_annotation/)
-    run_type = "single_text" # "single_text" para rodar um texto específico, "dataset" para rodar tudo
+    mode = "multiclass" # "multiclass" (one class per text) or "binary" (yes/no per class, experiments in experiments/binary_annotation/)
+    run_type = "single_text" # "single_text" to run a specific text, "dataset" to run everything
     experiment = "local_experiment"
     experiments_dir = "binary_annotation" if mode == "binary" else "annotation"
     config_path = Path("src/api/experiments") / experiments_dir / f"{experiment}.json"
@@ -35,7 +35,7 @@ async def main():
     )
 
     pipeline = AnnotationPipeline(config)
-    await pipeline.run(run_type=run_type, single_index=0)  # run_type="single" para debug de um texto específico
+    await pipeline.run(run_type=run_type, single_index=0)  # run_type="single" to debug a specific text
 
 if __name__ == "__main__":
     asyncio.run(main())

@@ -1,4 +1,4 @@
-"""Diagnóstico do mismatch de text_id entre CSV anotado e parquet do HF."""
+"""Diagnoses the text_id mismatch between the annotated CSV and the HF parquet."""
 import hashlib
 from pathlib import Path
 
@@ -31,7 +31,7 @@ def main():
 
     print(f"CSV linhas: {len(df_csv)}, HF linhas: {len(df_hf)}")
 
-    # Analise 1: todos os textos do CSV terminam com \n?
+    # Analysis 1: do all CSV texts end with \n?
     ends_newline = df_csv["text"].str.endswith("\n", na=False).sum()
     print(f"CSV textos terminando com \\n: {ends_newline}/{len(df_csv)}")
     starts_newline = df_csv["text"].str.startswith("\n", na=False).sum()
@@ -40,7 +40,7 @@ def main():
     ends_newline_hf = df_hf["text"].str.endswith("\n", na=False).sum()
     print(f"HF  textos terminando com \\n: {ends_newline_hf}/{len(df_hf)}")
 
-    # Analise 2: se tirar strip do CSV, quantos batem com HF?
+    # Analysis 2: after strip() on the CSV, how many match HF?
     df_csv["_text_stripped"] = df_csv["text"].str.strip()
     df_csv["_hash_stripped"] = df_csv["_text_stripped"].apply(md5)
     df_hf["_hash"] = df_hf["text"].apply(md5)
@@ -51,7 +51,7 @@ def main():
         f"({100*len(inter)/len(df_hf):.2f}% do HF)"
     )
 
-    # Analise 3: text_id armazenado == hash do text atual?
+    # Analysis 3: stored text_id == hash of the current text?
     df_csv["_hash_stored"] = df_csv["text"].apply(md5)
     match_stored = (df_csv["_hash_stored"] == df_csv["text_id"]).sum()
     print(

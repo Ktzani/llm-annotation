@@ -7,7 +7,7 @@ from src.systems.llm_annotation_system.core.model_variants import AlternativePar
 
 class AnnotationConfig(BaseModel):
     """
-    Configuração do processo de anotação com LLMs.
+    Configuration of the LLM annotation process.
     """
 
     num_repetitions_per_llm: int = Field(
@@ -31,7 +31,7 @@ class AnnotationConfig(BaseModel):
     @field_validator("use_alternative_params")
     @classmethod
     def _validate_variant_names(cls, value: AlternativeParamsSelection) -> AlternativeParamsSelection:
-        """Valida o formato das variações ("base"/"altN")"""
+        """Validates the format of the variations ("base"/"altN")"""
         if isinstance(value, bool):
             return value
         if isinstance(value, dict):
@@ -80,7 +80,7 @@ class AnnotationConfig(BaseModel):
     @field_validator("few_shot_examples")
     @classmethod
     def _validate_examples(cls, value):
-        """Cada exemplo precisa de 'text' e 'category'"""
+        """Each example needs 'text' and 'category'"""
         for i, example in enumerate(value or []):
             faltando = {"text", "category"} - set(example)
             if faltando:

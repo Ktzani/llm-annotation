@@ -7,13 +7,13 @@ def compute_bbs(df, conf_col, label_col, gt_col="ground_truth", n_bins=10, seed=
 
     df = df[[conf_col, label_col, gt_col]].dropna().copy()
 
-    # Confiança máxima (ĉ)
+    # Maximum confidence (ĉ)
     df["conf"] = df[conf_col]
 
-    # Correção (1 ou 0)
+    # Correctness (1 or 0)
     df["correct"] = (df[label_col] == df[gt_col]).astype(int)
 
-    # Criar bins
+    # Create bins
     bins = np.linspace(0, 1, n_bins + 1)
     df["bin"] = pd.cut(df["conf"], bins=bins, labels=False, include_lowest=True)
 

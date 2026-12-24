@@ -1,9 +1,9 @@
 """
-Interface base do filtro de classes (Fase 1).
+Base interface of the class filter (Phase 1).
 
-Qualquer classificador plugável implementa este contrato. A implementação padrão
-é `LogisticRegressionClassFilter`; novos métodos (SVM, embeddings, etc.) podem
-ser registrados na factory sem alterar o restante do pipeline.
+Any pluggable classifier implements this contract. The default implementation
+is `LogisticRegressionClassFilter`; new methods (SVM, embeddings, etc.) can be
+registered in the factory without changing the rest of the pipeline.
 """
 from abc import ABC, abstractmethod
 from typing import List
@@ -13,41 +13,41 @@ import numpy as np
 
 class ClassFilterBase(ABC):
     """
-    Contrato mínimo de um filtro de classes.
+    Minimal contract of a class filter.
 
-    Convenções:
-    - `fit` deve ser chamado APENAS com os dados de treino (fit part). Nunca com
-      o pedaço held-out que será previsto — isso vazaria o experimento.
-    - `classes_` é a lista de rótulos canônicos (ints) vistos no treino, na mesma
-      ordem das colunas de `predict_proba`.
+    Conventions:
+    - `fit` must be called ONLY with the training data (fit part). Never with
+      the held-out chunk that will be predicted — that would leak the experiment.
+    - `classes_` is the list of canonical labels (ints) seen in training, in the
+      same order as the columns of `predict_proba`.
     """
 
     @abstractmethod
     def fit(self, texts: List[str], labels: List[int]) -> "ClassFilterBase":
-        """Treina o vetorizador + classificador nos dados de treino."""
+        """Trains the vectorizer + classifier on the training data."""
         raise NotImplementedError
 
     @abstractmethod
     def predict_proba(self, texts: List[str]) -> np.ndarray:
         """
-        Retorna a matriz de probabilidades (n_texts x n_classes), com as colunas
-        alinhadas a `self.classes_`.
+        Returns the probability matrix (n_texts x n_classes), with the columns
+        aligned to `self.classes_`.
         """
         raise NotImplementedError
 
     @property
     @abstractmethod
     def classes_(self) -> List[int]:
-        """Rótulos canônicos (ints) na ordem das colunas de `predict_proba`."""
+        """Canonical labels (ints) in the order of the `predict_proba` columns."""
         raise NotImplementedError
 
     def topk(self, texts: List[str], k: int) -> List[List[int]]:
         """
-        Deriva as top-k classes candidatas por texto a partir de `predict_proba`.
+        Derives the top-k candidate classes per text from `predict_proba`.
 
-        As candidatas são devolvidas em ORDEM CANÔNICA ASCENDENTE (não em ordem
-        de probabilidade) — a apresentação ao LLM não deve revelar o ranking do
-        classificador. O corte top-k usa a probabilidade; a ordenação final, não.
+        Candidates are returned in ASCENDING CANONICAL ORDER (not in probability
+        order) — the presentation to the LLM must not reveal the classifier's
+        ranking. The top-k cut uses the probability; the final ordering does not.
         """
         proba = self.predict_proba(texts)
         classes = np.asarray(self.classes_)
@@ -55,8 +55,8 @@ class ClassFilterBase(ABC):
 
         candidates: List[List[int]] = []
         for row in proba:
-            # índices das k maiores probabilidades (desempate estável pela ordem)
+            # indices of the k highest probabilities (stable tie-break by order)
             top_idx = np.argsort(row)[::-1][:k_eff]
-            labels = sorted(int(classes[i]) for i in top_idx)  # ordem canônica
+            labels = sorted(int(classes[i]) for i in top_idx)  # canonical order
             candidates.append(labels)
         return candidates

@@ -1,4 +1,4 @@
-// Tela do administrador: progresso, abertura/fechamento de rodadas e resultados.
+// Administrator screen: progress, opening/closing of rounds and results.
 Session.require("admin");
 
 const GROUPS = {
@@ -13,12 +13,12 @@ const SITUATIONS = {
   unresolved_disagreement: "Discordância não resolvida",
   insufficient_information: "Informação insuficiente",
 };
-// Indicadores extras: não mudam o desfecho; "Maioria em terceira classe" não existe no grupo C
+// Extra indicators: they do not change the outcome; "Maioria em terceira classe" does not exist in group C
 const INDICATORS = {
   new_class_accepted: "Classe nova aceita",
   third_class_majority: "Maioria em terceira classe",
 };
-// Grupo B: para onde vai o apoio humano (≥ 2 de 3) entre a minoria das LLMs (= referência) e a maioria
+// Group B: where the human support (≥ 2 of 3) goes between the LLM minority (= reference) and the majority
 const SUPPORT_SPLIT = {
   support_reference_only: "Só a minoria (= referência)",
   support_llm_only: "Só a maioria das LLMs",
@@ -26,7 +26,7 @@ const SUPPORT_SPLIT = {
   support_neither: "Nenhuma das duas",
 };
 const PRIMARY = "acerto_referencia";
-// Métricas do painel agrupadas por tema (as parecidas ficam lado a lado)
+// Dashboard metrics grouped by theme (similar ones side by side)
 const METRIC_GROUPS = [
   ["Concordância com os rótulos", { acerto_referencia: "Humano = referência", acerto_llm: "Humano = LLMs" }],
   ["Desfechos (RQ4)", {
@@ -58,7 +58,7 @@ function duration(seconds) {
 const since = (iso) => duration((Date.now() - new Date(iso).getTime()) / 1000);
 const when = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 
-// Sem a métrica (resumo de rodada anterior à criação do desfecho): mostra "—"
+// Without the metric (round summary older than the outcome): shows "—"
 const pm = (m) => (m ? `${pct(m.theta)} ± ${pct(m.moe)}` : "—");
 const pct = (v) => (v === null || v === undefined || Number.isNaN(v) ? "—" : `${(100 * v).toFixed(1)}%`);
 const num = (v) => (v === null || v === undefined || Number.isNaN(v) ? "—" : v.toFixed(2));
@@ -104,7 +104,7 @@ function progressBlock(progress, names = {}) {
 function resultBlock(result) {
   const groups = Object.entries(result.grupos);
   const cut = result.kappa_corte;
-  // κ de um bloco de rodadas com o seu n (resumo antigo sem o bloco: "—")
+  // κ of a block of rounds with its n (old summary without the block: "—")
   const kappaCell = (k, n) => el("td", { class: "num" }, num(k), n ? el("small", { class: "muted" }, ` n=${n}`) : null);
   const headers = ["Grupo", "n", "Humano = referência (± MoE)", "MoE", "κ Fleiss",
     ...(cut ? [`κ rodadas 1–${cut - 1}`, `κ rodadas ${cut}+`] : []), "Acordo unânime", "Status"];
@@ -119,7 +119,7 @@ function resultBlock(result) {
       el("td", { class: r.status === "parar" ? "stop" : "go" }, r.status)))));
   const metricRow = ([key, label]) =>
     el("tr", {}, el("td", {}, label), ...groups.map(([, r]) => el("td", { class: "num" }, pm(r.metricas[key]))));
-  // Indicadores extras na mesma tabela dos desfechos (mesmas colunas), separados por uma linha de título
+  // Extra indicators in the same table as the outcomes (same columns), separated by a title row
   const situations = el("table", {},
     el("thead", {}, el("tr", {}, el("th", {}, "Desfecho"), ...groups.map(([g]) => el("th", { title: GROUPS[g] }, `Grupo ${g}`)))),
     el("tbody", {},
@@ -313,7 +313,7 @@ async function setupAutomation() {
   show(await api("GET", "/api/admin/automacao"));
 }
 
-// Popup de reinício: o mesmo para "Reiniciar tudo" e para um dataset específico
+// Reset popup: the same for "Reiniciar tudo" and for a specific dataset
 const RESET_ALL = {
   scope: "Atenção: esta ação apaga o progresso de todos os datasets.",
   word: "REINICIAR",

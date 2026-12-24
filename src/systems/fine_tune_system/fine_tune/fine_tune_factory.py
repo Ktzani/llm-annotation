@@ -36,10 +36,10 @@ class FineTunerFactory:
         fold: int = 0
     ):
 
-        # cópia independente para cada fold
+        # independent copy for each fold
         training_args = deepcopy(self.training_args)
 
-        # pasta específica
+        # fold-specific folder
         training_args.output_dir = str(
             Path(self.training_args.output_dir, self.model_name, f"fold_{fold}")
         )

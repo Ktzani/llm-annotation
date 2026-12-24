@@ -1,5 +1,5 @@
 """
-Pipeline de anotação com LLMs
+LLM annotation pipeline
 """
 
 import sys
@@ -29,34 +29,34 @@ from src.systems.llm_annotation_system.core.evaluate_model_metrics import evalua
 
 class AnnotationConfig:
     """
-    Configurações do pipeline de anotação.
+    Annotation pipeline settings.
 
-    O parâmetro `experiment_config` aceita duas formas de entrada, escolhidas
-    conforme o contexto de execução:
+    The `experiment_config` parameter accepts two input forms, chosen
+    according to the run context:
 
-    1) **Path para JSON** (`str`): usado em execuções via CLI/script, quando o
-       experimento está versionado em disco. O arquivo é lido e validado como
+    1) **Path to a JSON** (`str`): used in CLI/script runs, when the
+       experiment is versioned on disk. The file is read and validated as
        `AnnotationRequest`.
 
-       Exemplo:
+       Example:
            config = AnnotationConfig(
                dataset_name="meu_dataset",
                experiment_config="experiments/experimento.json",
            )
 
-    2) **Objeto `AnnotationRequest`**: usado quando o experimento já foi
-       construído em memória — tipicamente pela API (FastAPI) após validar o
-       payload do request. Evita round-trip desnecessário pelo disco.
+    2) **`AnnotationRequest` object**: used when the experiment has already been
+       built in memory — typically by the API (FastAPI) after validating the
+       request payload. Avoids an unnecessary round-trip through the disk.
 
-       Exemplo:
+       Example:
            config = AnnotationConfig(
                dataset_name=request.dataset_name,
-               experiment_config=request,  # instância de AnnotationRequest
+               experiment_config=request,  # AnnotationRequest instance
            )
 
-    Em ambos os casos o método interno `_apply_experiment` popula os mesmos
-    atributos (models, prompt_type, dataset_config, etc.), então o
-    `AnnotationPipeline` opera de forma idêntica independente da origem.
+    In both cases the internal method `_apply_experiment` fills the same
+    attributes (models, prompt_type, dataset_config, etc.), so the
+    `AnnotationPipeline` works identically regardless of the source.
     """
 
     def __init__(
@@ -71,7 +71,7 @@ class AnnotationConfig:
             self._load_from_experiment(experiment_config)
 
     def _load_from_experiment(self, config_path: str) -> None:
-        """Sobrescreve configurações a partir de um arquivo de experimento JSON"""
+        """Overrides settings from a JSON experiment file"""
         with open(config_path, "r") as f:
             config_dict = json.load(f)
 
@@ -102,7 +102,7 @@ class AnnotationConfig:
 
 
 class AnnotationPipeline:
-    """Pipeline de anotação com LLMs"""
+    """LLM annotation pipeline"""
 
     def __init__(self, config: AnnotationConfig):
         self.config = config
@@ -131,7 +131,7 @@ class AnnotationPipeline:
         return self._annotator
 
     def load_texts(self, remove_annotated: bool = False, run_type: str = "dataset") -> tuple:
-        """Carrega textos, categorias, ground truth e df_gt (mapa text_id → ground_truth completo) do HF"""
+        """Loads texts, categories, ground truth and df_gt (full text_id → ground_truth map) from HF"""
         texts, categories, ground_truth = load_hf_dataset(
             dataset_name=self.config.dataset_name,
             cache_dir=self.config.cache_dir,
@@ -174,7 +174,7 @@ class AnnotationPipeline:
         categories: list,
         index: int = 0,
     ) -> None:
-        """Anota um único texto (modo debug)"""
+        """Annotates a single text (debug mode)"""
         if index >= len(texts):
             logger.error(f"Índice {index} fora do range ({len(texts)} textos)")
             return
@@ -204,7 +204,7 @@ class AnnotationPipeline:
         categories: list,
         df_ground_truth: Optional[pd.DataFrame] = None,
     ) -> Path:
-        """Anota dataset completo, salva CSV e calcula métricas"""
+        """Annotates the full dataset, saves the CSV and computes metrics"""
         annotator = self._get_annotator(categories)
 
         df_annotations = await annotator.annotate_dataset(
@@ -249,7 +249,7 @@ class AnnotationPipeline:
         return output_dir
 
     async def run(self, run_type: str = "dataset", single_index: int = 0) -> Optional[Path]:
-        """Executa pipeline completo"""
+        """Runs the full pipeline"""
         logger.info("=" * 60)
         logger.info("Iniciando pipeline de anotação")
         logger.info("=" * 60)

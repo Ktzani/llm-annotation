@@ -1,19 +1,19 @@
 """
-Entry point: geração do dataset de PERSPECTIVISMO.
+Entry point: PERSPECTIVISM dataset generation.
 
-Gera o dataset de perspectivismo (uma linha por anotação de LLM, em vez do voto
-majoritário agregado) a partir do `annotations.csv` de um
-experimento, salvando em `<results>/<dataset>/<date>/perspectivismo/`.
+Generates the perspectivism dataset (one row per LLM annotation, instead of the aggregated
+majority vote) from the `annotations.csv` of an
+experiment, saving it to `<results>/<dataset>/<date>/perspectivismo/`.
 
-Materializar o dataset aqui permite que o fine-tuning (com
-`training_mode="perspectivism"`) o reutilize sem refazer a operação.
+Materializing the dataset here lets fine-tuning (with
+`training_mode="perspectivism"`) reuse it without redoing the operation.
 
-As configurações são definidas estaticamente abaixo.
+The settings are defined statically below.
 """
 import sys
 from loguru import logger
 
-# Garante UTF-8 no console do Windows (evita UnicodeEncodeError com emojis/acentos).
+# Ensures UTF-8 on the Windows console (avoids UnicodeEncodeError with emojis/accents).
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except (AttributeError, ValueError):
@@ -33,10 +33,10 @@ from src.systems.llm_annotation_system.perspectivism.pipeline import (
 
 
 def main() -> None:
-    # Configuração estática
+    # Static configuration
     dataset_name = "movie_review"
     specific_date = "2026-04-09_13-17-23"
-    force = False  # True regenera mesmo se o dataset já existir
+    force = False  # True regenerates even if the dataset already exists
 
     config = PerspectivismConfig(
         dataset_name=dataset_name,

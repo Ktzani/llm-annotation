@@ -1,5 +1,5 @@
 """
-Rotas do administrador: acompanhamento, abertura/fechamento de rodadas e planilha consolidada.
+Administrator routes: monitoring, opening/closing of rounds and consolidated spreadsheet.
 """
 from typing import Optional
 
@@ -26,14 +26,14 @@ def _check(request: Request, dataset: str) -> None:
 
 @router.get("/status")
 def status(request: Request):
-    """Estado e progresso por dataset e avaliador."""
+    """State and progress per dataset and evaluator."""
     controller = _controller(request)
     return [controller.status(d) for d in request.app.state.settings.experiments]
 
 
 @router.post("/{dataset}/rodadas")
 def start_round(dataset: str, request: Request):
-    """Abre a próxima rodada (sorteio só para os grupos que ainda não pararam)."""
+    """Opens the next round (draw only for the groups that have not stopped yet)."""
     _check(request, dataset)
     try:
         return _controller(request).start_round(dataset)
@@ -43,7 +43,7 @@ def start_round(dataset: str, request: Request):
 
 @router.post("/{dataset}/fechar")
 def close_round(dataset: str, request: Request):
-    """Fecha a rodada se os três terminaram; consolida, estima e atualiza a planilha."""
+    """Closes the round if all three have finished; consolidates, estimates and updates the spreadsheet."""
     _check(request, dataset)
     try:
         return _controller(request).close_round(dataset)
@@ -53,7 +53,7 @@ def close_round(dataset: str, request: Request):
 
 @router.post("/{dataset}/recalcular")
 def recompute(dataset: str, request: Request):
-    """Recalcula métricas e planilha das rodadas fechadas com as regras atuais."""
+    """Recomputes metrics and spreadsheet of the closed rounds with the current rules."""
     _check(request, dataset)
     try:
         return _controller(request).recompute(dataset)
@@ -73,7 +73,7 @@ def get_automation(request: Request):
 
 @router.put("/automacao")
 def set_automation(body: AutomationRequest, request: Request):
-    """Liga/desliga a abertura automática da próxima rodada e o fechamento automático."""
+    """Turns on/off the automatic opening of the next round and the automatic closing."""
     return _controller(request).set_automation(body.proxima_automatica, body.fechamento_automatico)
 
 
@@ -86,7 +86,7 @@ class ResetRequest(BaseModel):
 
 @router.post("/reiniciar")
 def reset_all(body: ResetRequest, request: Request):
-    """Apaga rodadas, respostas, estimativas e planilhas de todos os experimentos (com backup)."""
+    """Deletes rounds, answers, estimates and spreadsheets of all experiments (with backup)."""
     if body.confirmacao != RESET_WORD:
         raise HTTPException(status_code=400, detail=f"Digite {RESET_WORD} para confirmar")
     return {"backups": _controller(request).reset_all()}
@@ -94,7 +94,7 @@ def reset_all(body: ResetRequest, request: Request):
 
 @router.post("/{dataset}/reiniciar")
 def reset_dataset(dataset: str, body: ResetRequest, request: Request):
-    """Apaga rodadas, respostas, estimativas e planilha só deste dataset (com backup)."""
+    """Deletes rounds, answers, estimates and spreadsheet of this dataset only (with backup)."""
     _check(request, dataset)
     if body.confirmacao != dataset:
         raise HTTPException(status_code=400, detail=f"Digite {dataset} para confirmar")
@@ -103,7 +103,7 @@ def reset_dataset(dataset: str, body: ResetRequest, request: Request):
 
 @router.put("/{dataset}/consenso")
 async def upload_consensus(dataset: str, request: Request):
-    """Recebe o dataset_consenso.csv do experimento (corpo da requisição = conteúdo do arquivo)."""
+    """Receives the experiment's dataset_consenso.csv (request body = file content)."""
     _check(request, dataset)
     content = await request.body()
     if not content:
@@ -118,7 +118,7 @@ async def upload_consensus(dataset: str, request: Request):
 
 @router.get("/{dataset}/painel")
 def dashboard(dataset: str, request: Request):
-    """Rodadas fechadas do dataset com duração e métricas acumuladas até cada uma."""
+    """Closed rounds of the dataset with duration and metrics accumulated up to each one."""
     _check(request, dataset)
     return _controller(request).dashboard(dataset)
 

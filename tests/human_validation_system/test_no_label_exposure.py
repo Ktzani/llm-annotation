@@ -1,5 +1,5 @@
 """
-Nenhuma tela ou rota do avaliador expõe rótulo de referência, anotação de LLM, grupo ou classe.
+No evaluator screen or route exposes the reference label, LLM annotation, group or class.
 """
 import json
 import re
@@ -58,7 +58,7 @@ def test_evaluator_payloads_have_no_answer_key_values(client, evaluator_payloads
 
 
 def test_document_payload_shape_does_not_depend_on_group(client, admin, evaluators):
-    """Documentos de grupos diferentes chegam com exatamente os mesmos campos."""
+    """Documents from different groups arrive with exactly the same fields."""
     client.post(f"/api/admin/{DATASET}/rodadas", headers=admin)
     key = answer_key(client)
     headers = evaluators["avaliador_1"]
@@ -103,7 +103,7 @@ def test_interface_database_stores_no_answer_key(client, admin):
 
 @pytest.mark.parametrize("page", ["/", "/avaliar", "/admin"])
 def test_pages_reference_versioned_assets(client, page):
-    """CSS/JS com ?v=<versão>: o navegador não reaproveita arquivos antigos de cache."""
+    """CSS/JS with ?v=<version>: the browser does not reuse old cached files."""
     html = client.get(page).text
     version = client.get("/api/versao").json()["versao"]
     assert "__VERSAO__" not in html

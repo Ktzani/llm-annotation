@@ -14,17 +14,17 @@ from loguru import logger
 
 router = APIRouter(prefix="/binary-annotation", tags=["Annotation"])
 
-# Mesmo registro da anotação: status, listagem, remoção e cancelamento pelas rotas /annotation
+# Same registry as the annotation: status, listing, removal and cancellation via the /annotation routes
 jobs = QueuedJobs("binary-annotation", annotation_jobs, job_queue)
 
 
 @router.post("/", response_model=AnnotationStatus)
 async def create_binary_annotation(config: BinaryAnnotationRequest):
     """
-    Enfileira uma nova anotação binária (uma pergunta sim/não por classe).
+    Enqueues a new binary annotation (one yes/no question per class).
 
-    Entra na mesma fila dos outros jobs de GPU (um por vez); status, listagem, remoção
-    e cancelamento seguem pelas rotas /annotation/{annotation_id}.
+    Goes into the same queue as the other GPU jobs (one at a time); status, listing, removal
+    and cancellation go through the /annotation/{annotation_id} routes.
     """
     annotation_id = str(uuid.uuid4())
     status = AnnotationStatus(annotation_id=annotation_id, status="queued", created_at=datetime.now())
@@ -40,11 +40,11 @@ async def create_binary_consensus_job(
     background_tasks: BackgroundTasks,
 ):
     """
-    Aplica o consenso existente sobre uma anotação binária já feita (corpo do POST /consensus, sem `categories`).
+    Applies the existing consensus to a finished binary annotation (POST /consensus body, without `categories`).
 
-    `specific_date` é a data da execução em `<results_dir>/<dataset>/binary/` (ou 'latest').
-    Além dos artefatos do /consensus, gera `binary_labels.csv`: o consenso como planilha texto × classe.
-    O status segue pela rota /consensus/{job_id}. Roda na própria API, fora da fila, como o /consensus.
+    `specific_date` is the run date in `<results_dir>/<dataset>/binary/` (or 'latest').
+    Besides the /consensus artifacts, generates `binary_labels.csv`: the consensus as a text × class spreadsheet.
+    Status goes through the /consensus/{job_id} route. Runs in the API itself, outside the queue, like /consensus.
     """
     job_id = str(uuid.uuid4())
 

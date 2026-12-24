@@ -1,5 +1,5 @@
 """
-Transformers Chat Model - Executa modelos do HuggingFace localmente (sem Inference API)
+Transformers Chat Model - Runs HuggingFace models locally (without the Inference API)
 """
 
 import asyncio
@@ -36,8 +36,8 @@ _ROLE_MAP = {"human": "user", "ai": "assistant", "system": "system"}
 
 class _LoadedModel:
     """
-    Pesos + tokenizer de um modelo carregado
-    O executor de 1 thread serializa as gerações do modelo sem bloquear o event loop
+    Weights + tokenizer of a loaded model
+    The 1-thread executor serializes the model's generations without blocking the event loop
     """
 
     def __init__(self, model_name: str, model: Any, tokenizer: Any):
@@ -50,23 +50,23 @@ class _LoadedModel:
         weakref.finalize(self, self.executor.shutdown, wait=False)
 
 
-# Referência fraca: variações (_alt) reutilizam os pesos e a VRAM é liberada quando ninguém mais usa
+# Weak reference: variations (_alt) reuse the weights and the VRAM is freed when nobody else uses it
 _REGISTRY: "weakref.WeakValueDictionary[Tuple[str, str], _LoadedModel]" = weakref.WeakValueDictionary()
 _REGISTRY_LOCK = threading.Lock()
 
 
 def _hf_token() -> Optional[str]:
-    """Token só é usado para baixar modelos gated"""
+    """Token is only used to download gated models"""
     return os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN") or None
 
 
 def load_transformers_model(model_name: str, load_params: Optional[Dict[str, Any]] = None) -> _LoadedModel:
     """
-    Carrega (ou reutiliza) um modelo do HF Hub ou de um caminho local
+    Loads (or reuses) a model from the HF Hub or from a local path
 
     Args:
-        model_name: repo_id do HF Hub ou caminho do checkpoint
-        load_params: kwargs do from_pretrained (sobrescrevem DEFAULT_LOAD_PARAMS)
+        model_name: HF Hub repo_id or checkpoint path
+        load_params: from_pretrained kwargs (override DEFAULT_LOAD_PARAMS)
     """
     params = {**DEFAULT_LOAD_PARAMS, **(load_params or {})}
     key = (model_name, json.dumps(params, sort_keys=True, default=str))
@@ -77,7 +77,7 @@ def load_transformers_model(model_name: str, load_params: Optional[Dict[str, Any
             logger.debug(f"Transformers: reutilizando {model_name} já carregado")
             return loaded
 
-        # Libera modelos sem uso antes de ocupar mais VRAM
+        # Frees unused models before taking up more VRAM
         gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
@@ -100,8 +100,8 @@ def load_transformers_model(model_name: str, load_params: Optional[Dict[str, Any
 
 class _ChosenTokenLogprobs(LogitsProcessor):
     """
-    Registra o logprob de cada token gerado sem guardar os logits de todos os passos
-    O token escolhido só aparece no passo seguinte, por isso guarda o log-softmax anterior
+    Records the logprob of each generated token without keeping the logits of every step
+    The chosen token only shows up in the next step, so it keeps the previous log-softmax
     """
 
     def __init__(self):
@@ -115,7 +115,7 @@ class _ChosenTokenLogprobs(LogitsProcessor):
         return scores
 
     def finalize(self, last_token_id: int) -> List[float]:
-        """Resolve o logprob do último token gerado"""
+        """Resolves the logprob of the last generated token"""
         if self._prev is not None:
             self.logprobs.append(self._prev[last_token_id].item())
             self._prev = None
@@ -123,7 +123,7 @@ class _ChosenTokenLogprobs(LogitsProcessor):
 
 
 class _StopOnEvent(StoppingCriteria):
-    """Interrompe a geração no próximo token quando o evento é sinalizado (cancelamento)"""
+    """Stops generation at the next token when the event is set (cancellation)"""
 
     def __init__(self, event: threading.Event):
         self.event = event
@@ -134,8 +134,8 @@ class _StopOnEvent(StoppingCriteria):
 
 class TransformersChatModel(BaseChatModel):
     """
-    Chat model LangChain que executa um modelo do HF localmente
-    Responsabilidades: aplicar chat template, gerar, separar thinking e calcular logprobs
+    LangChain chat model that runs an HF model locally
+    Responsibilities: apply the chat template, generate, split thinking and compute logprobs
     """
 
     model_name: str = Field(..., description="repo_id do HF Hub ou caminho local do checkpoint")
@@ -145,7 +145,7 @@ class TransformersChatModel(BaseChatModel):
     _loaded: _LoadedModel = PrivateAttr()
 
     def model_post_init(self, __context: Any) -> None:
-        # Carrega já na inicialização para falhar antes de começar a anotação
+        # Loads right at initialization to fail before the annotation starts
         super().model_post_init(__context)
         self._loaded = load_transformers_model(self.model_name, self.load_params)
 
@@ -158,7 +158,7 @@ class TransformersChatModel(BaseChatModel):
         return {"model_name": self.model_name, **self.generation_params}
 
     # ------------------------------------------------------------------
-    # Geração
+    # Generation
     # ------------------------------------------------------------------
     def _generate(
         self,
@@ -183,7 +183,7 @@ class TransformersChatModel(BaseChatModel):
                 self._loaded.executor, self._generate_sync, messages, stop, cancelled
             )
         except asyncio.CancelledError:
-            # O cancel não interrompe a thread: sinaliza para o generate parar
+            # Cancel does not interrupt the thread: it signals generate to stop
             cancelled.set()
             raise
 
@@ -240,7 +240,7 @@ class TransformersChatModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=message)])
 
     def _encode(self, messages: List[BaseMessage]) -> Dict[str, torch.Tensor]:
-        """Aplica o chat template do modelo (ou usa o texto cru se não houver)"""
+        """Applies the model's chat template (or uses the raw text if there is none)"""
         tokenizer = self._loaded.tokenizer
 
         if getattr(tokenizer, "chat_template", None):
@@ -256,7 +256,7 @@ class TransformersChatModel(BaseChatModel):
         return tokenizer(prompt, return_tensors="pt")
 
     def _build_generation_kwargs(self) -> Dict[str, Any]:
-        """Traduz os params do config para o generate (temperature <= 0 → guloso)"""
+        """Translates the config params for generate (temperature <= 0 → greedy)"""
         params = dict(self.generation_params)
         params.setdefault("max_new_tokens", DEFAULT_MAX_NEW_TOKENS)
 
@@ -266,7 +266,7 @@ class TransformersChatModel(BaseChatModel):
         elif temperature is not None:
             params.setdefault("do_sample", True)
 
-        # Não herda a amostragem do generation_config do modelo no modo guloso
+        # Does not inherit sampling from the model's generation_config in greedy mode
         if params.get("do_sample") is False:
             params.update({"temperature": None, "top_p": None, "top_k": None})
 
@@ -279,7 +279,7 @@ class TransformersChatModel(BaseChatModel):
     def _split_thinking(
         self, new_ids: List[int], logprobs: List[float]
     ) -> Tuple[Optional[str], str, List[int], List[float]]:
-        """Separa o raciocínio (<think>...</think>) da resposta final"""
+        """Splits the reasoning (<think>...</think>) from the final answer"""
         tokenizer = self._loaded.tokenizer
         end_think_id = tokenizer.convert_tokens_to_ids("</think>")
         has_end_token = (
@@ -299,7 +299,7 @@ class TransformersChatModel(BaseChatModel):
         text = tokenizer.decode(new_ids, skip_special_tokens=True)
         if "</think>" in text:
             thinking, content = text.rsplit("</think>", 1)
-            # Sem fronteira por token: descarta logprobs para não pegar número do raciocínio
+            # No per-token boundary: discards logprobs so as not to pick a number from the reasoning
             return thinking.replace("<think>", "").strip(), content.strip(), [], []
 
         return None, text.strip(), new_ids, logprobs

@@ -1,4 +1,4 @@
-"""Split Vote Outcomes - Desfechos dos regimes nos 2x1 do teste separados pela posição da referência (y = M, y = m, nenhum) e entradas/saídas do top-2 (RQ6, Seção 6.1)"""
+"""Split Vote Outcomes - Regime outcomes on the 2x1 test texts split by the position of the reference (y = M, y = m, "nenhum") and top-2 entries/exits (RQ6, Section 6.1)"""
 
 from typing import Dict, Optional
 
@@ -11,16 +11,16 @@ from src.systems.fine_tune_system.evaluation.dissent_ranking import DissentRanki
 
 class SplitVoteOutcomes:
     """
-    Métricas por fold e grupo da referência, em formato longo, para cada regime
-    Responsabilidades: alinhar as predições dos regimes por documento, medir top-1, top-2 e p(y) por grupo e as entradas/saídas do top-2 em relação ao regime de referência
+    Per-fold and per-reference-group metrics, in long format, for each regime
+    Responsibilities: align the regimes' predictions per document, measure top-1, top-2 and p(y) per group and the top-2 entries/exits relative to the reference regime
     """
 
     GROUPS = {"y=M": "y == M", "y=m": "y == m", "nenhum": "(y != M) & (y != m)", "todos": "y == y"}
-    ALGUM = {"algum": "(y == M) | (y == m)"}  # grupo extra da interação top-2 (exploratória), fora das tabelas dos estratos
+    ALGUM = {"algum": "(y == M) | (y == m)"}  # extra group of the top-2 interaction (exploratory), outside the stratum tables
 
     def __init__(self, ranking: DissentRanking, regimes: Dict[str, str], baseline: str = "aggregated", groups: Optional[Dict[str, str]] = None):
         self.ranking = ranking
-        self.regimes = regimes  # training_mode → nome no artigo
+        self.regimes = regimes  # training_mode → name in the paper
         self.baseline = baseline
         self.groups = groups or self.GROUPS
 
@@ -28,7 +28,7 @@ class SplitVoteOutcomes:
         return self.ranking.probabilities(dataset, self.regimes)
 
     def load_folds(self, dataset: str) -> pd.DataFrame:
-        """dataset, system, group, metric, fold, value; métricas: share, top1, top2, p_y, p_m, top2_entra, top2_sai, top2_liquido, contribuicao"""
+        """dataset, system, group, metric, fold, value; metrics: share, top1, top2, p_y, p_m, top2_entra, top2_sai, top2_liquido, contribuicao"""
         probs = self.probabilities(dataset)
         votes = self.ranking.structure.votes(dataset)
         rows = []
@@ -58,6 +58,6 @@ class SplitVoteOutcomes:
 
     @staticmethod
     def top_k(pred: pd.DataFrame, k: int) -> np.ndarray:
-        """Indicador de y entre as k classes de maior probabilidade"""
+        """Indicator of y among the k highest-probability classes"""
         p = pred.filter(like="prob_").to_numpy()
         return (np.argsort(-p, axis=1)[:, :k] == pred["label"].to_numpy()[:, None]).any(axis=1)

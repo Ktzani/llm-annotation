@@ -1,5 +1,5 @@
 """
-Agreement Grouper - Classifica cada documento no padrão de concordância A/B/C
+Agreement Grouper - Classifies each document into the A/B/C agreement pattern
 """
 from typing import List
 
@@ -9,12 +9,12 @@ from loguru import logger
 
 class AgreementGrouper:
     """
-    Classifica documentos pelo padrão de concordância entre LLMs e referência.
+    Classifies documents by the agreement pattern between LLMs and reference.
 
-    Responsabilidades:
-    - Detectar as colunas de rótulo por LLM (`<modelo>_consensus`)
-    - Descartar documentos com resposta inválida de alguma LLM
-    - Atribuir o grupo A, B ou C (demais padrões, inclusive 1x1x1, ficam fora da população)
+    Responsibilities:
+    - Detect the label columns per LLM (`<modelo>_consensus`)
+    - Discard documents with an invalid answer from any LLM
+    - Assign group A, B or C (other patterns, including 1x1x1, stay outside the population)
     """
 
     def __init__(
@@ -31,7 +31,7 @@ class AgreementGrouper:
         logger.debug(f"AgreementGrouper inicializado (sufixo='{label_suffix}')")
 
     def detect_llm_columns(self, df: pd.DataFrame) -> List[str]:
-        """Colunas `<modelo>_consensus` acompanhadas de `<modelo>_consensus_score`."""
+        """`<modelo>_consensus` columns accompanied by `<modelo>_consensus_score`."""
         columns = [
             c for c in df.columns
             if c.endswith(self.label_suffix) and c != self.label_suffix and f"{c}_score" in df.columns
@@ -41,7 +41,7 @@ class AgreementGrouper:
         return columns
 
     def assign(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Retorna apenas os documentos dos grupos A/B/C, com a coluna `grupo`."""
+        """Returns only the documents of groups A/B/C, with the `grupo` column."""
         llm_columns = self.detect_llm_columns(df)
         label_columns = llm_columns + [self.reference_column, self.consolidated_column]
 
@@ -61,7 +61,7 @@ class AgreementGrouper:
 
         out["grupo"] = None
         out.loc[all_same & (n_agree == 0), "grupo"] = "A"
-        # B é 2x1: as duas LLMs que divergem da referência concordam entre si
+        # B is 2x1: the two LLMs that diverge from the reference agree with each other
         out.loc[(n_agree == 1) & (llm.nunique(axis=1) == 2), "grupo"] = "B"
         out.loc[all_same & (n_agree == 3), "grupo"] = "C"
 

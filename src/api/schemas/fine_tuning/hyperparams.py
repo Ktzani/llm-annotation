@@ -1,7 +1,7 @@
 from pydantic import BaseModel, Field
 
 class FineTuningHyperparams(BaseModel):
-    """Hiperparâmetros de treinamento"""
+    """Training hyperparameters"""
 
     learning_rate: float = Field(default=5e-5)
     num_epochs: int = Field(default=20)

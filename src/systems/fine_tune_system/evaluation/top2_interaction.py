@@ -1,4 +1,4 @@
-"""Top-2 Interaction - Contraste exploratório de top-2 nos 2x1 entre 'algum LLM acerta a referência' e 'todos erram' (RQ6, fora da família dos seis testes)"""
+"""Top-2 Interaction - Exploratory top-2 contrast on the 2x1 texts between 'some LLM gets the reference right' and 'all are wrong' (RQ6, outside the family of six tests)"""
 
 from typing import Iterable, Tuple
 
@@ -9,8 +9,8 @@ from src.systems.fine_tune_system.evaluation.paired_comparator import PairedSyst
 
 class Top2Interaction:
     """
-    Diferenças de top-2 (A − B, em pontos) por fold e semente nos grupos algum / nenhum / total e a interação algum − nenhum
-    Responsabilidades: calcular os contrastes dentro de cada fold e semente, resumir com Nadeau–Bengio e consolidar as sementes pela média dentro do fold
+    Top-2 differences (A − B, in points) per fold and seed in the groups algum / nenhum / total and the interaction algum − nenhum
+    Responsibilities: compute the contrasts within each fold and seed, summarize with Nadeau–Bengio and consolidate the seeds by the mean within the fold
     """
 
     GROUPS = ["algum", "nenhum", "todos"]
@@ -20,7 +20,7 @@ class Top2Interaction:
         self.comparator = PairedSystemComparator()
 
     def contrasts(self, folds: pd.DataFrame, pairs: Iterable[Tuple[str, str]]) -> pd.DataFrame:
-        """folds: estratos 2x1 em formato longo com coluna seed → seed, dataset, fold, A, B, grupo, delta_pp"""
+        """folds: 2x1 strata in long format with a seed column → seed, dataset, fold, A, B, group, delta_pp"""
         top2 = folds[(folds.metric == "top2") & folds.group.isin(self.GROUPS)]
         wide = top2.pivot_table(index=["seed", "dataset", "fold", "group"], columns="system", values="value")
         rows = []
@@ -33,7 +33,7 @@ class Top2Interaction:
         return pd.concat(rows, ignore_index=True) if rows else pd.DataFrame()
 
     def summarize(self, deltas: pd.DataFrame, by: Iterable[str]) -> pd.DataFrame:
-        """Média, IC (NB + Bonferroni) e p sobre os folds, com a contagem de folds positivos"""
+        """Mean, CI (NB + Bonferroni) and p over the folds, with the count of positive folds"""
         rows = []
         for key, g in deltas.groupby(list(by)):
             m, lo, hi, p = self.comparator.corrected_diff(g.delta_pp, self.nb_ratio, self.ci_bonferroni)
@@ -42,7 +42,7 @@ class Top2Interaction:
         return pd.DataFrame(rows)
 
     def consolidate(self, deltas: pd.DataFrame) -> pd.DataFrame:
-        """Média entre sementes dentro de cada fold (só folds com todas as sementes do contraste) e depois o resumo"""
+        """Mean across seeds within each fold (only folds with all of the contrast's seeds) and then the summary"""
         key = ["dataset", "A", "B", "group", "fold"]
         n_seeds = deltas.groupby(["dataset", "A", "B"]).seed.transform("nunique")
         per_fold = deltas.assign(n=n_seeds).groupby(key).agg(delta_pp=("delta_pp", "mean"), seeds=("seed", "nunique"), n=("n", "first"))

@@ -1,5 +1,5 @@
 """
-Situation Classifier - Classifica cada documento nos cinco desfechos do RQ4
+Situation Classifier - Classifies each document into the five RQ4 outcomes
 """
 from collections import Counter
 from typing import Dict, Optional
@@ -11,30 +11,30 @@ from loguru import logger
 
 class SituationClassifier:
     """
-    Deriva a situação de cada documento a partir das respostas dos avaliadores.
+    Derives the situation of each document from the evaluators' answers.
 
-    Apoio de um rótulo = nº de avaliadores que o escolheram ou o indicaram como
-    outro rótulo possível. O "lado oposto do conflito" é o rótulo das LLMs quando
-    a maioria escolheu a referência, e a referência caso contrário; se referência
-    e LLMs coincidem (grupo C), é o alternativo com mais apoio.
+    Support of a label = number of evaluators who chose it or marked it as
+    another possible label. The "opposite side of the conflict" is the LLM label when
+    the majority chose the reference, and the reference otherwise; if reference
+    and LLMs coincide (group C), it is the alternative with the most support.
 
-    Regras (em ordem; a primeira que se aplica decide):
-    - insufficient_information: maioria escolheu a opção de informação insuficiente
-    - unresolved_disagreement: sem maioria (cada avaliador escolheu um rótulo); é ausência de
-      decisão, não evidência de ambiguidade, por isso fica separado de genuine_ambiguity
-    - genuine_ambiguity: maioria escolheu um rótulo e o lado oposto do conflito tem apoio da maioria
-    - benchmark_correct: maioria = referência
-    - benchmark_mislabeling: maioria = outra classe
+    Rules (in order; the first one that applies decides):
+    - insufficient_information: majority chose the insufficient information option
+    - unresolved_disagreement: no majority (each evaluator chose a label); it is a lack of
+      decision, not evidence of ambiguity, so it is kept apart from genuine_ambiguity
+    - genuine_ambiguity: majority chose a label and the opposite side of the conflict has majority support
+    - benchmark_correct: majority = reference
+    - benchmark_mislabeling: majority = another class
 
-    Indicadores extras, que não mudam o desfecho (0/1; documentos sem maioria contam 0):
-    - new_class_accepted: alguma classe fora do conflito (nem a da maioria, nem o lado oposto, nem
-      referência, nem LLMs, nem informação insuficiente) tem apoio da maioria; new_class diz qual
-    - third_class_majority: a maioria escolheu uma classe que não é a referência nem a das LLMs
-      (só grupos A e B; no grupo C referência = LLMs e o indicador fica vazio)
+    Extra indicators, which do not change the outcome (0/1; documents without a majority count 0):
+    - new_class_accepted: some class outside the conflict (neither the majority's, nor the opposite side, nor
+      reference, nor LLMs, nor insufficient information) has majority support; new_class says which
+    - third_class_majority: the majority chose a class that is neither the reference nor the LLMs'
+      (groups A and B only; in group C reference = LLMs and the indicator stays empty)
 
-    Divisão do apoio (todo documento completo com referência ≠ LLMs, com ou sem maioria): qual dos
-    dois lados do conflito tem apoio ≥ min_support — só a referência, só as LLMs, os dois ou nenhum
-    (as quatro somam 1). No grupo B a referência é a minoria das LLMs.
+    Support split (every complete document with reference ≠ LLMs, with or without a majority): which of
+    the two sides of the conflict has support ≥ min_support — only the reference, only the LLMs, both or neither
+    (the four sum to 1). In group B the reference is the LLM minority.
     """
 
     SITUATIONS = (
@@ -45,7 +45,7 @@ class SituationClassifier:
         "insufficient_information",
     )
     INDICATORS = ("new_class_accepted", "third_class_majority")
-    # Indicadores que só existem quando referência e LLMs divergem (grupos A e B)
+    # Indicators that only exist when reference and LLMs diverge (groups A and B)
     SUPPORT_SPLIT = ("support_reference_only", "support_llm_only", "support_both", "support_neither")
     CONFLICT_ONLY = ("third_class_majority", *SUPPORT_SPLIT)
 
@@ -56,7 +56,7 @@ class SituationClassifier:
 
     @staticmethod
     def _support(answers: pd.DataFrame) -> Counter:
-        """Apoio por rótulo, contando cada avaliador no máximo uma vez por rótulo."""
+        """Support per label, counting each evaluator at most once per label."""
         support = Counter()
         for _, a in answers.iterrows():
             labels = {a["rotulo_escolhido"]}
@@ -74,8 +74,8 @@ class SituationClassifier:
     def _new_class(
         self, majority: str, opposite: Optional[str], reference: str, consolidated: str, support: Counter
     ) -> Optional[str]:
-        """Classe fora do conflito com apoio da maioria (mesmo desempate do _opposite)."""
-        # Referência e LLMs são sempre do conflito (ex.: maioria numa 3ª classe, LLMs fora do _opposite)
+        """Class outside the conflict with majority support (same tie-break as _opposite)."""
+        # Reference and LLMs always belong to the conflict (e.g., majority in a 3rd class, LLMs outside _opposite)
         excluded = {majority, opposite, reference, consolidated, self.insufficient_option}
         others = [(n, l) for l, n in support.items() if l not in excluded and n >= self.min_support]
         return max(others)[1] if others else None
@@ -111,7 +111,7 @@ class SituationClassifier:
                 "third_class_majority": third}
 
     def _support_split(self, doc: pd.Series, answers: pd.DataFrame) -> Dict:
-        """Apoio da referência e das LLMs e em qual das quatro situações o documento cai."""
+        """Reference and LLM support and which of the four situations the document falls into."""
         reference, consolidated = doc["classe_referencia"], doc["rotulo_consolidado"]
         if not doc["completo"] or reference == consolidated:
             return {"support_reference": np.nan, "support_llm": np.nan, **dict.fromkeys(self.SUPPORT_SPLIT, np.nan)}
@@ -123,7 +123,7 @@ class SituationClassifier:
                 **{k: float(v) for k, v in zip(self.SUPPORT_SPLIT, flags)}}
 
     def classify(self, responses: pd.DataFrame, docs: pd.DataFrame) -> pd.DataFrame:
-        """Acrescenta situação, lado oposto do conflito e indicadores 0/1 por situação."""
+        """Adds situation, opposite side of the conflict and 0/1 indicators per situation."""
         by_doc = {i: g for i, g in responses.groupby("id_anonimo")}
         empty = responses.head(0)
 

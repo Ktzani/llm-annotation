@@ -12,7 +12,7 @@ def _entry(job_id: str) -> dict:
 
 @router.get("/")
 async def get_queue():
-    """Job em execução, fila em ordem e se o worker está de pé; active = 0 quando não há mais nada a fazer"""
+    """Running job, ordered queue and whether the worker is up; active = 0 when there is nothing left to do"""
     current = [_entry(job_id) for job_id in job_queue.current()]
     queued = [{"position": i, **_entry(job_id)} for i, job_id in enumerate(job_queue.queued(), start=1)]
     return {

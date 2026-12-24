@@ -1,5 +1,5 @@
 """
-Visualization Module - Visualizações para análise de consenso (versão 100% Plotly)
+Visualization Module - Visualizations for consensus analysis (100% Plotly version)
 """
 
 import plotly.graph_objects as go
@@ -11,7 +11,7 @@ from pathlib import Path
 
 class ConsensusVisualizer:
     """
-    Classe para criar visualizações dos resultados de consenso (AGORA 100% PLOTLY)
+    Class to create visualizations of the consensus results (NOW 100% PLOTLY)
     """
     
     def __init__(self, output_dir: str = "./results/graphics"):

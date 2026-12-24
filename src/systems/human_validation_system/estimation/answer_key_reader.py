@@ -1,5 +1,5 @@
 """
-Answer Key Reader - Lê os gabaritos de todas as rodadas entregues
+Answer Key Reader - Reads the answer keys of all delivered rounds
 """
 from pathlib import Path
 
@@ -10,7 +10,7 @@ from src.systems.human_validation_system.output.answer_key_writer import AnswerK
 
 
 class AnswerKeyReader:
-    """Concatena `rodada_XX/gabarito.csv` das rodadas 1..n com a coluna `rodada`."""
+    """Concatenates `rodada_XX/gabarito.csv` of rounds 1..n with the `rodada` column."""
 
     def __init__(self):
         logger.debug("AnswerKeyReader inicializado")

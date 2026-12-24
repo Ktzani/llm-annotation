@@ -1,5 +1,5 @@
 """
-Human Label Aggregator - Consolida os avaliadores por voto majoritário
+Human Label Aggregator - Consolidates the evaluators by majority vote
 """
 import numpy as np
 import pandas as pd
@@ -8,14 +8,14 @@ from loguru import logger
 
 class HumanLabelAggregator:
     """
-    Consolida as respostas dos avaliadores em um valor por documento.
+    Consolidates the evaluators' answers into one value per document.
 
-    Responsabilidades:
-    - Considerar só documentos respondidos por todos os avaliadores
-      (rodadas parcialmente preenchidas não enviesam a estimativa)
-    - Rótulo humano = rótulo de mais da metade dos avaliadores; sem maioria fica NaN
-    - Calcular as métricas por documento (0/1, NaN só para documentos incompletos);
-      sem maioria conta como 0: o rótulo não foi confirmado pelos humanos
+    Responsibilities:
+    - Consider only documents answered by all evaluators
+      (partially filled rounds do not bias the estimate)
+    - Human label = label of more than half of the evaluators; without a majority it is NaN
+    - Compute the per-document metrics (0/1, NaN only for incomplete documents);
+      no majority counts as 0: the label was not confirmed by the humans
     """
 
     def __init__(self, n_evaluators: int):
@@ -27,7 +27,7 @@ class HumanLabelAggregator:
         return counts.index[0] if len(counts) and counts.iloc[0] > self.n_evaluators / 2 else np.nan
 
     def aggregate(self, responses: pd.DataFrame, answer_key: pd.DataFrame) -> pd.DataFrame:
-        """Gabarito com rótulo humano, status e métricas por documento."""
+        """Answer key with human label, status and per-document metrics."""
         answered = responses.dropna(subset=["rotulo_escolhido"])
         by_doc = answered.groupby("id_anonimo")
         summary = pd.DataFrame({

@@ -1,5 +1,5 @@
 """
-Response Store - Persistência SQLite de rodadas, documentos, respostas e sessões
+Response Store - SQLite persistence of rounds, documents, answers and sessions
 """
 import secrets
 import sqlite3
@@ -84,16 +84,16 @@ def _now() -> str:
 
 class ResponseStore:
     """
-    Guarda o estado da interface em um arquivo SQLite.
+    Stores the interface state in a SQLite file.
 
-    Responsabilidades:
-    - Rodadas (aberta/fechada) e a lista cega de documentos de cada rodada
-    - Respostas por avaliador, gravadas a cada envio (upsert)
-    - Sessões de login (token -> usuário/papel)
-    - Opções escolhidas pelo administrador na tela (ex.: automação)
-    - Métricas de cada rodada fechada (só a rodada e acumulado), para o painel
+    Responsibilities:
+    - Rounds (open/closed) and the blind list of documents of each round
+    - Answers per evaluator, written on every submission (upsert)
+    - Login sessions (token -> user/role)
+    - Options chosen by the administrator on the screen (e.g., automation)
+    - Metrics of each closed round (round only and cumulative), for the dashboard
 
-    Nunca armazena gabarito, grupo ou classe: só id_anonimo e texto.
+    Never stores answer key, group or class: only id_anonimo and text.
     """
 
     def __init__(self, db_path: Path):
@@ -101,7 +101,7 @@ class ResponseStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as con:
             con.executescript(SCHEMA)
-            # Bancos criados antes da coluna concluida_em
+            # Databases created before the concluida_em column
             if "concluida_em" not in {c[1] for c in con.execute("PRAGMA table_info(rodadas)")}:
                 con.execute("ALTER TABLE rodadas ADD COLUMN concluida_em TEXT")
         logger.debug(f"ResponseStore inicializado: {self.db_path}")
@@ -117,7 +117,7 @@ class ResponseStore:
         finally:
             con.close()
 
-    # ------------------------------------------------------------------ opções
+    # ------------------------------------------------------------------ options
     def get_option(self, key: str) -> Optional[str]:
         with self._connect() as con:
             row = con.execute("SELECT valor FROM configuracoes WHERE chave = ?", (key,)).fetchone()
@@ -130,7 +130,7 @@ class ResponseStore:
                 (key, value),
             )
 
-    # ------------------------------------------------------------------ sessões
+    # ------------------------------------------------------------------ sessions
     def create_session(self, user: str, role: str) -> str:
         token = secrets.token_urlsafe(32)
         with self._connect() as con:
@@ -142,9 +142,9 @@ class ResponseStore:
             row = con.execute("SELECT usuario, papel FROM sessoes WHERE token = ?", (token,)).fetchone()
         return (row["usuario"], row["papel"]) if row else None
 
-    # ------------------------------------------------------------------ rodadas
+    # ------------------------------------------------------------------ rounds
     def publish_round(self, dataset: str, round_number: int, documents: Iterable[Tuple[str, str]]) -> None:
-        """Abre a rodada com os documentos (id_anonimo, texto) na ordem dada."""
+        """Opens the round with the documents (id_anonimo, text) in the given order."""
         with self._connect() as con:
             con.execute(
                 "INSERT INTO rodadas (dataset, rodada, estado, aberta_em) VALUES (?, ?, 'aberta', ?)",
@@ -156,7 +156,7 @@ class ResponseStore:
             )
 
     def close_round(self, dataset: str, round_number: int) -> None:
-        """Fecha a rodada; concluida_em = última resposta (quando o último avaliador terminou)."""
+        """Closes the round; concluida_em = last answer (when the last evaluator finished)."""
         concluded = self.last_answer_at(dataset, round_number)
         with self._connect() as con:
             con.execute(
@@ -165,7 +165,7 @@ class ResponseStore:
             )
 
     def rounds(self, dataset: str) -> List[Dict]:
-        """Todas as rodadas do experimento com datas e nº de documentos."""
+        """All rounds of the experiment with dates and number of documents."""
         with self._connect() as con:
             rows = con.execute(
                 """SELECT r.rodada, r.estado, r.aberta_em, r.concluida_em, r.fechada_em,
@@ -176,7 +176,7 @@ class ResponseStore:
         return [dict(r) for r in rows]
 
     def save_round_metrics(self, dataset: str, round_number: int, scope: str, metrics: pd.DataFrame) -> None:
-        """Substitui as métricas da rodada no escopo ('rodada' ou 'acumulado')."""
+        """Replaces the round metrics in the scope ('rodada' or 'acumulado')."""
         rows = [
             (dataset, round_number, scope, r["grupo"], r["metrica"],
              *[None if pd.isna(r.get(f)) else (int(r[f]) if f == "n" else r[f]) for f in METRIC_FIELDS])
@@ -202,7 +202,7 @@ class ResponseStore:
             )
 
     def current_round(self, dataset: str) -> Optional[Dict]:
-        """Última rodada do dataset (aberta ou fechada)."""
+        """Last round of the dataset (open or closed)."""
         with self._connect() as con:
             row = con.execute(
                 "SELECT rodada, estado, aberta_em FROM rodadas WHERE dataset = ? ORDER BY rodada DESC LIMIT 1", (dataset,)
@@ -213,7 +213,7 @@ class ResponseStore:
         current = self.current_round(dataset)
         return current["rodada"] if current and current["estado"] == "aberta" else None
 
-    # --------------------------------------------------------------- documentos
+    # --------------------------------------------------------------- documents
     def round_size(self, dataset: str, round_number: int) -> int:
         with self._connect() as con:
             return con.execute(
@@ -229,7 +229,7 @@ class ResponseStore:
         return dict(row) if row else None
 
     def next_unanswered(self, dataset: str, round_number: int, evaluator: str) -> Optional[Dict]:
-        """Primeiro documento, na ordem da rodada, ainda sem resposta do avaliador."""
+        """First document, in round order, not yet answered by the evaluator."""
         with self._connect() as con:
             row = con.execute(
                 """SELECT d.posicao, d.id_anonimo, d.texto FROM documentos d
@@ -241,7 +241,7 @@ class ResponseStore:
             ).fetchone()
         return dict(row) if row else None
 
-    # ---------------------------------------------------------------- respostas
+    # ---------------------------------------------------------------- answers
     def save_response(self, dataset: str, round_number: int, evaluator: str, id_anonimo: str, answer: Dict) -> None:
         values = tuple(answer.get(f) for f in ANSWER_FIELDS)
         with self._connect() as con:
@@ -257,7 +257,7 @@ class ResponseStore:
             )
 
     def evaluator_responses(self, dataset: str, round_number: int, evaluator: str) -> List[Dict]:
-        """Respostas do próprio avaliador, na ordem da rodada."""
+        """The evaluator's own answers, in round order."""
         with self._connect() as con:
             rows = con.execute(
                 """SELECT d.posicao, r.id_anonimo, r.rotulo_escolhido, r.outro_rotulo_possivel,
@@ -278,14 +278,14 @@ class ResponseStore:
         return dict(row) if row else None
 
     def last_answer_at(self, dataset: str, round_number: int) -> Optional[str]:
-        """Momento da resposta mais recente da rodada (ISO)."""
+        """Time of the most recent answer of the round (ISO)."""
         with self._connect() as con:
             return con.execute(
                 "SELECT MAX(atualizado_em) FROM respostas WHERE dataset = ? AND rodada = ?", (dataset, round_number)
             ).fetchone()[0]
 
     def progress(self, dataset: str, round_number: int, evaluators: List[str]) -> Dict[str, int]:
-        """Nº de documentos respondidos por avaliador na rodada."""
+        """Number of documents answered per evaluator in the round."""
         with self._connect() as con:
             rows = con.execute(
                 "SELECT avaliador, COUNT(*) AS n FROM respostas WHERE dataset = ? AND rodada = ? GROUP BY avaliador",
@@ -295,7 +295,7 @@ class ResponseStore:
         return {e: counts.get(e, 0) for e in evaluators}
 
     def export_experiment(self, dataset: str) -> Dict[str, pd.DataFrame]:
-        """Todas as linhas de um experimento, por tabela (para backup antes de reiniciar)."""
+        """All rows of an experiment, per table (for backup before resetting)."""
         with self._connect() as con:
             return {
                 table: pd.read_sql_query(f"SELECT * FROM {table} WHERE dataset = ?", con, params=(dataset,))
@@ -303,13 +303,13 @@ class ResponseStore:
             }
 
     def delete_experiment(self, dataset: str) -> None:
-        """Apaga rodadas, documentos e respostas de um experimento."""
+        """Deletes rounds, documents and answers of an experiment."""
         with self._connect() as con:
             for table in reversed(EXPERIMENT_TABLES):
                 con.execute(f"DELETE FROM {table} WHERE dataset = ?", (dataset,))
 
     def all_responses(self, dataset: str, up_to_round: int) -> pd.DataFrame:
-        """Respostas de todas as rodadas até `up_to_round`, em formato longo."""
+        """Answers of all rounds up to `up_to_round`, in long format."""
         with self._connect() as con:
             rows = con.execute(
                 f"""SELECT r.rodada, d.posicao, r.avaliador, r.id_anonimo, {', '.join('r.' + f for f in ANSWER_FIELDS)},

@@ -1,5 +1,5 @@
 """
-Inter Rater Agreement - Concordância entre avaliadores (kappa de Fleiss e acordo bruto)
+Inter Rater Agreement - Agreement between evaluators (Fleiss' kappa and raw agreement)
 """
 from itertools import combinations
 from typing import Dict
@@ -11,19 +11,19 @@ from statsmodels.stats.inter_rater import aggregate_raters, fleiss_kappa
 
 
 class InterRaterAgreement:
-    """Calcula kappa de Fleiss e acordo bruto entre avaliadores sobre os documentos completos."""
+    """Computes Fleiss' kappa and raw agreement between evaluators over the complete documents."""
 
     def __init__(self, n_evaluators: int):
         self.n_evaluators = n_evaluators
         logger.debug("InterRaterAgreement inicializado")
 
     def _table(self, responses: pd.DataFrame, doc_ids) -> pd.DataFrame:
-        """Documento x avaliador com o rótulo escolhido (só documentos completos)."""
+        """Document x evaluator with the chosen label (complete documents only)."""
         subset = responses[responses["id_anonimo"].isin(doc_ids)].dropna(subset=["rotulo_escolhido"])
         return subset.pivot(index="id_anonimo", columns="avaliador", values="rotulo_escolhido").dropna()
 
     def raw(self, responses: pd.DataFrame, doc_ids) -> Dict[str, float]:
-        """Fração de documentos unânimes e acordo médio entre pares de avaliadores."""
+        """Fraction of unanimous documents and mean pairwise agreement between evaluators."""
         table = self._table(responses, doc_ids)
         if table.empty:
             return {"acordo_unanime": np.nan, "acordo_par_a_par": np.nan}
@@ -31,12 +31,12 @@ class InterRaterAgreement:
         return {"acordo_unanime": float((table.nunique(axis=1) == 1).mean()), "acordo_par_a_par": float(pairwise)}
 
     def fleiss(self, responses: pd.DataFrame, doc_ids) -> float:
-        """Kappa de Fleiss do rótulo escolhido nos documentos indicados (NaN se < 2)."""
+        """Fleiss' kappa of the chosen label on the given documents (NaN if < 2)."""
         table = self._table(responses, doc_ids)
         if len(table) < 2:
             return np.nan
         codes = table.apply(lambda col: pd.Categorical(col, categories=sorted(set(table.values.ravel()))).codes)
         counts, _ = aggregate_raters(codes.to_numpy())
-        # Indefinido (NaN) quando todos usam um único rótulo: concordância esperada = 1
+        # Undefined (NaN) when everyone uses a single label: expected agreement = 1
         with np.errstate(invalid="ignore", divide="ignore"):
             return float(fleiss_kappa(counts))

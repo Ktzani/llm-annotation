@@ -1,5 +1,5 @@
 """
-Display Text Cleaner - Remove a descrição duplicada dos textos do books só na exibição
+Display Text Cleaner - Removes the duplicated description from books texts at display time only
 """
 import re
 
@@ -8,13 +8,13 @@ from loguru import logger
 
 class DisplayTextCleaner:
     """
-    Limpa o texto mostrado ao avaliador, sem alterar os dados.
+    Cleans the text shown to the evaluator, without changing the data.
 
-    O `waashk/books` original traz quase todo texto como
-    "título . descrição em minúsculas Descrição Original", isto é, a mesma
-    descrição duas vezes. Quando a segunda metade é idêntica à primeira
-    (ignorando maiúsculas e espaços), mostra só "título . Descrição Original".
-    Qualquer outro texto é devolvido sem mudança.
+    The original `waashk/books` has almost every text as
+    "title . lowercase description Original Description", i.e., the same
+    description twice. When the second half is identical to the first
+    (ignoring case and spaces), it shows only "title . Original Description".
+    Any other text is returned unchanged.
     """
 
     SEPARATOR = " . "
@@ -33,7 +33,7 @@ class DisplayTextCleaner:
             return text
         probe = self._norm(body)[: self.MIN_LENGTH]
         lowered = body.lower()
-        # Início da 2ª cópia: próxima ocorrência do começo da descrição
+        # Start of the 2nd copy: next occurrence of the beginning of the description
         start = lowered.find(probe[:20], len(probe))
         while start != -1:
             first, second = body[:start], body[start:]

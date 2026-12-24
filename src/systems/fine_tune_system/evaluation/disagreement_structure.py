@@ -1,4 +1,4 @@
-"""Disagreement Structure - Mede se o classificador de cada regime reproduz a divergência das LLMs nos textos 2x1 do teste (RQ6)"""
+"""Disagreement Structure - Measures whether each regime's classifier reproduces the LLM disagreement on the 2x1 test texts (RQ6)"""
 
 import re
 from pathlib import Path
@@ -15,8 +15,8 @@ from src.utils.get_text_id_from_text import get_text_id_from_text
 
 class DisagreementStructure:
     """
-    Métricas por fold, em formato longo, sobre as probabilidades do teste de cada regime
-    Responsabilidades: mapear text_id → (classe majoritária, classe minoritária, estrato) pelo consenso e medir top-2, confiança e massa na classe da LLM minoritária
+    Per-fold metrics, in long format, over each regime's test probabilities
+    Responsibilities: map text_id → (majority class, minority class, stratum) from the consensus and measure top-2, confidence and mass on the minority LLM's class
     """
 
     VOTE_COLUMN = re.compile(r".+_consensus$")
@@ -26,7 +26,7 @@ class DisagreementStructure:
         self.comparison = comparison
 
     def votes(self, dataset: str) -> pd.DataFrame:
-        """text_id → majority, minority e dissenter (só 2x1; LLM do voto minoritário) e stratum (3x0, 2x1, 1x1x1 ou voto_invalido)"""
+        """text_id → majority, minority and dissenter (2x1 only; LLM of the minority vote) and stratum (3x0, 2x1, 1x1x1 or voto_invalido)"""
         consensus = pd.read_csv(self.comparison.annotation_dir(dataset) / "consensus" / "dataset_consenso.csv")
         vote_cols = [c for c in consensus.columns if self.VOTE_COLUMN.match(c)]
         votes = consensus[vote_cols].to_numpy()
@@ -47,7 +47,7 @@ class DisagreementStructure:
         return df[~df.index.duplicated()]
 
     def fold_metrics(self, predictions: pd.DataFrame, votes: pd.DataFrame) -> Dict[str, float]:
-        """top-2 e confiança (geral e por estrato) e, nos 2x1, massa e posto da classe minoritária e acurácia por quem acertou"""
+        """top-2 and confidence (overall and per stratum) and, on 2x1, mass and rank of the minority class and accuracy by who was right"""
         probs = predictions[[c for c in predictions.columns if c.startswith("prob_")]].to_numpy()
         y = predictions["label"].to_numpy().astype(int)
         info = votes.reindex(predictions["text_id"])
@@ -80,7 +80,7 @@ class DisagreementStructure:
         return {k: float(v) for k, v in metrics.items()}
 
     def load_folds(self) -> pd.DataFrame:
-        """Formato longo (dataset, system, metric, fold, value), como o RegimeComparison.load_folds"""
+        """Long format (dataset, system, metric, fold, value), like RegimeComparison.load_folds"""
         rows = []
         for dataset in self.comparison.annotation_dates:
             votes = self.votes(dataset)

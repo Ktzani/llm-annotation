@@ -1,5 +1,5 @@
 """
-Interface Settings - Configuração da interface web da validação humana
+Interface Settings - Configuration of the human validation web interface
 """
 import os
 from pathlib import Path
@@ -24,13 +24,13 @@ from src.systems.human_validation_system.pipeline import HumanValidationPipeline
 
 class InterfaceSettings:
     """
-    Configurações da interface (experimentos, códigos de acesso, banco).
+    Interface settings (experiments, access codes, database).
 
-    Responsabilidades:
-    - Definir quais experimentos (dataset -> data) a interface conduz
-    - Guardar os avaliadores de cada dataset, os códigos de acesso e os nomes (vindos do .env)
-    - Resolver o caminho do banco SQLite (padrão: `data/validacao_humana/validacao_humana.db`)
-    - Guardar destinatário e credenciais (Resend ou SMTP) do aviso por email (vindos do .env)
+    Responsibilities:
+    - Define which experiments (dataset -> date) the interface runs
+    - Store the evaluators of each dataset, the access codes and the names (from .env)
+    - Resolve the SQLite database path (default: `data/validacao_humana/validacao_humana.db`)
+    - Store the recipient and credentials (Resend or SMTP) of the email notice (from .env)
     """
 
     def __init__(
@@ -59,7 +59,7 @@ class InterfaceSettings:
         unmapped = [d for d in experiments if d not in mapping]
         if unmapped:
             raise ValueError(f"Datasets sem avaliadores definidos em EVALUATORS_BY_DATASET: {unmapped}")
-        # Só os avaliadores dos experimentos conduzidos precisam de código
+        # Only the evaluators of the experiments being run need a code
         self.evaluators_by_dataset = {d: list(mapping[d]) for d in experiments}
         self.evaluators = list(dict.fromkeys(e for names in self.evaluators_by_dataset.values() for e in names))
         missing = [self.code_variable(e) for e in self.evaluators if not evaluator_codes.get(e)]
@@ -85,31 +85,31 @@ class InterfaceSettings:
         logger.debug(f"InterfaceSettings: {list(experiments)} | banco em {self.db_path}")
 
     def evaluators_for(self, dataset: str) -> List[str]:
-        """Os 3 avaliadores do dataset."""
+        """The 3 evaluators of the dataset."""
         return self.evaluators_by_dataset[dataset]
 
     def evaluator_name(self, evaluator: str) -> str:
-        """Nome do avaliador para a tela do administrador; sem nome no .env, o próprio login."""
+        """Evaluator name for the administrator screen; without a name in .env, the login itself."""
         return self.evaluator_names.get(evaluator, evaluator)
 
     @staticmethod
     def code_variable(evaluator: str) -> str:
-        """Variável do .env com o código do avaliador (ex.: HV_EVALUATOR_BOOKS_1_CODE)."""
+        """.env variable with the evaluator's code (e.g., HV_EVALUATOR_BOOKS_1_CODE)."""
         return f"HV_EVALUATOR_{evaluator.upper()}_CODE"
 
     @staticmethod
     def name_variable(evaluator: str) -> str:
-        """Variável do .env com o nome do avaliador (ex.: HV_EVALUATOR_BOOKS_1_NAME), fora do repositório."""
+        """.env variable with the evaluator's name (e.g., HV_EVALUATOR_BOOKS_1_NAME), outside the repository."""
         return f"HV_EVALUATOR_{evaluator.upper()}_NAME"
 
     @staticmethod
     def experiment_variable(dataset: str) -> str:
-        """Variável do .env com a data do experimento (ex.: HV_EXPERIMENT_BOOKS)."""
+        """.env variable with the experiment date (e.g., HV_EXPERIMENT_BOOKS)."""
         return f"HV_EXPERIMENT_{dataset.upper()}"
 
     @classmethod
     def experiments_from_env(cls) -> Dict[str, str]:
-        """Datasets de VALIDATION_DATASETS que têm data definida no ambiente."""
+        """Datasets from VALIDATION_DATASETS that have a date defined in the environment."""
         dates = {d: os.getenv(cls.experiment_variable(d), "").strip() for d in VALIDATION_DATASETS}
         return {d: date for d, date in dates.items() if date}
 
@@ -120,7 +120,7 @@ class InterfaceSettings:
         results_dir: Optional[str] = None,
         increment_size: Optional[int] = None,
     ) -> "InterfaceSettings":
-        """Lê HV_* do ambiente; argumentos explícitos têm prioridade."""
+        """Reads HV_* from the environment; explicit arguments take precedence."""
         return cls(
             experiments=experiments or cls.experiments_from_env(),
             results_dir=results_dir or os.getenv("HV_RESULTS_DIR", "data/results"),
@@ -133,7 +133,7 @@ class InterfaceSettings:
             smtp_host=os.getenv("HV_SMTP_HOST", SMTP_DEFAULT_HOST),
             smtp_port=int(os.getenv("HV_SMTP_PORT", SMTP_DEFAULT_PORT)),
             smtp_user=os.getenv("HV_SMTP_USER") or None,
-            # Senhas de app do Gmail são exibidas com espaços; o SMTP aceita sem eles
+            # Gmail app passwords are displayed with spaces; SMTP accepts them without
             smtp_password=(os.getenv("HV_SMTP_PASSWORD") or "").replace(" ", "") or None,
             resend_api_key=os.getenv("HV_RESEND_API_KEY") or None,
             resend_sender=os.getenv("HV_RESEND_FROM") or RESEND_DEFAULT_SENDER,

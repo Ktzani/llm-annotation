@@ -6,8 +6,8 @@ from loguru import logger
 from src.config.conflict_resolution import CONFLICT_RESOLUTION_STRATEGIES
 class ConsensusCalculator:
     """
-    Calcula consenso e aplica estratégias de resolução de conflitos
-    conforme definido nas configurações globais.
+    Computes consensus and applies conflict resolution strategies
+    as defined in the global settings.
     """
 
     def __init__(
@@ -42,7 +42,7 @@ class ConsensusCalculator:
         return len(counts) >= 2 and counts[0] == counts[1]
 
     # -------------------------------------------------------------------------
-    # ESTRATÉGIAS DE RESOLUÇÃO DE CONFLITOS
+    # CONFLICT RESOLUTION STRATEGIES
     # -------------------------------------------------------------------------
     def _apply_majority_vote(self, annotations: List[Any]) -> Any:
         return Counter(annotations).most_common(1)[0][0]
@@ -66,8 +66,8 @@ class ConsensusCalculator:
 
     def _apply_remove_outliers(self, annotations: List[Any]) -> Any:
         """
-        Remove classes minoritárias se forem muito distantes
-        (baseado em frequência relativa).
+        Removes minority classes if they are too far off
+        (based on relative frequency).
         """
         counter = Counter(annotations)
         total = len(annotations)
@@ -76,10 +76,10 @@ class ConsensusCalculator:
         filtered = [c for c, cnt in counter.items() if cnt / total >= threshold]
         if len(filtered) == 1:
             return filtered[0]
-        return None  # ainda tem conflito
+        return None  # still has a conflict
 
     # -------------------------------------------------------------------------
-    # MÉTODO PRINCIPAL
+    # MAIN METHOD
     # -------------------------------------------------------------------------
 
     def calculate_consensus(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -88,10 +88,10 @@ class ConsensusCalculator:
         consensus_cols = self._extract_consensus_columns(df)
         df["all_annotations"] = df[consensus_cols].apply(list, axis=1)
 
-        # Nome dos modelos capturados via prefixo da coluna
+        # Model names captured from the column prefix
         model_names = [col.replace("_consensus", "") for col in consensus_cols]
 
-        # Métricas básicas
+        # Basic metrics
         df["unique_annotations"] = df["all_annotations"].apply(lambda x: len(set(x)))
         df["most_common_annotation"] = df["all_annotations"].apply(
             lambda x: Counter(x).most_common(1)[0][0] if x else None
@@ -116,14 +116,14 @@ class ConsensusCalculator:
             axis=1
         )
 
-        # Flag para revisão manual (se estratégia determinar isso)
+        # Flag for manual review (if the strategy calls for it)
         df["needs_review"] = df["resolved_annotation"].isna()
 
         self._log_stats(df)
         return df
 
     # -------------------------------------------------------------------------
-    # RESOLUÇÃO DE CONFLITO
+    # CONFLICT RESOLUTION
     # -------------------------------------------------------------------------
 
     def _resolve_conflict(
@@ -133,14 +133,14 @@ class ConsensusCalculator:
         score: float
     ) -> Optional[Any]:
 
-        # Se já atingiu consenso, retorna a classe majoritária
+        # If consensus was already reached, returns the majority class
         if score >= self.consensus_threshold:
             return Counter(annotations).most_common(1)[0][0]
 
         strategy_name = self.default_strategy
         strategy = self.conflict_resolution_strategies[strategy_name]
 
-        # Escolhe estratégia
+        # Pick the strategy
         if strategy_name == "majority_vote":
             return self._apply_majority_vote(annotations)
 

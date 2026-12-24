@@ -1,5 +1,5 @@
 """
-Consensus Analyzer - Análise de consenso refatorada
+Consensus Analyzer - Refactored consensus analysis
 """
 
 import pandas as pd
@@ -14,13 +14,13 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 
 class ConsensusEvaluator:
     """
-    Analisa consenso entre anotadores
+    Analyzes consensus between annotators
     
-    Coordena:
-    - ConsensusMetrics: cálculo de métricas estatísticas
-    - ConsensusCalculator: cálculo de consenso e resolução de conflitos
-    - Geração de relatórios
-    - Identificação de casos problemáticos
+    Coordinates:
+    - ConsensusMetrics: computation of statistical metrics
+    - ConsensusCalculator: consensus computation and conflict resolution
+    - Report generation
+    - Identification of problematic cases
     """
 
     def __init__(
@@ -31,10 +31,10 @@ class ConsensusEvaluator:
     ):
         """
         Args:
-            categories: Lista de categorias válidas
-            calculator: Instância de ConsensusCalculator (injecção de dependência)
+            categories: List of valid categories
+            calculator: ConsensusCalculator instance (dependency injection)
         """
-        self.calculator = calculator  # componente externo que calcula consenso interno
+        self.calculator = calculator  # external component that computes the internal consensus
         self.categories = categories
 
         
@@ -48,18 +48,18 @@ class ConsensusEvaluator:
         logger.debug("ConsensusAnalyzer inicializado")
 
     # -------------------------------------------------------------------------
-    # CONSENSO GLOBAL (usa o ConsensusCalculator)
+    # GLOBAL CONSENSUS (uses the ConsensusCalculator)
     # -------------------------------------------------------------------------
 
     def compute_consensus(self, df: pd.DataFrame) -> pd.DataFrame:
         """
-        Aplica o ConsensusCalculator no dataframe.
+        Applies the ConsensusCalculator to the dataframe.
 
         Args:
-            df: DataFrame original com colunas '*_consensus'
+            df: Original DataFrame with '*_consensus' columns
 
         Returns:
-            DataFrame enriquecido com colunas:
+            DataFrame enriched with the columns:
             - all_annotations
             - consensus_score
             - resolved_annotation
@@ -76,7 +76,7 @@ class ConsensusEvaluator:
         return df
 
     # -------------------------------------------------------------------------
-    # RELATÓRIO COMPLETO (ORQUESTRADOR)
+    # FULL REPORT (ORCHESTRATOR)
     # -------------------------------------------------------------------------
 
     def generate_consensus_report(self, df: pd.DataFrame) -> Dict:
@@ -146,7 +146,7 @@ class ConsensusEvaluator:
         return fleiss, interpretation
 
     # -------------------------------------------------------------------------
-    # 4. CASOS PROBLEMÁTICOS
+    # 4. PROBLEMATIC CASES
     # -------------------------------------------------------------------------
 
     def _report_problematic_cases(self, df, annotator_cols):
@@ -166,15 +166,15 @@ class ConsensusEvaluator:
         ground_truth_col: str = "ground_truth",
     ):
         """
-        Avalia o consenso final contra o ground truth.
+        Evaluates the final consensus against the ground truth.
         
-        Retorna:
+        Returns:
             - accuracy (float)
             - classification_report (str)
             - confusion_matrix (np.ndarray)
         """
 
-        # Rótulos como inteiros: ground_truth pode vir float do CSV e viraria chave "0.0" no report
+        # Labels as integers: ground_truth may come as float from the CSV and would become key "0.0" in the report
         df_with_consensus = df_with_consensus.dropna(subset=[ground_truth_col, "resolved_annotation"]).copy()
         df_with_consensus[ground_truth_col] = df_with_consensus[ground_truth_col].astype(int)
         df_with_consensus["resolved_annotation"] = df_with_consensus["resolved_annotation"].astype(int)
@@ -193,7 +193,7 @@ class ConsensusEvaluator:
             df_with_consensus["resolved_annotation"],
             output_dict=True
         )
-        # sklearn devolve support como float (ex.: 4682.0)
+        # sklearn returns support as float (e.g. 4682.0)
         for metrics in cls_report.values():
             if isinstance(metrics, dict) and "support" in metrics:
                 metrics["support"] = int(metrics["support"])
@@ -209,7 +209,7 @@ class ConsensusEvaluator:
         return accuracy, cls_report, cm
 
     # -------------------------------------------------------------------------
-    # IDENTIFICAÇÃO DE CASOS PROBLEMÁTICOS
+    # IDENTIFICATION OF PROBLEMATIC CASES
     # -------------------------------------------------------------------------
 
     def identify_problematic_cases(
@@ -219,15 +219,15 @@ class ConsensusEvaluator:
         threshold: float = 0.6
     ) -> pd.DataFrame:
         """
-        Identifica casos problemáticos — baixo consenso entre anotadores.
+        Identifies problematic cases — low consensus between annotators.
 
         Args:
             df: DataFrame
-            annotator_cols: lista de colunas de anotadores
-            threshold: valor mínimo para ser considerado confiável
+            annotator_cols: list of annotator columns
+            threshold: minimum value to be considered reliable
 
         Returns:
-            DataFrame com:
+            DataFrame with:
             - text_id
             - text
             - consensus_score

@@ -2,45 +2,45 @@
 Dataset Configurations - HuggingFace Datasets (waashk)
 """
 # =============================================================================
-# CONFIGURAÇÕES DE DATASETS DO HUGGINGFACE (waashk)
+# HUGGINGFACE DATASET CONFIGURATIONS (waashk)
 # =============================================================================
 
 EXEMPLO_USO_DATASETS = {
     # ==========================================================================
-    # INSTRUÇÕES DE USO:
+    # USAGE INSTRUCTIONS:
     # 
-    # 1. Veja seus datasets em: https://huggingface.co/waashk
-    # 2. Para cada dataset, adicione uma entrada aqui
+    # 1. See your datasets at: https://huggingface.co/waashk
+    # 2. For each dataset, add an entry here
     # 
-    # EXEMPLO DE ESTRUTURA:
-    # "nome_dataset": {
-    #     "path": "waashk/nome-exato-no-hf",
-    #     "text_column": "nome_da_coluna_texto",
-    #     "label_column": "nome_da_coluna_label",  # ou None se não tiver
-    #     "categories": ["Cat1", "Cat2"],  # ou None para extrair auto
-    #     "description": "Breve descrição do dataset"
+    # STRUCTURE EXAMPLE:
+    # "dataset_name": {
+    #     "path": "waashk/exact-name-on-hf",
+    #     "text_column": "text_column_name",
+    #     "label_column": "label_column_name",  # or None if there is none
+    #     "categories": ["Cat1", "Cat2"],  # or None to extract automatically
+    #     "description": "Short dataset description"
     # }
     # ==========================================================================
     
-    # Exemplo 1: Dataset com labels (para validação)
+    # Example 1: Dataset with labels (for validation)
     "exemplo_com_labels": {
-        "path": "PATH/seu-dataset-aqui",  # AJUSTE
-        "text_column": "text",              # AJUSTE
-        "label_column": "label",            # AJUSTE
-        "categories": None,                  # Extrair automaticamente
+        "path": "PATH/seu-dataset-aqui",  # ADJUST
+        "text_column": "text",              # ADJUST
+        "label_column": "label",            # ADJUST
+        "categories": None,                  # Extract automatically
         "description": "Dataset exemplo com ground truth para validação"
     },
     
-    # Exemplo 2: Dataset sem labels (anotação pura)
+    # Example 2: Dataset without labels (pure annotation)
     "exemplo_sem_labels": {
-        "path": "PATH/outro-dataset",     # AJUSTE
-        "text_column": "content",           # AJUSTE
-        "label_column": None,               # Sem labels existentes
-        "categories": ["Categoria1", "Categoria2", "Categoria3"],  # DEFINA             
+        "path": "PATH/outro-dataset",     # ADJUST
+        "text_column": "content",           # ADJUST
+        "label_column": None,               # No existing labels
+        "categories": ["Categoria1", "Categoria2", "Categoria3"],  # DEFINE             
         "description": "Dataset para anotação do zero"
     },
     
-    # Exemplo 3: Combinar múltiplos splits
+    # Example 3: Combine multiple splits
     "exemplo_dataset_completo": {
         "path": "PATH/dataset-completo",
         "text_column": "text",
@@ -51,7 +51,7 @@ EXEMPLO_USO_DATASETS = {
 }
 
 # =============================================================================
-# DATASETS REAIS (waashk)
+# REAL DATASETS (waashk)
 # =============================================================================
 
 DATASETS = {

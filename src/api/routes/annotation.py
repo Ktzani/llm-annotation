@@ -15,7 +15,7 @@ jobs = QueuedJobs("annotation", annotation_jobs, job_queue)
 
 @router.post("/", response_model=AnnotationStatus)
 async def create_annotation(config: AnnotationRequest):
-    """Enfileira uma nova anotação (o worker executa os jobs da fila um por vez)"""
+    """Enqueues a new annotation (the worker runs the queued jobs one at a time)"""
     annotation_id = str(uuid.uuid4())
     status = AnnotationStatus(annotation_id=annotation_id, status="queued", created_at=datetime.now())
     label = f"{config.dataset_name} ({', '.join(config.models)})"
@@ -27,25 +27,25 @@ async def create_annotation(config: AnnotationRequest):
 
 @router.get("/{annotation_id}", response_model=AnnotationStatus)
 async def get_annotation(annotation_id: str):
-    """Obtém o status de uma anotação"""
+    """Gets the status of an annotation"""
     return jobs.get(annotation_id)
 
 
 @router.get("/")
 async def list_annotations():
-    """Lista todas as anotações"""
+    """Lists all annotations"""
     annotations = jobs.list()
     return {"total": len(annotations), "annotations": annotations}
 
 
 @router.delete("/{annotation_id}")
 async def delete_annotation(annotation_id: str):
-    """Remove uma anotação do histórico"""
+    """Removes an annotation from the history"""
     jobs.delete(annotation_id)
     return {"message": "Anotação removida com sucesso"}
 
 
 @router.post("/{annotation_id}/cancel")
 async def cancel_annotation(annotation_id: str):
-    """Cancela a anotação: na fila, sai dela; em execução, interrompe os modelos e salva o que já foi anotado"""
+    """Cancels the annotation: if queued, leaves the queue; if running, stops the models and saves what was already annotated"""
     return {"message": jobs.cancel(annotation_id)}

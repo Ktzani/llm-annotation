@@ -1,4 +1,4 @@
-"""Selection Store - Versiona os artefatos da seleção de instâncias por método e parâmetros"""
+"""Selection Store - Versions the instance selection artifacts by method and parameters"""
 
 import json
 from pathlib import Path
@@ -16,8 +16,8 @@ from src.systems.instance_selection_system.filtering.annotation_filter import (
 
 class InstanceSelectionStore:
     """
-    Versiona a seleção de uma anotação em instance_selection/<método>_<params>_seed<N>/
-    Responsabilidades: resolver os parâmetros efetivos, nomear a pasta, salvar e recarregar a seleção
+    Versions an annotation's selection in instance_selection/<method>_<params>_seed<N>/
+    Responsibilities: resolve the effective parameters, name the folder, save and reload the selection
     """
 
     FILTERED_FILE = "dataset_filtrado.csv"
@@ -38,13 +38,13 @@ class InstanceSelectionStore:
 
     @staticmethod
     def resolve_params(method: str, params: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-        """Defaults do método (config central) sobrescritos pelos params informados"""
+        """Method defaults (central config) overridden by the given params"""
         defaults = {k: v for k, v in INSTANCE_SELECTION_STRATEGIES.get(method, {}).items() if k != "description"}
         return {**defaults, **(params or {})}
 
     @staticmethod
     def run_name(method: str, params: Dict[str, Any], random_state: int) -> str:
-        """Nome determinístico: <método>_<param><valor>..._seed<N> (params em ordem alfabética)"""
+        """Deterministic name: <method>_<param><value>..._seed<N> (params in alphabetical order)"""
         def fmt(value):
             is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
             return f"{value:g}" if is_number else str(value)

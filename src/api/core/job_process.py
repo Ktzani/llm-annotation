@@ -1,5 +1,5 @@
 """
-Job Process - Executa um job pesado (ex.: fine-tuning) num processo separado da API
+Job Process - Runs a heavy job (e.g., fine-tuning) in a process separate from the API
 """
 
 import asyncio
@@ -14,9 +14,9 @@ from loguru import logger
 
 
 def _run_in_child(target: Callable[..., Any], conn, args: tuple) -> None:
-    """Ponto de entrada do processo filho: executa o job e devolve progresso/resultado pelo pipe"""
+    """Child process entry point: runs the job and sends progress/result back through the pipe"""
     if hasattr(os, "setsid"):
-        os.setsid()  # Grupo próprio: o kill alcança também os processos criados pelo job
+        os.setsid()  # Own group: the kill also reaches the processes created by the job
 
     from src.api.core.config import setup_logger
     setup_logger()
@@ -33,15 +33,15 @@ def _run_in_child(target: Callable[..., Any], conn, args: tuple) -> None:
 
 class JobProcess:
     """
-    Executa uma função num processo filho, fora do event loop da API
-    Responsabilidades: iniciar o processo, repassar as mensagens dele e matá-lo junto com os filhos
+    Runs a function in a child process, outside the API event loop
+    Responsibilities: start the process, relay its messages and kill it along with its children
     """
 
     def __init__(self, target: Callable[..., Any], *args: Any):
         """
         Args:
-            target: função de módulo (picklable) chamada como target(report, *args);
-                report(**progress) envia progresso para a API
+            target: module-level function (picklable) called as target(report, *args);
+                report(**progress) sends progress to the API
         """
         ctx = mp.get_context("spawn")
         self._conn, self._child_conn = ctx.Pipe(duplex=False)
@@ -49,10 +49,10 @@ class JobProcess:
 
     def start(self) -> None:
         self._process.start()
-        self._child_conn.close()  # Só o filho escreve; sem isso o recv não detecta o fim do processo
+        self._child_conn.close()  # Only the child writes; without this, recv does not detect the end of the process
 
     async def messages(self) -> AsyncIterator[Tuple[str, Any]]:
-        """Mensagens do job: ("progress", dict) durante a execução e ("result", valor) no fim"""
+        """Job messages: ("progress", dict) during the run and ("result", value) at the end"""
         while True:
             try:
                 kind, payload = await asyncio.to_thread(self._conn.recv)
@@ -67,7 +67,7 @@ class JobProcess:
                 return
 
     async def kill(self) -> None:
-        """Mata o processo e os filhos dele (ex.: folds do cross-validation), liberando a GPU"""
+        """Kills the process and its children (e.g., cross-validation folds), freeing the GPU"""
         pid = self._process.pid
         if pid is None:
             return
@@ -79,7 +79,7 @@ class JobProcess:
             try:
                 os.killpg(pid, signal.SIGKILL)
             except ProcessLookupError:
-                self._process.kill()  # Ainda não criou o grupo (nem filhos)
+                self._process.kill()  # Group not created yet (nor children)
 
         await asyncio.to_thread(self._process.join)
         logger.info(f"Processo do job {pid} encerrado")

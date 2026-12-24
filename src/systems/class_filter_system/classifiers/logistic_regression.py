@@ -1,9 +1,9 @@
 """
-Filtro de classes por Regressão Logística sobre TF-IDF.
+Class filter by Logistic Regression over TF-IDF.
 
-Primeira implementação de `ClassFilterBase`. Vetorização e classificador são
-`fit`ados apenas no conjunto de treino (fit part); o held-out é `transform`ado,
-nunca `fit_transform`ado — evita vazamento de vocabulário do held-out.
+First implementation of `ClassFilterBase`. Vectorizer and classifier are
+`fit` only on the training set (fit part); the held-out is `transform`ed,
+never `fit_transform`ed — avoids leaking the held-out vocabulary.
 """
 from typing import List
 
@@ -17,12 +17,12 @@ from src.systems.class_filter_system.classifiers.base import ClassFilterBase
 
 class LogisticRegressionClassFilter(ClassFilterBase):
     """
-    TF-IDF + LogisticRegression, reaproveitando o `TextVectorizer` compartilhado
-    (mesmos parâmetros de TF-IDF do restante do repo).
+    TF-IDF + LogisticRegression, reusing the shared `TextVectorizer`
+    (same TF-IDF parameters as the rest of the repo).
 
-    Usa `fit` no fit part e `transform` no held-out (não `fit_transform`), para
-    que o vocabulário/IDF nunca seja aprendido com o pedaço previsto — sem
-    vazamento.
+    Uses `fit` on the fit part and `transform` on the held-out (not `fit_transform`),
+    so that the vocabulary/IDF is never learned from the predicted chunk — no
+    leakage.
     """
 
     def __init__(

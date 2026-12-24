@@ -1,5 +1,5 @@
 """
-Answer Key Writer - Gera o gabarito interno de cada rodada
+Answer Key Writer - Generates the internal answer key of each round
 """
 from pathlib import Path
 from typing import Dict, List
@@ -10,12 +10,12 @@ from loguru import logger
 
 class AnswerKeyWriter:
     """
-    Gera o gabarito que liga id_anonimo ao documento original e aos rótulos.
+    Generates the answer key that links id_anonimo to the original document and the labels.
 
-    Responsabilidades:
-    - Montar as colunas do gabarito a partir da rodada já ordenada
-    - Exibir rótulos de LLM e consolidado pelo nome da classe (mesmo vocabulário
-      das planilhas); rotulo_referencia mantém o código numérico
+    Responsibilities:
+    - Build the answer key columns from the already ordered round
+    - Show the LLM and consolidated labels by class name (same vocabulary
+      as the spreadsheets); rotulo_referencia keeps the numeric code
     """
 
     COLUMNS = [
@@ -38,7 +38,7 @@ class AnswerKeyWriter:
         logger.debug("AnswerKeyWriter inicializado")
 
     def build(self, sample: pd.DataFrame) -> pd.DataFrame:
-        """Gabarito na mesma ordem da planilha (`sample` já ordenado e com id_anonimo)."""
+        """Answer key in the same order as the spreadsheet (`sample` already ordered and with id_anonimo)."""
         key = pd.DataFrame({
             "id_anonimo": sample["id_anonimo"].values,
             "id_original": sample["text_id"].values,

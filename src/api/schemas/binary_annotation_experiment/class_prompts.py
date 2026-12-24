@@ -7,7 +7,7 @@ from src.systems.llm_annotation_system.core.binary_response_processor import Bin
 
 class BinaryExample(BaseModel):
     """
-    Exemplo rotulado do prompt de uma classe.
+    Labeled example of a class prompt.
     """
 
     text: str = Field(
@@ -23,7 +23,7 @@ class BinaryExample(BaseModel):
     @field_validator("answer")
     @classmethod
     def _validate_answer(cls, value: str) -> str:
-        """A resposta do exemplo precisa ser sim/não"""
+        """The example answer must be yes/no"""
         if BinaryResponseProcessor.parse_answer(value) == -1:
             raise ValueError(f"answer '{value}' inválido (use \"yes\"/\"no\" ou \"sim\"/\"não\")")
         return value.strip()
@@ -31,12 +31,12 @@ class BinaryExample(BaseModel):
 
 class ClassPrompt(BaseModel):
     """
-    Prompt de uma classe na anotação binária.
+    Prompt of one class in the binary annotation.
 
-    Duas formas:
-    - `prompt`: prompt completo da classe (precisa do marcador {text}); ou
-    - `description` (+ `examples`): entram no template padrão (BINARY_CLASS_PROMPT ou custom_prompt).
-    Cada exemplo é um texto livre (situação que ilustra a classe) ou {"text", "answer"}.
+    Two forms:
+    - `prompt`: full class prompt (needs the {text} placeholder); or
+    - `description` (+ `examples`): go into the default template (BINARY_CLASS_PROMPT or custom_prompt).
+    Each example is free text (a situation that illustrates the class) or {"text", "answer"}.
     """
 
     prompt: Optional[str] = Field(
@@ -60,12 +60,12 @@ class ClassPrompt(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _from_string(cls, value):
-        """Aceita o prompt completo direto como string no lugar do objeto"""
+        """Accepts the full prompt directly as a string instead of the object"""
         return {"prompt": value} if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def _validate_prompt(self) -> "ClassPrompt":
-        """Exige o prompt completo (com {text}) ou a descrição da classe"""
+        """Requires the full prompt (with {text}) or the class description"""
         if self.prompt:
             if "{text}" not in self.prompt:
                 raise ValueError("o prompt da classe precisa do marcador {text}")

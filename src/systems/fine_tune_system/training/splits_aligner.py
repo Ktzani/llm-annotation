@@ -16,12 +16,12 @@ class CVSplitAligner:
         train_transform: Optional[Callable[[int, pd.DataFrame], pd.DataFrame]] = None,
     ):
         """
-        dataset: dataset carregado do HF -> {fold: {"train": df, "val": df}}
-        id_column: coluna única que identifica cada texto
-        allow_duplicate_ids: se True, permite `id_column` repetido no conjunto
-            anotado (modo perspectivismo: uma linha por LLM por texto). Quando
-            False (default), mantém a checagem de unicidade do modo agregado.
-        train_transform: (fold, treino anotado) → treino; alvo que depende do fold (ex.: minoria permutada)
+        dataset: dataset loaded from HF -> {fold: {"train": df, "val": df}}
+        id_column: unique column that identifies each text
+        allow_duplicate_ids: if True, allows a repeated `id_column` in the annotated
+            set (perspectivism mode: one row per LLM per text). When
+            False (default), keeps the uniqueness check of the aggregated mode.
+        train_transform: (fold, annotated train) → train; fold-dependent target (e.g. permuted minority)
         """
         self.dataset = dataset
         self.id_column = id_column
@@ -32,25 +32,25 @@ class CVSplitAligner:
         
 
     # -------------------------
-    # Adicionar IDs ao dataset do HF
+    # Add IDs to the HF dataset
     # -------------------------
     def _add_ids(self):
         """
-        Adiciona text_id baseado na ordem dos dados (caso HF não tenha)
+        Adds text_id based on the data order (in case HF does not have it)
         """
         for split in self.dataset.keys():
             # TRAIN
             if "text_id" not in self.dataset[split]["train"].columns:
                 self.dataset[split]["train"]["text_id"] = self.dataset[split]["train"]["text"].apply(get_text_id_from_text)
 
-            # VAL OU TEST
+            # VAL OR TEST
             target_split = "val" if "val" in self.dataset[split] else "test"
 
             if "text_id" not in self.dataset[split][target_split].columns:
                 self.dataset[split][target_split]["text_id"] = self.dataset[split][target_split]["text"].apply(get_text_id_from_text)
             
     # -------------------------
-    # Alinhar split
+    # Align split
     # -------------------------
     def align_split(
         self,
@@ -67,7 +67,7 @@ class CVSplitAligner:
                 hf_df = hf_df.to_pandas()
 
             if split_name == "train":
-                # Treino: labels do consenso LLM (annotated_df)
+                # Train: labels from the LLM consensus (annotated_df)
                 split_ids = set(hf_df[self.id_column])
 
                 aligned_df = annotated_df[
@@ -85,7 +85,7 @@ class CVSplitAligner:
                     f"| Coverage: {coverage:.4f} | Missing: {len(missing)}"
                 )
             else:
-                # Val/test: labels do GT original do HuggingFace (hf_df)
+                # Val/test: labels from the original HuggingFace GT (hf_df)
                 aligned_df = hf_df.copy()
 
                 logger.warning(
@@ -100,16 +100,16 @@ class CVSplitAligner:
             )
 
     # -------------------------
-    # Alinhar todos splits
+    # Align all splits
     # -------------------------
     def align_datasets_splits(
         self,
         annotated_df: pd.DataFrame,
     ) -> Dict[int, Dict[str, Dataset]]:
-        """Alinha splits usando apenas dados anotados (HF só define os IDs)"""
+        """Aligns splits using only annotated data (HF only defines the IDs)"""
 
-        # 🔴 sanity check crítico (relaxado no modo perspectivismo, onde o mesmo
-        # texto aparece uma vez por LLM)
+        # 🔴 critical sanity check (relaxed in perspectivism mode, where the same
+        # text appears once per LLM)
         if not self.allow_duplicate_ids:
             assert annotated_df[self.id_column].is_unique, \
                 "❌ IDs duplicados no dataset anotado!"
@@ -134,7 +134,7 @@ class CVSplitAligner:
             )
 
         # -------------------------
-        # Data leakage check + correção (remove do val/test o que está no train)
+        # Data leakage check + fix (removes from val/test what is in train)
         # -------------------------
         aligned_splits = self._remove_data_leakage(aligned_splits)
 

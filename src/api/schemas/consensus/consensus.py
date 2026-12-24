@@ -5,11 +5,11 @@ from datetime import datetime
 
 class ConsensusRequest(BaseModel):
     """
-    Configuração da aplicação de consenso sobre as anotações de um experimento.
+    Configuration for applying consensus to the annotations of an experiment.
 
-    Espelha os parâmetros de `ConsensusConfig` (mesmos valores usados no entry
-    point `src/run_consensus.py`), permitindo rodar o consenso direto no
-    servidor onde as anotações foram geradas.
+    Mirrors the parameters of `ConsensusConfig` (same values used in the entry
+    point `src/run_consensus.py`), allowing the consensus to run directly on the
+    server where the annotations were generated.
     """
 
     dataset_name: str = Field(
@@ -61,7 +61,7 @@ class ConsensusRequest(BaseModel):
 
 
 class ConsensusStatus(BaseModel):
-    """Status de um job de consenso."""
+    """Status of a consensus job."""
 
     job_id: str
     status: str = "pending"  # pending | running | completed | failed

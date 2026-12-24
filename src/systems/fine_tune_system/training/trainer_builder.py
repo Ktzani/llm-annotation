@@ -7,8 +7,8 @@ from src.systems.fine_tune_system.training.metrics import MetricsComputer
 
 class SoftLabelTrainer(Trainer):
     """
-    Trainer para rótulos em distribuição (soft labels)
-    Responsabilidades: entropia cruzada suave quando o rótulo é uma distribuição; entropia cruzada padrão com rótulo inteiro (avaliação)
+    Trainer for distribution labels (soft labels)
+    Responsibilities: soft cross-entropy when the label is a distribution; standard cross-entropy with an integer label (evaluation)
     """
 
     def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
@@ -18,7 +18,7 @@ class SoftLabelTrainer(Trainer):
 
         outputs = model(**{k: v for k, v in inputs.items() if k != "labels"})
         log_probs = F.log_softmax(outputs.logits, dim=-1)
-        # Distribuição (batch, classes) no treino; rótulo inteiro (batch,) na avaliação, decidido pela forma e não pelo dtype
+        # Distribution (batch, classes) in training; integer label (batch,) in evaluation, decided by shape and not by dtype
         if labels.dim() == 2:
             loss = -(labels.to(log_probs.dtype) * log_probs).sum(dim=-1).mean()
         else:
@@ -44,6 +44,6 @@ class TrainerBuilder:
 
 
 class SoftLabelTrainerBuilder(TrainerBuilder):
-    """Monta o SoftLabelTrainer (regime de soft labels)"""
+    """Builds the SoftLabelTrainer (soft labels regime)"""
 
     trainer_class = SoftLabelTrainer

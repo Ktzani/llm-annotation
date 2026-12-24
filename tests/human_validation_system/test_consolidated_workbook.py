@@ -1,5 +1,5 @@
 """
-Planilha consolidada: quatro abas e nenhuma rodada anterior perdida.
+Consolidated spreadsheet: four sheets and no earlier round lost.
 """
 import pandas as pd
 
@@ -8,7 +8,7 @@ from tests.human_validation_system.conftest import DATASET, answer_all
 
 
 def run_round(client, admin, evaluators):
-    """Abre a rodada se ainda não houver uma aberta (após o 1º fechamento ela abre sozinha)."""
+    """Opens the round if there is no open one yet (after the 1st closing it opens on its own)."""
     if client.get("/api/admin/status", headers=admin).json()[0]["estado"] != "aberta":
         assert client.post(f"/api/admin/{DATASET}/rodadas", headers=admin).status_code == 200
     for headers in evaluators.values():

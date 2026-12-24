@@ -11,8 +11,8 @@ def evaluate_model_metrics(
         ground_truth_col: str = "ground_truth",
     ) -> pd.DataFrame:
         """
-        Calcula métricas por modelo, considerando -1 como classe de erro válida.
-        Não remove as linhas com -1, pois isso faz parte da avaliação.
+        Computes per-model metrics, treating -1 as a valid error class.
+        Does not drop the rows with -1, since that is part of the evaluation.
         """
 
         logger.info("Calculando métricas por modelo...")
@@ -50,13 +50,13 @@ def evaluate_model_metrics(
             y_true = df_clean[ground_truth_col]
             y_pred = df_clean[col]
             
-            # Filtrar instâncias válidas (remover -1)
+            # Filter valid instances (drop -1)
             valid_mask = (y_true != -1) & (y_pred != -1)
             
             y_true_valid = y_true[valid_mask]
             y_pred_valid = y_pred[valid_mask]
             
-            # Métricas apenas nas predições válidas
+            # Metrics only on the valid predictions
             if len(y_true_valid) > 0:
                 acc = accuracy_score(y_true_valid, y_pred_valid)
                 f1 = f1_score(y_true_valid, y_pred_valid, average="macro")
@@ -65,7 +65,7 @@ def evaluate_model_metrics(
             else:
                 acc, f1, prec, rec = 0, 0, 0, 0
 
-            # Coverage: % de predições != -1
+            # Coverage: % of predictions != -1
             coverage = (y_pred != -1).mean()
 
             results.append({

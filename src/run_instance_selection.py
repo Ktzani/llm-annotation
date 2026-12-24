@@ -1,19 +1,19 @@
 """
-Entry point: filtragem por Seleção de Instâncias (biO-IS).
+Entry point: Instance Selection filtering (biO-IS).
 
-Aplica a técnica biO-IS (waashk/bio-is) para remover instâncias redundantes e
-ruidosas do dataset anotado pelas LLMs (coluna de consenso `resolved_annotation`),
-gerando um conjunto filtrado para o fine-tuning.
+Applies the biO-IS technique (waashk/bio-is) to remove redundant and
+noisy instances from the LLM-annotated dataset (consensus column `resolved_annotation`),
+producing a filtered set for fine-tuning.
 
-Modos: "single" (uma seleção) ou "sweep" (varia um parâmetro, ex.: beta, e salva a retenção de cada valor
-em instance_selection/sweep_<param>.csv; as seleções ficam versionadas e o fine-tuning as reutiliza).
+Modes: "single" (one selection) or "sweep" (varies one parameter, e.g., beta, and saves the retention of each value
+to instance_selection/sweep_<param>.csv; the selections are versioned and fine-tuning reuses them).
 
-As configurações são definidas estaticamente abaixo.
+The settings are defined statically below.
 """
 import sys
 from loguru import logger
 
-# Garante UTF-8 no console do Windows (evita UnicodeEncodeError com emojis/acentos).
+# Ensures UTF-8 on the Windows console (avoids UnicodeEncodeError with emojis/accents).
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except (AttributeError, ValueError):
@@ -30,7 +30,7 @@ from src.systems.instance_selection_system.pipeline import InstanceSelectionConf
 
 
 def run_single(config: InstanceSelectionConfig) -> None:
-    """Uma seleção com os params da config"""
+    """One selection with the config params"""
     result = InstanceSelectionPipeline(config).run()
 
     s = result.stats
@@ -43,21 +43,21 @@ def run_single(config: InstanceSelectionConfig) -> None:
 
 
 def run_sweep(config: InstanceSelectionConfig, param: str, values: list) -> None:
-    """Varia um parâmetro (demais fixos na config) e mede a retenção sobre o conjunto de treino do fine-tuning"""
+    """Varies one parameter (others fixed in the config) and measures the retention on the fine-tuning training set"""
     summary = InstanceSelectionPipeline(config).sweep(param, values)
     columns = [param, "kept_instances", "retention", "removed_redundant", "removed_noise"]
     logger.info(f"Retenção por {param}:\n{summary[columns].to_string(index=False)}")
 
 
 def main() -> None:
-    # Configuração estática
+    # Static configuration
     mode = "sweep"  # "single" | "sweep"
     dataset_name = "books"
     specific_date = "latest"
     method = "bio-is"
     params = {"beta": 0.25, "theta": 0.5}
 
-    # Sweep: varia `sweep_param`, mantendo os demais params acima
+    # Sweep: varies `sweep_param`, keeping the other params above
     sweep_param = "beta"
     sweep_values = [0.25, 0.35, 0.45, 0.55, 0.65, 0.75]
 

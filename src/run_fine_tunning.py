@@ -1,16 +1,16 @@
 """
-Fine-tuning controlado de RoBERTa (GT vs Consenso LLM)
+Controlled RoBERTa fine-tuning (GT vs LLM Consensus)
 
-Este script realiza fine-tuning de modelos RoBERTa comparando resultados
-entre ground truth e consenso de anotações LLM. As configurações (incluindo o
-bloco `instance_selection`) são carregadas de um JSON de experimento.
+This script fine-tunes RoBERTa models, comparing results
+between ground truth and LLM annotation consensus. The settings (including the
+`instance_selection` block) are loaded from an experiment JSON.
 """
 
 import sys
 from pathlib import Path
 from loguru import logger
 
-# Configuração do logger
+# Logger configuration
 logger.remove()
 logger.add(
     sys.stdout,
@@ -22,11 +22,11 @@ from src.systems.fine_tune_system.pipeline import FineTuningPipeline, FineTuning
 
 
 def main():
-    """Função principal
+    """Main function
 
-    O nome do job pode ser informado como argumento de linha de comando
-    (ex.: `python -m src.run_fine_tunning local_job_perspectivism`). Sem
-    argumento, usa `local_job` (modo agregado padrão).
+    The job name can be given as a command-line argument
+    (e.g., `python -m src.run_fine_tunning local_job_perspectivism`). Without
+    an argument, uses `local_job` (default aggregated mode).
     """
     job = "local_job_perspectivism"
     config_path = Path("src/api/experiments") / "fine_tuning" / f"{job}.json"

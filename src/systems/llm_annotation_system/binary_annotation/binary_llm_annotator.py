@@ -1,5 +1,5 @@
 """
-Binary LLM Annotator - Anotação binária: uma pergunta sim/não por (texto, classe, modelo)
+Binary LLM Annotator - Binary annotation: one yes/no question per (text, class, model)
 """
 from typing import List, Dict, Any
 from pathlib import Path
@@ -22,11 +22,11 @@ from src.utils.get_text_id_from_text import get_text_id_from_text
 
 class BinaryLLMAnnotator(LLMAnnotator):
     """
-    Classe principal da anotação binária
+    Main binary annotation class
 
-    Reaproveita do LLMAnnotator a inicialização das LLMs (com alternative_params) e a escrita do
-    checkpoint; troca o motor e o processador pelos binários. Cada texto recebe uma pergunta por
-    classe e modelo, e cada resposta vira uma linha do intermediate.csv (formato longo).
+    Reuses from LLMAnnotator the LLM initialization (with alternative_params) and the checkpoint
+    writing; swaps the engine and the processor for the binary ones. Each text gets one question per
+    class and model, and each answer becomes a row of intermediate.csv (long format).
     """
 
     RESULTS_SUBDIR = "binary"
@@ -46,10 +46,10 @@ class BinaryLLMAnnotator(LLMAnnotator):
     ):
         """
         Args:
-            class_prompts: {código ou nome da classe: ClassPrompt}
-            prompt_template: Template das classes descritas por description/examples
+            class_prompts: {class code or name: ClassPrompt}
+            prompt_template: Template for classes described by description/examples
         """
-        # Sem cache de respostas: o intermediate.csv já guarda todas
+        # No response cache: intermediate.csv already stores them all
         super().__init__(
             dataset_name=dataset_name,
             models=models,
@@ -61,11 +61,11 @@ class BinaryLLMAnnotator(LLMAnnotator):
             keep_alive=keep_alive,
         )
 
-        # Checkpoint separado da anotação multiclasse (formato diferente): <results>/<dataset>/binary/
+        # Checkpoint separate from the multiclass annotation (different format): <results>/<dataset>/binary/
         self.results_dir = self.results_dir / self.RESULTS_SUBDIR
         self.results_dir.mkdir(exist_ok=True, parents=True)
 
-        # Componentes binários no lugar dos multiclasse
+        # Binary components in place of the multiclass ones
         self.response_processor = BinaryResponseProcessor(categories)
         self.annotation_engine = BinaryAnnotationEngine(
             llm_provider=self.llm_provider,
@@ -80,7 +80,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         logger.info(f"BinaryLLMAnnotator inicializado | Classes: {len(self.class_names)}")
 
     def _initialize_llms(self) -> Dict[str, Any]:
-        """Como no multiclasse, mais os binary_params do modelo em llms.py (ex.: thinking desligado)"""
+        """As in multiclass, plus the model's binary_params in llms.py (e.g. thinking off)"""
         llms = super()._initialize_llms()
         for model, llm in llms.items():
             overrides = LLM_CONFIGS.get(model, {}).get("binary_params")
@@ -89,7 +89,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         return llms
 
     async def annotate_single(self, text: str, class_code: int, model: str) -> dict:
-        """Pergunta a um modelo se o texto pertence à classe"""
+        """Asks a model whether the text belongs to the class"""
         return await self.annotation_engine.annotate(
             text=text,
             class_code=class_code,
@@ -98,7 +98,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         )
 
     async def _annotate_answer(self, text: str, class_code: int, model: str) -> Dict[str, Any]:
-        """Uma linha do checkpoint: a resposta do modelo para (texto, classe)"""
+        """One checkpoint row: the model's answer for (text, class)"""
         start = time.perf_counter()
         annotation = await self.annotate_single(text, class_code, model)
         elapsed = time.perf_counter() - start
@@ -125,7 +125,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         class_strategy: ExecutionStrategy,
         max_concurrent_classes: int
     ) -> List[Dict[str, Any]]:
-        """Pergunta a um modelo cada classe do texto, em sequência ou até max_concurrent_classes de uma vez"""
+        """Asks a model each class of the text, in sequence or up to max_concurrent_classes at once"""
         if class_strategy == ExecutionStrategy.SEQUENTIAL:
             return [await self._annotate_answer(text, class_code, model) for class_code in class_codes]
 
@@ -146,13 +146,13 @@ class BinaryLLMAnnotator(LLMAnnotator):
         max_concurrent_classes: int
     ) -> List[Dict[str, Any]]:
         """
-        Anota as perguntas pendentes de um texto com todos os modelos.
+        Annotates a text's pending questions with all models.
 
         Args:
-            pending: {modelo: classes ainda sem resposta no checkpoint}
+            pending: {model: classes still without an answer in the checkpoint}
 
         Returns:
-            Uma linha por (classe, modelo) respondida
+            One row per answered (class, model)
         """
         if model_strategy == ExecutionStrategy.SEQUENTIAL:
             rows = []
@@ -167,7 +167,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         return [row for model_rows in results for row in model_rows]
 
     def _pending_by_text(self, texts: List[str], processed: set) -> Dict[str, Dict[str, List[int]]]:
-        """{texto: {modelo: classes sem resposta}} — só os textos com alguma pergunta pendente"""
+        """{text: {model: unanswered classes}} — only texts with some pending question"""
         pending = {}
         for text in texts:
             text_id = get_text_id_from_text(text)
@@ -189,19 +189,19 @@ class BinaryLLMAnnotator(LLMAnnotator):
         max_concurrent_classes: int = 5
     ) -> pd.DataFrame:
         """
-        Anota um dataset completo: cada texto com todas as classes e modelos.
+        Annotates a full dataset: each text with all classes and models.
 
-        Mesmo fluxo do LLMAnnotator.annotate_dataset (buffer com flush em lote no intermediate.csv e
-        retomada pelo checkpoint), com as classes no lugar das repetições. Os textos vão um por vez:
-        o paralelismo é entre as classes de cada texto.
+        Same flow as LLMAnnotator.annotate_dataset (buffer with batch flush to intermediate.csv and
+        resume from the checkpoint), with the classes in place of the repetitions. Texts go one at a time:
+        the parallelism is across each text's classes.
 
         Args:
-            intermediate: Salva a cada N textos processados
-            class_strategy: Classes de um texto em sequência ou em paralelo
-            max_concurrent_classes: Classes perguntadas ao mesmo tempo, por modelo (com class_strategy=parallel)
+            intermediate: Saves every N processed texts
+            class_strategy: A text's classes in sequence or in parallel
+            max_concurrent_classes: Classes asked at the same time, per model (with class_strategy=parallel)
 
         Returns:
-            DataFrame longo com todas as respostas (incluindo as já existentes no checkpoint)
+            Long DataFrame with all answers (including the ones already in the checkpoint)
         """
         file_path = self.results_dir / "intermediate.csv"
         processed = self._load_checkpoint(file_path)
@@ -209,13 +209,13 @@ class BinaryLLMAnnotator(LLMAnnotator):
 
         self._log_binary_run_info(texts, pending, model_strategy, class_strategy, intermediate, max_concurrent_classes)
 
-        # Um texto por vez: o paralelismo é entre as classes (max_concurrent_classes)
+        # One text at a time: the parallelism is across the classes (max_concurrent_classes)
         semaphore = asyncio.Semaphore(1)
         metrics_lock = asyncio.Lock()
         buffer_lock = asyncio.Lock()
         buffer: list[list[dict]] = []
 
-        # Descarta uma chamada por modelo ANTES de iniciar o cronômetro.
+        # Discards one call per model BEFORE starting the timer.
         if pending:
             await self._warmup(model_strategy)
 
@@ -224,7 +224,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         start_global = time.perf_counter()
 
         async def process_text(text, text_pending):
-            """Anota um texto e adiciona ao buffer; faz flush se atingiu o lote."""
+            """Annotates a text and adds it to the buffer; flushes if the batch is full."""
             nonlocal completed, total_time
 
             async with semaphore:
@@ -241,7 +241,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
                     if len(buffer) >= intermediate:
                         await self._flush_buffer(buffer, file_path)
 
-        # Tasks explícitas: o as_completed não cancela as tasks pendentes quando a anotação é cancelada
+        # Explicit tasks: as_completed does not cancel pending tasks when the annotation is cancelled
         tasks = [asyncio.create_task(process_text(text, text_pending)) for text, text_pending in pending.items()]
         remaining = len(tasks)
 
@@ -256,7 +256,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
                     "it/s": f"{completed / (time.perf_counter() - start_global):.2f}"
                 })
         except asyncio.CancelledError:
-            # Para as chamadas em andamento e salva os textos já anotados para a retomada
+            # Stops the ongoing calls and saves the already annotated texts for the resume
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -272,13 +272,13 @@ class BinaryLLMAnnotator(LLMAnnotator):
         if remaining:
             logger.info(f"Throughput médio: {remaining / total_elapsed:.2f} textos/s")
 
-        # Flush do que sobrou (último lote menor que `intermediate`)
+        # Flush whatever is left (last batch smaller than `intermediate`)
         await self._save_progress(buffer, file_path)
 
         return pd.read_csv(file_path)
 
     async def _flush_buffer(self, buffer: list, file_path: Path) -> None:
-        """Escreve as linhas dos textos do buffer no CSV em append e limpa o buffer"""
+        """Writes the rows of the buffered texts to the CSV in append mode and clears the buffer"""
         df_chunk = pd.DataFrame([row for text_rows in buffer for row in text_rows])
         buffer.clear()
 
@@ -293,8 +293,8 @@ class BinaryLLMAnnotator(LLMAnnotator):
         intermediate: int,
         max_concurrent_classes: int
     ) -> None:
-        """Loga os parâmetros da execução antes de começar a anotação."""
-        # Textos repetidos viram uma pergunta só (mesmo text_id)
+        """Logs the run parameters before starting the annotation."""
+        # Repeated texts become a single question (same text_id)
         unique_texts = len({get_text_id_from_text(text) for text in texts})
         total = unique_texts * len(self.class_names) * len(self.models)
         to_do = sum(len(codes) for by_model in pending.values() for codes in by_model.values())
@@ -305,7 +305,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         logger.info(f"Máximo de classes perguntadas simultaneamente (por modelo): {max_concurrent_classes}")
 
     def _load_checkpoint(self, file_path: Path) -> set:
-        """Perguntas (text_id, class_code, model) já respondidas no checkpoint"""
+        """Questions (text_id, class_code, model) already answered in the checkpoint"""
         if not file_path.exists():
             return set()
 
@@ -315,7 +315,7 @@ class BinaryLLMAnnotator(LLMAnnotator):
         return processed
 
     async def _warmup(self, model_strategy: ExecutionStrategy) -> None:
-        """Uma pergunta descartada por modelo para carregar os pesos na VRAM antes do cronômetro"""
+        """One discarded question per model to load the weights into VRAM before the timer"""
         logger.info(f"Warm-up: carregando {len(self.models)} modelo(s) na VRAM...")
         start = time.perf_counter()
         first_class = next(iter(self.class_names))

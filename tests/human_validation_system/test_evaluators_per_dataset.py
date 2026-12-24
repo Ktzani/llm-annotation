@@ -1,5 +1,5 @@
 """
-Três avaliadores por dataset: cada um vê só o seu dataset e a rodada fecha com os três dele.
+Three evaluators per dataset: each one sees only their dataset and the round closes with its three.
 """
 import shutil
 
@@ -14,7 +14,7 @@ from tests.human_validation_system.conftest import ADMIN_CODE, DATASET, DATE, lo
 OTHER = "dblp"
 TEAMS = {DATASET: ["livro_1", "livro_2", "livro_3"], OTHER: ["artigo_1", "artigo_2", "artigo_3"]}
 CODES = {name: f"code-{name}" for names in TEAMS.values() for name in names}
-NAMES = {"livro_1": "Pessoa A", "livro_2": "Pessoa B"}  # livro_3 sem nome: aparece o login
+NAMES = {"livro_1": "Pessoa A", "livro_2": "Pessoa B"}  # livro_3 without a name: the login is shown
 
 
 @pytest.fixture
@@ -55,7 +55,7 @@ def test_progress_and_closing_use_only_the_dataset_team(two_teams):
 
     for name in TEAMS[DATASET]:
         answer_all(client, DATASET, evaluators[name])
-    # books fecha com os 3 dele, sem esperar ninguém do dblp
+    # books closes with its 3, without waiting for anyone from dblp
     assert client.post(f"/api/admin/{DATASET}/fechar", headers=admin).status_code == 200
     assert client.post(f"/api/admin/{OTHER}/fechar", headers=admin).status_code == 409
 

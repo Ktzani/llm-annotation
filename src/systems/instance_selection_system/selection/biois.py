@@ -1,40 +1,40 @@
 """
 biO-IS: Noise-Oriented and Redundancy-Aware Instance Selection.
 
-Porte fiel do algoritmo proposto por Cunha et al. (waashk/bio-is,
-``src/main/python/iSel/biois.py``), com as seguintes adaptações para o
-scikit-learn moderno e maior robustez:
+Faithful port of the algorithm proposed by Cunha et al. (waashk/bio-is,
+``src/main/python/iSel/biois.py``), with the following adaptations for
+modern scikit-learn and greater robustness:
 
   * ``LogisticRegression(solver="warn", multi_class="warn")`` -> ``solver="lbfgs"``.
-    Os valores ``"warn"`` eram apenas defaults legados, removidos nas versões
-    recentes do scikit-learn.
-  * Realocação das probabilidades para a posição correta da classe via
-    ``classifier.classes_`` (substitui a inserção posicional de
-    ``fix_proba_columns_if_necessary``), equivalente porém correta para
-    qualquer conjunto de rótulos codificado em 0..n-1.
-  * ``random_state`` para reprodutibilidade (o algoritmo é estocástico).
-  * Guardas para casos extremos (sem erros do classificador, classe única,
-    poucas amostras por classe).
+    The ``"warn"`` values were only legacy defaults, removed in recent
+    scikit-learn versions.
+  * Reallocation of the probabilities to the correct class position via
+    ``classifier.classes_`` (replaces the positional insertion of
+    ``fix_proba_columns_if_necessary``), equivalent but correct for
+    any label set encoded as 0..n-1.
+  * ``random_state`` for reproducibility (the algorithm is stochastic).
+  * Guards for edge cases (no classifier errors, single class,
+    few samples per class).
 
-Ideia geral
------------
-Dois objetivos simultâneos sobre o conjunto de treino:
+General idea
+------------
+Two simultaneous objectives over the training set:
 
-  1. **Redundância (beta)**: um classificador fraco calibrado (Regressão
-     Logística) é avaliado via validação cruzada estratificada (predições
-     out-of-fold). Instâncias classificadas CORRETAMENTE com alta confiança são
-     "fáceis"/redundantes e recebem maior probabilidade de remoção.
+  1. **Redundancy (beta)**: a calibrated weak classifier (Logistic
+     Regression) is evaluated via stratified cross-validation (out-of-fold
+     predictions). Instances classified CORRECTLY with high confidence are
+     "easy"/redundant and get a higher removal probability.
 
-  2. **Ruído (theta)**: entre as instâncias classificadas ERRADAS, baixa
-     entropia da distribuição posterior indica que o classificador está
-     confiante numa classe errada — forte sinal de ruído. Essas instâncias
-     recebem maior probabilidade de remoção (proporcional ao inverso da entropia
-     normalizada).
+  2. **Noise (theta)**: among the instances classified WRONGLY, low
+     entropy of the posterior distribution indicates the classifier is
+     confident in a wrong class — a strong noise signal. These instances
+     get a higher removal probability (proportional to the inverse of the
+     normalized entropy).
 
-Referências
------------
+References
+----------
 [1] Washington Cunha, Alejandro Moreo, Andrea Esuli, Fabrizio Sebastiani,
-    Leonardo Rocha e Marcos A. Gonçalves. "A Noise-Oriented and
+    Leonardo Rocha and Marcos A. Gonçalves. "A Noise-Oriented and
     Redundancy-Aware Instance Selection Framework." ACM TOIS.
 [2] Washington Cunha et al. "An Effective, Efficient, and Scalable
     Confidence-based Instance Selection Framework for Transformer-based Text
@@ -56,31 +56,31 @@ from src.systems.instance_selection_system.core.base import InstanceSelectionMix
 
 class BIOIS(InstanceSelectionMixin):
     """
-    Framework bi-objetivo de seleção de instâncias (biO-IS).
+    Bi-objective instance selection framework (biO-IS).
 
     Parameters
     ----------
     beta : float, default=0.25
-        Taxa de remoção de redundância (fração do total de instâncias rotuladas).
+        Redundancy removal rate (fraction of all labeled instances).
     theta : float, default=0.50
-        Taxa de remoção de ruído (fração das instâncias classificadas erradas
-        pelo classificador fraco).
+        Noise removal rate (fraction of the instances misclassified
+        by the weak classifier).
     n_splits : int, default=5
-        Número de folds da validação cruzada estratificada. Reduzido
-        automaticamente se a classe minoritária tiver poucas amostras.
+        Number of folds of the stratified cross-validation. Reduced
+        automatically if the minority class has few samples.
     random_state : int, default=42
-        Semente para reprodutibilidade.
+        Seed for reproducibility.
 
     Attributes
     ----------
     mask : ndarray of bool
-        Máscara das instâncias selecionadas (True = mantida).
+        Mask of the selected instances (True = kept).
     sample_indices_ : ndarray
-        Índices posicionais das instâncias selecionadas.
+        Positional indices of the selected instances.
     reduction_ : float
-        Taxa de redução R = (|T| - |S|) / |T|.
+        Reduction rate R = (|T| - |S|) / |T|.
     classes_ : ndarray
-        Rótulos únicos do conjunto.
+        Unique labels of the set.
     """
 
     def __init__(self, beta=0.25, theta=0.50, n_splits=5, random_state=42):
@@ -94,13 +94,13 @@ class BIOIS(InstanceSelectionMixin):
         self._idx_noise = np.array([], dtype=int)
         self._rng = np.random.RandomState(random_state)
 
-        # Métricas do classificador fraco (preenchidas em fitting_alpha).
+        # Weak classifier metrics (filled in fitting_alpha).
         self.weak_clf_accuracy = None
         self.weak_clf_f1_macro = None
 
     # ------------------------------------------------------------------
-    # Objetivo 1 — redundância: probabilidade de remoção das instâncias
-    # classificadas CORRETAMENTE (out-of-fold) pelo classificador fraco.
+    # Objective 1 — redundancy: removal probability of the instances
+    # classified CORRECTLY (out-of-fold) by the weak classifier.
     # ------------------------------------------------------------------
     def fitting_alpha(self, X, y):
         nrows = X.shape[0]
@@ -120,8 +120,8 @@ class BIOIS(InstanceSelectionMixin):
             classifier = LogisticRegression(C=1.0, solver="lbfgs", max_iter=1000)
             classifier.fit(X_train, y_train)
 
-            # Realoca cada coluna para a posição da classe verdadeira; classes
-            # ausentes no fold de treino ficam com probabilidade 0.
+            # Reallocates each column to the true class position; classes
+            # missing from the training fold get probability 0.
             probas = classifier.predict_proba(X_val)
             full = np.zeros((probas.shape[0], ncolumns))
             full[:, classifier.classes_] = probas
@@ -142,7 +142,7 @@ class BIOIS(InstanceSelectionMixin):
         self._pred = copy.copy(pred)
         self._y_proba_of_pred = copy.copy(y_proba_of_pred)
 
-        # Probabilidade de remoção ∝ confiança nas instâncias CORRETAS.
+        # Removal probability ∝ confidence on the CORRECT instances.
         correct_proba = copy.copy(y_proba_of_pred)
         correct_proba[pred != y] = 0.0
         total = correct_proba.sum()
@@ -151,9 +151,9 @@ class BIOIS(InstanceSelectionMixin):
         return correct_proba
 
     # ------------------------------------------------------------------
-    # Objetivo 2 — ruído: probabilidade de remoção das instâncias
-    # classificadas ERRADAS, ∝ inverso da entropia (baixa entropia = mais
-    # confiante no erro = mais provável ser ruído).
+    # Objective 2 — noise: removal probability of the instances
+    # classified WRONGLY, ∝ inverse of the entropy (low entropy = more
+    # confident in the error = more likely to be noise).
     # ------------------------------------------------------------------
     def identify_noise_by_lower_entropy(self, X):
         wrong_idx = self.y_ != self._pred
@@ -168,9 +168,9 @@ class BIOIS(InstanceSelectionMixin):
         span = entropy.max() - entropy.min()
         if span > 0:
             entropy = (entropy - entropy.min()) / span
-            entropy = 1.0 - entropy  # inverte: baixa entropia -> alta prob.
+            entropy = 1.0 - entropy  # invert: low entropy -> high prob.
         else:
-            entropy = np.ones_like(entropy)  # entropias iguais -> distribuição uniforme
+            entropy = np.ones_like(entropy)  # equal entropies -> uniform distribution
 
         s = entropy.sum()
         entropy = entropy / s if s > 0 else np.ones_like(entropy) / len(entropy)
@@ -202,7 +202,7 @@ class BIOIS(InstanceSelectionMixin):
         self.classes_ = np.unique(y)
         self.y_ = y
 
-        # Guarda: sem variação de classes ou amostras insuficientes para CV.
+        # Guard: no class variation or not enough samples for CV.
         _, counts = np.unique(y, return_counts=True)
         if len(self.classes_) < 2 or counts.min() < 2:
             logger.warning(
@@ -213,12 +213,12 @@ class BIOIS(InstanceSelectionMixin):
             self.reduction_ = 0.0
             return X, y
 
-        # Objetivo 1: redundância.
+        # Objective 1: redundancy.
         alpha = self.fitting_alpha(X, y)
         self._idx_redundant = self.select_end(alpha)
         self.mask[self._idx_redundant] = False
 
-        # Objetivo 2: ruído.
+        # Objective 2: noise.
         self._idx_noise = self.identify_noise_by_lower_entropy(X)
         self.mask[self._idx_noise] = False
 
@@ -233,7 +233,7 @@ class BIOIS(InstanceSelectionMixin):
 
     # ------------------------------------------------------------------
     def _safe_n_splits(self, y):
-        """Reduz n_splits se a classe minoritária tiver menos amostras."""
+        """Reduces n_splits if the minority class has fewer samples."""
         _, counts = np.unique(y, return_counts=True)
         min_class = int(counts.min())
         n_splits = max(2, min(self.n_splits, min_class))

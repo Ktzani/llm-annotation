@@ -73,7 +73,7 @@ class SupervisedFineTuner(FineTuner):
             eval_ds=eval_ds
         )
 
-        # Retoma do último checkpoint do fold se houver (execução interrompida); senão treina do zero
+        # Resumes from the fold's last checkpoint if any (interrupted run); otherwise trains from scratch
         last_checkpoint = CheckpointResume.last_checkpoint(self.training_args.output_dir)
         if last_checkpoint:
             CheckpointResume.allow_local_torch_load()
@@ -81,7 +81,7 @@ class SupervisedFineTuner(FineTuner):
         self._trainer.train(resume_from_checkpoint=last_checkpoint)
 
     def save_predictions(self, eval_ds: Dataset, path: Path) -> Path:
-        """Salva, com o melhor modelo, as probabilidades por instância do conjunto de avaliação (text_id, label, prob_<k>)"""
+        """Saves, with the best model, the per-instance probabilities of the evaluation set (text_id, label, prob_<k>)"""
         if self._trainer is None:
             raise RuntimeError("Fine-tuner must be fitted before predicting")
 

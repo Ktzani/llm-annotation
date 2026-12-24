@@ -1,5 +1,5 @@
 """
-Automação ligada/desligada pelo administrador: próxima rodada e fechamento automático.
+Automation turned on/off by the administrator: next round and automatic closing.
 """
 from datetime import datetime, timedelta
 
@@ -40,7 +40,7 @@ def test_disabling_auto_close_never_closes_by_itself(client, admin, evaluators):
     assert controller.review_deadline(DATASET) is None
     assert controller.close_due_rounds(now=datetime.now() + timedelta(days=1)) == []
     assert client.get("/api/admin/status", headers=admin).json()[0]["fecha_automaticamente_em"] is None
-    # o botão manual continua funcionando
+    # the manual button keeps working
     assert client.post(f"/api/admin/{DATASET}/fechar", headers=admin).status_code == 200
 
 

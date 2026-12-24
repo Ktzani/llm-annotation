@@ -1,9 +1,9 @@
-// Tela do avaliador: um documento por vez, duas etapas, revisão das próprias respostas.
+// Evaluator screen: one document at a time, two steps, review of the evaluator's own answers.
 Session.require("avaliador");
 
 const state = {
   dataset: null, options: null, doc: null, editing: false, openedAt: null, windowMin: 5, poll: null,
-  answered: new Map(), total: 0,  // posição → id_anonimo das respostas já enviadas
+  answered: new Map(), total: 0,  // position → id_anonimo of the answers already sent
 };
 const $ = (id) => document.getElementById(id);
 
@@ -19,7 +19,7 @@ function checked(name) {
 function renderOptions() {
   const { classes, opcao_indecidivel, sim_nao } = state.options;
   $("rotulos").replaceChildren(...classes.map((c) => radio("rotulo", c.rotulo, c.rotulo)));
-  // Fora da grade de classes: é uma resposta sobre o texto, não uma classe
+  // Outside the class grid: it is an answer about the text, not a class
   const undecidableLabel = opcao_indecidivel.charAt(0).toUpperCase() + opcao_indecidivel.slice(1);
   $("indecidivel").replaceChildren(radio("rotulo", opcao_indecidivel, undecidableLabel, "undecidable"));
   $("sim-nao").replaceChildren(...sim_nao.map((v) => radio("outro", v, v)));
@@ -85,14 +85,14 @@ function stopPolling() {
   state.poll = null;
 }
 
-// Concluído: consulta a cada 30 s para atualizar o aviso (outros terminaram, rodada fechou, nova rodada)
+// Done: polls every 30 s to update the notice (others finished, round closed, new round)
 function startPolling() {
   stopPolling();
   state.poll = setInterval(async () => {
     try {
       const next = await api("GET", `/api/avaliacao/${state.dataset}/proximo`);
       if (next.concluido) showDone(next);
-      else { stopPolling(); await refreshDatasets(); }  // nova rodada aberta
+      else { stopPolling(); await refreshDatasets(); }  // new round opened
     } catch {
       stopPolling();
       state.openedAt = null;
@@ -119,7 +119,7 @@ function showDone(next) {
   $("revisao").textContent = message;
 }
 
-// Bolinhas numeradas: atual destacada, respondidas clicáveis, pendentes bloqueadas (sem pular a ordem)
+// Numbered dots: current one highlighted, answered ones clickable, pending ones locked (no skipping ahead)
 function renderDots() {
   const current = state.doc?.posicao;
   const dots = Array.from({ length: state.total }, (_, i) => {
@@ -236,7 +236,7 @@ async function selectDataset(dataset, datasets) {
   await loadNext();
 }
 
-// Introdução: aparece na primeira visita do avaliador e pode ser reaberta em "Instruções"
+// Introduction: shown on the evaluator's first visit and can be reopened in "Instruções"
 const introKey = () => `hv_intro_vista_${Session.get("usuario")}`;
 
 function showIntro(visible) {
@@ -250,7 +250,7 @@ function introSeen() {
 }
 
 function markIntroSeen() {
-  try { localStorage.setItem(introKey(), "1"); } catch { /* sem armazenamento: mostra de novo na próxima visita */ }
+  try { localStorage.setItem(introKey(), "1"); } catch { /* no storage: shows it again on the next visit */ }
 }
 
 async function init() {

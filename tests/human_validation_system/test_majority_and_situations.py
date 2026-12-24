@@ -1,5 +1,5 @@
 """
-Maioria entre os três avaliadores e classificação nos cinco desfechos (com fronteiras).
+Majority among the three evaluators and classification into the five outcomes (with boundaries).
 """
 import pandas as pd
 import pytest
@@ -12,7 +12,7 @@ N = 3
 
 
 def build(cases):
-    """cases: (id, referência, consolidado LLM, [(escolhido, outro, qual) x avaliadores])."""
+    """cases: (id, reference, LLM consolidated, [(chosen, other, which) x evaluators])."""
     key, responses = [], []
     for doc_id, ref, llm, answers in cases:
         key.append({"id_anonimo": doc_id, "grupo": "A", "classe_referencia": ref, "rotulo_referencia": 0,
@@ -28,7 +28,7 @@ def build(cases):
 NO = ("não", None)
 
 
-# ------------------------------------------------------------------ maioria
+# ------------------------------------------------------------------ majority
 @pytest.mark.parametrize("chosen, expected", [
     (["romance", "romance", "romance"], "romance"),
     (["romance", "romance", "history"], "romance"),
@@ -55,25 +55,25 @@ def test_three_way_divergence_counts_as_not_confirmed():
     assert docs.loc["d", "acerto_llm"] == 0
 
 
-# ------------------------------------------------------------------ desfechos
+# ------------------------------------------------------------------ outcomes
 @pytest.mark.parametrize("answers, expected", [
-    # convergência para a referência / para outra classe
+    # convergence to the reference / to another class
     ([("history", *NO)] * 3, "benchmark_correct"),
     ([("romance", *NO)] * 3, "benchmark_mislabeling"),
     ([("poetry", *NO), ("poetry", *NO), ("romance", *NO)], "benchmark_mislabeling"),
-    # fronteira da ambiguidade: apoio do lado oposto = 2 (ambíguo) vs 1 (não)
+    # ambiguity boundary: support of the opposite side = 2 (ambiguous) vs 1 (not)
     ([("romance", "sim", "history"), ("romance", "sim", "history"), ("romance", *NO)], "genuine_ambiguity"),
     ([("romance", "sim", "history"), ("romance", *NO), ("romance", *NO)], "benchmark_mislabeling"),
     ([("romance", *NO), ("romance", "sim", "history"), ("history", *NO)], "genuine_ambiguity"),
     ([("romance", *NO), ("romance", *NO), ("history", *NO)], "benchmark_mislabeling"),
     ([("history", "sim", "romance"), ("history", *NO), ("romance", *NO)], "genuine_ambiguity"),
-    # alternativa fora do conflito não gera ambiguidade
+    # alternative outside the conflict does not create ambiguity
     ([("romance", "sim", "poetry"), ("romance", "sim", "poetry"), ("romance", *NO)], "benchmark_mislabeling"),
-    # avaliadores não convergem: ausência de decisão, não ambiguidade
+    # evaluators do not converge: lack of decision, not ambiguity
     ([("romance", *NO), ("history", *NO), ("poetry", *NO)], "unresolved_disagreement"),
     ([("romance", "sim", "history"), ("history", "sim", "romance"), ("poetry", *NO)], "unresolved_disagreement"),
     ([(UNDECIDABLE, *NO), ("romance", *NO), ("history", *NO)], "unresolved_disagreement"),
-    # não é possível decidir
+    # not possible to decide
     ([(UNDECIDABLE, *NO), (UNDECIDABLE, *NO), ("romance", *NO)], "insufficient_information"),
     ([(UNDECIDABLE, *NO), ("romance", *NO), ("romance", *NO)], "benchmark_mislabeling"),
 ])
@@ -89,7 +89,7 @@ def test_situations_conflict_group(answers, expected):
     ([("poetry", *NO), ("poetry", *NO), (UNDECIDABLE, *NO)], "benchmark_correct"),
 ])
 def test_situations_control_group(answers, expected):
-    """Grupo C: referência = LLM; ambiguidade exige a MESMA alternativa com apoio da maioria."""
+    """Group C: reference = LLM; ambiguity requires the SAME alternative with majority support."""
     docs = build([("d", "poetry", "poetry", answers)])
     assert docs.loc["d", "situacao"] == expected
 
@@ -106,52 +106,52 @@ def test_situation_indicators_are_exclusive():
     assert set(docs["situacao"]) == set(SituationClassifier.SITUATIONS)
 
 
-# ------------------------------------------------------------------ classe nova aceita
+# ------------------------------------------------------------------ new class accepted
 YA = "young adult"
 
 
 @pytest.mark.parametrize("ref, llm, answers, situation, new_class", [
-    # maioria na referência; young adult com apoio 2 fica fora do conflito com romance
+    # majority on the reference; young adult with support 2 is outside the conflict with romance
     ("history", "romance", [("history", "sim", YA), ("history", "sim", YA), ("history", *NO)], "benchmark_correct", YA),
-    # maioria no rótulo das LLMs; terceira classe com apoio 2
+    # majority on the LLM label; third class with support 2
     ("history", "romance", [("romance", "sim", "poetry"), ("romance", "sim", "poetry"), ("romance", *NO)],
      "benchmark_mislabeling", "poetry"),
-    # apoio 1 não basta
+    # support 1 is not enough
     ("history", "romance", [("history", "sim", YA), ("history", *NO), ("history", *NO)], "benchmark_correct", None),
-    # escolha da etapa 1 do avaliador minoritário também conta como apoio
+    # the step 1 choice of the minority evaluator also counts as support
     ("history", "romance", [("history", "sim", "poetry"), ("history", *NO), ("poetry", *NO)], "benchmark_correct", "poetry"),
-    # o rótulo concorrente com apoio 2 é ambiguidade, não classe nova
+    # the competing label with support 2 is ambiguity, not a new class
     ("history", "romance", [("history", "sim", "romance"), ("history", "sim", "romance"), ("history", *NO)],
      "genuine_ambiguity", None),
-    # grupo C: a alternativa mais apoiada vira o concorrente e não pode ser a classe nova
+    # group C: the most supported alternative becomes the competitor and cannot be the new class
     ("poetry", "poetry", [("poetry", "sim", "children"), ("poetry", "sim", "children"), ("poetry", *NO)],
      "genuine_ambiguity", None),
-    # grupo C com duas alternativas empatadas em 2: o desempate do _opposite escolhe romance; children é a nova
+    # group C with two alternatives tied at 2: the _opposite tie-break picks romance; children is the new one
     ("poetry", "poetry", [("poetry", "sim", "children"), ("poetry", "sim", "romance"), ("children", "sim", "romance")],
      "genuine_ambiguity", "children"),
-    # maioria numa 3ª classe: o rótulo das LLMs com apoio 2 é do conflito, não classe nova
+    # majority in a 3rd class: the LLM label with support 2 belongs to the conflict, not a new class
     ("history", "romance", [(YA, "sim", "romance"), (YA, *NO), ("romance", *NO)], "benchmark_mislabeling", None),
-    # sem maioria escolhendo um rótulo: sempre False
+    # no majority choosing a label: always False
     ("history", "romance", [("romance", "sim", YA), ("history", "sim", YA), ("poetry", *NO)], "unresolved_disagreement", None),
     ("history", "romance", [(UNDECIDABLE, "sim", YA), (UNDECIDABLE, "sim", YA), ("romance", *NO)],
      "insufficient_information", None),
 ])
 def test_new_class_accepted(ref, llm, answers, situation, new_class):
     doc = build([("d", ref, llm, answers)]).loc["d"]
-    assert doc["situacao"] == situation  # o desfecho não muda
+    assert doc["situacao"] == situation  # the outcome does not change
     assert doc["new_class_accepted"] == (new_class is not None)
     assert (pd.isna(doc["new_class"]) and new_class is None) or doc["new_class"] == new_class
 
 
 @pytest.mark.parametrize("ref, llm, answers, situation, expected", [
-    # maioria em young adult e referência com apoio 2: ambiguidade com o benchmark, maioria fora de ref/LLMs
+    # majority on young adult and reference with support 2: ambiguity with the benchmark, majority outside ref/LLMs
     ("history", "romance", [(YA, "sim", "history"), (YA, *NO), ("history", *NO)], "genuine_ambiguity", 1),
     ("history", "romance", [(YA, *NO)] * 3, "benchmark_mislabeling", 1),
     ("history", "romance", [("romance", *NO)] * 3, "benchmark_mislabeling", 0),
     ("history", "romance", [("history", *NO)] * 3, "benchmark_correct", 0),
-    # sem maioria escolhendo um rótulo conta 0 (mesmo denominador dos desfechos)
+    # no majority choosing a label counts 0 (same denominator as the outcomes)
     ("history", "romance", [("romance", *NO), ("history", *NO), (YA, *NO)], "unresolved_disagreement", 0),
-    # grupo C (referência = LLMs): não se aplica
+    # group C (reference = LLMs): does not apply
     ("poetry", "poetry", [(YA, *NO)] * 3, "benchmark_mislabeling", None),
 ])
 def test_third_class_majority(ref, llm, answers, situation, expected):
@@ -165,13 +165,13 @@ def test_extra_indicators_are_empty_for_incomplete_documents():
     assert docs.loc[["d"], list(SituationClassifier.INDICATORS)].isna().all(axis=None)
 
 
-# ------------------------------------------------------------------ divisão do apoio (grupo B)
+# ------------------------------------------------------------------ support split (group B)
 @pytest.mark.parametrize("answers, expected", [
     ([("history", *NO)] * 3, "support_reference_only"),
     ([("romance", *NO)] * 3, "support_llm_only"),
     ([("romance", "sim", "history"), ("romance", "sim", "history"), ("history", *NO)], "support_both"),
     ([(YA, *NO)] * 3, "support_neither"),
-    # independe da maioria da etapa 1: sem maioria, mas a referência tem apoio 2
+    # independent of the step 1 majority: no majority, but the reference has support 2
     ([("history", *NO), ("romance", "sim", "history"), (YA, *NO)], "support_reference_only"),
 ])
 def test_support_split(answers, expected):

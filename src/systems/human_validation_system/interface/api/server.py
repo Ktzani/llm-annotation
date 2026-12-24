@@ -1,13 +1,13 @@
 """
-Servidor da interface web da validação humana (API FastAPI + telas de `interface/web`).
+Human validation web interface server (FastAPI API + screens from `interface/web`).
 
-Telas:  /        login
-        /avaliar avaliação (avaliador)
-        /admin   acompanhamento e controle das rodadas (administrador)
+Screens: /        login
+         /avaliar evaluation (evaluator)
+         /admin   monitoring and control of the rounds (administrator)
 
-Deploy (Docker / servidor):
+Deploy (Docker / server):
     uvicorn src.systems.human_validation_system.interface.api.server:create_app_from_env --factory
-com as variáveis HV_* do .env (ver docs/HUMAN_VALIDATION.md).
+with the HV_* variables from .env (see docs/HUMAN_VALIDATION.md).
 """
 import asyncio
 from contextlib import asynccontextmanager
@@ -32,7 +32,7 @@ PAGES = {"/": "index.html", "/avaliar": "avaliar.html", "/admin": "admin.html"}
 
 
 def web_version() -> str:
-    """Versão das telas (última modificação em web/): abas abertas percebem atualizações."""
+    """Screen version (last modification in web/): open tabs notice updates."""
     return str(int(max(p.stat().st_mtime for p in WEB_DIR.rglob("*") if p.is_file())))
 
 
@@ -43,7 +43,7 @@ def create_app(settings: InterfaceSettings) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        # Fechamento automático ao fim da janela de revisão (respeita a chave ligada/desligada na tela)
+        # Automatic closing at the end of the review window (respects the on/off switch on the screen)
         task = asyncio.create_task(scheduler.run())
         yield
         task.cancel()
@@ -55,7 +55,7 @@ def create_app(settings: InterfaceSettings) -> FastAPI:
 
     @app.middleware("http")
     async def no_cache_screens(request, call_next):
-        # Telas/JS/CSS sempre revalidados: mudanças aparecem com um F5
+        # Screens/JS/CSS always revalidated: changes show up with an F5
         response = await call_next(request)
         if not request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-cache"
@@ -67,7 +67,7 @@ def create_app(settings: InterfaceSettings) -> FastAPI:
     app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
     def render(page: str) -> HTMLResponse:
-        # CSS/JS com ?v=<versão>: o navegador nunca mistura arquivos antigos (cache) com telas novas
+        # CSS/JS with ?v=<version>: the browser never mixes old (cached) files with new screens
         html = (WEB_DIR / page).read_text(encoding="utf-8").replace("__VERSAO__", web_version())
         return HTMLResponse(html)
 
@@ -86,7 +86,7 @@ def create_app(settings: InterfaceSettings) -> FastAPI:
 
 
 def create_app_from_env() -> FastAPI:
-    """Fábrica para `uvicorn --factory`: lê HV_* do ambiente/.env."""
+    """Factory for `uvicorn --factory`: reads HV_* from the environment/.env."""
     load_dotenv()
     settings = InterfaceSettings.from_env()
     if not settings.experiments:

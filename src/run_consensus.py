@@ -1,20 +1,20 @@
 """
-Entry point: aplicação do CONSENSO entre LLMs.
+Entry point: applying the CONSENSUS among LLMs.
 
-Aplica o consenso sobre as anotações (`annotations.csv`) de um experimento,
-limpa instâncias inválidas/problemáticas, gera o relatório de concordância
-(pairwise / Cohen / Fleiss) e exporta o dataset consolidado em
+Applies the consensus to the annotations (`annotations.csv`) of an experiment,
+cleans invalid/problematic instances, generates the agreement report
+(pairwise / Cohen / Fleiss) and exports the consolidated dataset to
 `<results>/<dataset>/<date>/consensus/dataset_consenso.csv`.
 
-A análise gráfica (calibração, ECE/BBS, heatmaps) permanece no notebook
-`src/notebooks/analise_consenso_llms_extra.ipynb` para análise posterior.
+The graphical analysis (calibration, ECE/BBS, heatmaps) stays in the notebook
+`src/notebooks/analise_consenso_llms_extra.ipynb` for later analysis.
 
-As configurações são definidas estaticamente abaixo.
+The settings are defined statically below.
 """
 import sys
 from loguru import logger
 
-# Garante UTF-8 no console do Windows (evita UnicodeEncodeError com emojis/acentos).
+# Ensures UTF-8 on the Windows console (avoids UnicodeEncodeError with emojis/accents).
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except (AttributeError, ValueError):
@@ -32,8 +32,8 @@ from src.systems.llm_annotation_system.consensus.pipeline_binary import BinaryCo
 
 
 def main() -> None:
-    # Configuração estática
-    mode = "multiclass"  # "multiclass" ou "binary" (anotação sim/não por classe: specific_date dentro de binary/)
+    # Static configuration
+    mode = "multiclass"  # "multiclass" or "binary" (yes/no annotation per class: specific_date inside binary/)
     dataset_name = "books"
     specific_date = "latest" 
     consensus_threshold = 0.8

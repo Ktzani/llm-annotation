@@ -1,4 +1,4 @@
-"""Anotação binária na fila: a rota enfileira, o worker roda o runner e o cancelamento segue pelas rotas /annotation"""
+"""Binary annotation in the queue: the route enqueues, the worker runs the runner and cancellation goes through the /annotation routes"""
 
 import asyncio
 import json
@@ -18,7 +18,7 @@ EXPERIMENT = json.loads(Path("src/api/experiments/binary_annotation/exemplo_tick
 
 
 class FakePipeline:
-    """Substitui o BinaryAnnotationPipeline: não chama os modelos"""
+    """Replaces BinaryAnnotationPipeline: does not call the models"""
     seconds = 0.0
 
     def __init__(self, config):
@@ -46,7 +46,7 @@ def enqueue(client) -> str:
 
 
 def next_job():
-    """O worker pega o próximo job da fila e o executa (o request volta do JSON salvo no Redis)"""
+    """The worker takes the next job from the queue and runs it (the request comes back from the JSON saved in Redis)"""
     return JobWorker(state.job_queue, KINDS).execute(state.job_queue.pop(1))
 
 
