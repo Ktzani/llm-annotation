@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Per-document minority vote diagnostic. Requires Python 3.10+ and NumPy.
 
-    python3 Catizani_voto_minoritario.py votos.csv -o diagnostico.csv
-    python3 Catizani_voto_minoritario.py votos.csv --permutations 999 --seed 42
-    python3 Catizani_voto_minoritario.py --self-test
+    python3 minority_vote_diagnostic.py votos.csv -o diagnostico.csv
+    python3 minority_vote_diagnostic.py votos.csv --permutations 999 --seed 42
+    python3 minority_vote_diagnostic.py --self-test
 
 Input: UTF-8 CSV, one row per document, with header
     dataset,doc_id,reference,qwen,deepseek,llama

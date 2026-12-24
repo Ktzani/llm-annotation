@@ -8,7 +8,7 @@ Item 1 do pedido do orientador: testar se a classe escolhida pela LLM dissidente
 - **Entrada do script:** `data/results/mq/voto_minoritario/votos.csv`, uma linha por texto.
   - `doc_id` = `text_id`; `reference` = rótulo do benchmark; `qwen`, `deepseek`, `llama` = coluna `<modelo>_consensus` (Qwen3-8B, DeepSeek-R1-8B, Llama 3.1-8B).
   - Rótulos pelo índice da classe, nos votos e na referência. Resposta inválida = -1, com a mesma conversão do notebook RQ1–RQ3.
-- **Execução:** `python scripts/Catizani_voto_minoritario.py votos.csv --permutations 999 --seed 42 -o diagnostico.csv`.
+- **Execução:** `python scripts/minority_vote_diagnostic.py votos.csv --permutations 999 --seed 42 -o diagnostico.csv`.
 - **Saídas:** `data/results/mq/voto_minoritario/diagnostico.csv` e `diagnostico_por_dissidente.csv`.
 - **Escala:** proporções em 0–1, como no script. Nos 2x1 válidos, M é a classe da maioria, m a da minoria e y a referência.
   - `lift` = P(m = y) − esperança de P(m = y) sob a permutação.
@@ -86,7 +86,7 @@ Dentro de um único dissidente, os dois controles formam os mesmos estratos. Por
 
 ## 4. Alterações no script e autoteste
 
-- **Nenhuma alteração.** O formato de entrada do script já servia: os dados foram adaptados na montagem do `votos.csv` (índices de classe, -1 como inválido). Por isso não foi criado o `Catizani_voto_minoritario_original.py`; o `scripts/Catizani_voto_minoritario.py` é o original.
+- **Nenhuma alteração.** O formato de entrada do script já servia: os dados foram adaptados na montagem do `votos.csv` (índices de classe, -1 como inválido). Por isso não foi criado o `minority_vote_diagnostic_original.py`; o `scripts/minority_vote_diagnostic.py` é o original.
 - A quebra por dissidente foi feita filtrando a entrada, sem mexer no script.
   - Em `votos_por_dissidente.csv` ficam só os 2x1 válidos, com `dataset` = `<base>_<dissidente>`.
   - A soma de `n_2x1` dos três dissidentes é igual ao `n_2x1` do dataset nos três casos.
