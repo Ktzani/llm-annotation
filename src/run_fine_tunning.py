@@ -22,13 +22,8 @@ from src.systems.fine_tune_system.pipeline import FineTuningPipeline, FineTuning
 
 
 def main():
-    """Main function
-
-    The job name can be given as a command-line argument
-    (e.g., `python -m src.run_fine_tunning local_job_perspectivism`). Without
-    an argument, uses `local_job` (default aggregated mode).
-    """
-    job = "local_job_perspectivism"
+    """Runs the fine-tuning of the experiment set in `job` (path under src/api/experiments/fine_tuning/, without .json)"""
+    job = "final_experiments/epoca_final/02_books_regime_majoritario"
     config_path = Path("src/api/experiments") / "fine_tuning" / f"{job}.json"
     if not config_path.exists():
         logger.error(f"Configuração de fine-tuning não encontrada: {config_path}")
