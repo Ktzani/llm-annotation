@@ -5,6 +5,7 @@ This script fine-tunes RoBERTa models comparing results
 between the ground truth and the consensus of LLM annotations.
 """
 
+import os
 import sys
 from pathlib import Path
 from typing import Optional, Dict, Union
@@ -607,7 +608,7 @@ class FineTuningPipeline:
             results = self._train(df_train, label_schema, cv_splits_hf, self.fine_tune_output_dir, run_type, max_parallel_folds)
 
         if self.config.export_dir:
-            RunExporter(self.config.results_dir, self.config.export_dir).export(self.fine_tune_output_dir)
+            RunExporter(self.config.results_dir, self.config.export_dir, os.getenv("RESULTS_REMOTE")).export(self.fine_tune_output_dir)
         return results
 
     def run_instance_selection_curve(

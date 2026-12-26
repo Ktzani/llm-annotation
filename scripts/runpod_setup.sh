@@ -54,12 +54,13 @@ available_cpus() {
 CPUS=$(available_cpus)
 
 # -------------------------------------------------------------
-step "1. Pacotes do sistema (build do Python, tmux, Ollama, pipx, Redis)"
+step "1. Pacotes do sistema (build do Python, tmux, Ollama, pipx, Redis, rclone)"
 apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get install -y \
     build-essential libssl-dev zlib1g-dev libbz2-dev libreadline-dev libsqlite3-dev \
     libncursesw5-dev xz-utils tk-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev \
-    curl git tmux pciutils zstd pipx redis-server
+    curl git tmux pciutils zstd pipx redis-server unzip
+command -v rclone > /dev/null || curl -fsSL https://rclone.org/install.sh | bash
 
 # -------------------------------------------------------------
 step "2. Volume /workspace aceita chmod e symlink (exigido pelo git e pelo .venv)"
@@ -94,6 +95,9 @@ export OLLAMA_KEEP_ALIVE=24h
 export OLLAMA_MODELS=/workspace/ollama-models
 # run_env column of the annotation checkpoint
 export ANNOTATION_RUN_ENV=runpod
+# rclone: config on the volume (shared by the pods); fine-tuning runs with export_dir are also sent to RESULTS_REMOTE
+export RCLONE_CONFIG=/workspace/rclone/rclone.conf
+export RESULTS_REMOTE=gdrive:llm-annotation/results_corrected
 EOF
 grep -q 'source /workspace/env.sh' ~/.bashrc 2>/dev/null || echo 'source /workspace/env.sh' >> ~/.bashrc
 
