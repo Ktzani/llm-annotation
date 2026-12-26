@@ -65,6 +65,7 @@ API: `POST /fine-tuning/` com o mesmo JSON. O job entra na mesma fila das anota�
 | `max_parallel_folds` | folds treinados ao mesmo tempo, como processos separados na mesma GPU |
 | `run_name` | nome da pasta de saída |
 | `resume_from` | uma pasta de execução existente, para retomar a partir dos últimos checkpoints |
+| `export_dir` | pasta opcional para onde cada execução concluída é copiada sem os pesos (`final_model/` e checkpoints), mantendo `<dataset>/<date>/finetuning/vN_<run_name>/`; com `RESULTS_REMOTE` definido, a cópia também é enviada para lá com o rclone (veja [Implantação](DEPLOYMENT.md#transferindo-dados-de-e-para-um-servidor)) |
 
 Padrões do schema: taxa de aprendizado 5e-5, 20 épocas, tamanhos de batch 32 e 64, weight decay 0,01, comprimento máximo 256, semente 42, 4 folds em paralelo. O artigo usa tamanhos de batch 64 e 128 e 5 folds em paralelo.
 
@@ -93,15 +94,15 @@ O código que monta esses alvos fica em `src/systems/llm_annotation_system/soft_
 1. Carrega `consensus/dataset_consenso.csv` da execução de anotação e o calcula se ele não existir.
 2. Remove os textos com algum voto inválido, os textos de `consensus/problematic_cases.csv` e, no Majority, os textos com maioria inválida. No artigo, sobram 32.617 textos elegíveis para treino em Books e 36.868 em DBLP.
 3. Carrega os folds (`train_fold_k`, `test_fold_k`) até faltar um.
-4. Aplica a seleção de instâncias, se estiver ativada.
+4. Aplica a seleção de instâncias, se estiver ativada, e confere se o disco tem espaço para o pico do treino (30 GiB, descontando o que uma execução retomada já gravou).
 5. Para cada fold:
    - o conjunto de treino são os textos anotados elegíveis do fold de treino, com alvos derivados das LLMs;
    - o conjunto de teste é o fold de teste completo, com os **rótulos do benchmark**, incluindo textos com votos inválidos ou todos diferentes;
    - todo texto de teste cujo `text_id` também aparece no conjunto de treino é removido;
-   - o modelo é treinado e avaliado ao fim de cada época, e fica o checkpoint com o melhor macro-F1.
-6. Calcula as métricas por estrato de concordância, salva os resultados e apaga os pesos dos checkpoints, mantendo só os arquivos JSON.
+   - o modelo é treinado por `num_epochs` épocas e o modelo da última época é avaliado no conjunto de teste.
+6. Calcula as métricas por estrato de concordância, salva os resultados e apaga os pesos dos checkpoints; os pesos finais de cada fold ficam em `final_model/`.
 
-Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inicial, os documentos e os hiperparâmetros. A semente define a seed do Trainer (inicialização e ordem dos dados) e os sorteios do Random e do Permuted. Os folds são fixos, definidos pelo dataset.
+Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inicial, os documentos e os hiperparâmetros. A semente é definida antes de o modelo ser criado (inicialização da cabeça de classificação), é a seed do Trainer (ordem dos dados e dropout) e define os sorteios do Random e do Permuted. Cada fold registra o hash da sua cabeça de classificação inicial em `init_head_sha256.txt`. Os folds são fixos, definidos pelo dataset.
 
 ## Saídas
 
@@ -110,12 +111,16 @@ Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inic
 - `config.json`: a requisição completa.
 - `training_data_summary.json`: textos anotados e mantidos.
 - `<model>[_<training_mode>]_fine_tuning_results.json`:
-  - por fold, `eval_accuracy`, `eval_f1_macro`, `eval_ece`, `eval_brier` e `eval_loss` da melhor época;
+  - por fold, `eval_accuracy`, `eval_f1_macro`, `eval_ece`, `eval_brier` e `eval_loss` do conjunto de teste;
   - `cv`, com média e desvio padrão;
   - `calibration_by_agreement`.
 - `calibration_by_agreement.json`: macro-F1, acurácia, ECE e Brier por fold nos estratos `3x0`, `2x1`, `1x1x1` e `voto_invalido`.
-- `<model>/fold_<k>/predictions.csv`: uma linha por texto de teste, com `text_id`, `label` (rótulo do benchmark) e `prob_0` … `prob_{K-1}`.
-- `<model>/fold_<k>/checkpoint-*/`: `config.json` e `trainer_state.json` do melhor e do último checkpoint.
+- `<model>/fold_<k>/predictions.csv`: uma linha por texto de teste, com `text_id`, `label` (rótulo do benchmark), `prob_0` … `prob_{K-1}` e `logit_0` … `logit_{K-1}`.
+- `<model>/fold_<k>/final_model/`: os pesos finais.
+- `<model>/fold_<k>/trainer_state.json`: o log do treino.
+- `<model>/fold_<k>/train_targets.csv`: o alvo de treino de cada linha (`text_id`, `target`).
+- `<model>/fold_<k>/init_head_sha256.txt`: hash da cabeça de classificação na inicialização.
+- `pipeline.log`: o log da execução.
 - Os mapeamentos do Random e do Permuted, quando se aplicam.
 
 Sem `run_name`, a pasta se chama `<model>_<training_mode>[_<selection method>][_single]`.

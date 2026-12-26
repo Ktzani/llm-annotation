@@ -20,7 +20,7 @@ def clean_checkpoints(root_dir: str | Path, keep_suffixes: tuple[str, ...] = (".
 
 def main() -> None:
     # Configuração estática: pasta raiz a limpar (ex.: "data/results/agnews/2026-04-09_13-20-16/finetuning")
-    # Não rode sobre um fine-tuning em andamento: o Trainer recarrega os pesos do melhor checkpoint no fim
+    # Não rode sobre um fine-tuning em andamento: a retomada precisa dos pesos dos checkpoints
     root_dir = "data/results"
 
     clean_checkpoints(root_dir)

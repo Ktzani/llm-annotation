@@ -133,7 +133,14 @@ scp -r data/results/books <host>:<path>/llm-annotation/data/results/
 scp -r <host>:<path>/llm-annotation/data/results/books/<date>/finetuning ./data/results/books/<date>/
 ```
 
-O fine-tuning apaga os pesos dos checkpoints no final, então as pastas de execução ficam pequenas: predições, métricas e os arquivos JSON dos checkpoints.
+O fine-tuning apaga os pesos dos checkpoints no final e mantém os pesos finais de cada fold em `final_model/` (cerca de 0,5 GB por fold no RoBERTa-base). Uma config de fine-tuning com `export_dir` também grava uma cópia de cada execução concluída sem os pesos, pequena o bastante para ser transferida.
+
+Nos pods configurados com `scripts/runpod_setup.sh`, essa cópia também é enviada com o rclone para `RESULTS_REMOTE` (padrão `gdrive:llm-annotation/results_corrected`); com o Google Drive para computador, ela depois sincroniza com a sua máquina. A config do rclone fica no volume, então todos os pods que o compartilham usam a mesma. Configure uma vez, a partir de qualquer pod. Falhas de envio só vão para o log, e os arquivos continuam no volume.
+
+```bash
+rclone config    # novo remote "gdrive", tipo drive, escopo drive.file, sem navegador: rode no seu computador o comando `rclone authorize` que ele imprime
+rclone mkdir gdrive:llm-annotation/results_corrected/<dataset>/<date>/finetuning    # uma vez por dataset, antes de os pods em paralelo enviarem
+```
 
 `src/utils/clean_checkpoints.py` remove pesos que sobraram de execuções antigas.
 
