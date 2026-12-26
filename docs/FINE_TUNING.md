@@ -65,6 +65,7 @@ API: `POST /fine-tuning/` with the same JSON. The job enters the same queue as t
 | `max_parallel_folds` | folds trained at once, as separate processes on the same GPU |
 | `run_name` | output folder name |
 | `resume_from` | an existing run folder to resume from its last checkpoints |
+| `export_dir` | optional folder where each finished run is copied without its weights (`final_model/` and checkpoints), keeping `<dataset>/<date>/finetuning/vN_<run_name>/` |
 
 Schema defaults: learning rate 5e-5, 20 epochs, batch sizes 32 and 64, weight decay 0.01, max length 256, seed 42, 4 parallel folds. The paper uses batch sizes 64 and 128 and 5 parallel folds.
 

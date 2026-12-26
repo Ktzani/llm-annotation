@@ -28,5 +28,6 @@
     "run_type": "cross-validation",
     "training_mode": "label_smoothing",
     "max_parallel_folds": 5,
-    "resume_from": null
+    "resume_from": null,
+    "export_dir": "data/results_corrected"
 }

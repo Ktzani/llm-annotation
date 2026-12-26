@@ -44,6 +44,7 @@ from src.systems.llm_annotation_system.consensus.pipeline import ConsensusConfig
 from src.systems.fine_tune_system.core.hf_tokenizer import HFTokenizer
 from src.systems.fine_tune_system.core.model_factory import ModelFactory
 from src.systems.fine_tune_system.core.run_versioner import FineTuningRunVersioner
+from src.systems.fine_tune_system.core.run_exporter import RunExporter
 
 from src.systems.fine_tune_system.training.trainer_builder import SoftLabelTrainerBuilder, TrainerBuilder
 from src.systems.fine_tune_system.training.calibration_by_agreement import CalibrationByAgreement
@@ -118,6 +119,7 @@ class FineTuningConfig:
         self.model_name = req.model_name
         self.run_name = req.run_name
         self.resume_from = req.resume_from
+        self.export_dir = req.export_dir
         self.run_type = req.run_type
         self.training_mode = req.training_mode
         self.max_parallel_folds = req.max_parallel_folds
@@ -598,11 +600,15 @@ class FineTuningPipeline:
         cv_splits_hf = self.load_hf_splits_data()
 
         if self.config.is_sweep:
-            return self.run_instance_selection_curve(df_annotations, label_schema, cv_splits_hf, run_type, max_parallel_folds)
+            results = self.run_instance_selection_curve(df_annotations, label_schema, cv_splits_hf, run_type, max_parallel_folds)
+        else:
+            df_train, summary = self.apply_instance_selection(df_annotations)
+            self._save_json(self.fine_tune_output_dir / "training_data_summary.json", summary)
+            results = self._train(df_train, label_schema, cv_splits_hf, self.fine_tune_output_dir, run_type, max_parallel_folds)
 
-        df_train, summary = self.apply_instance_selection(df_annotations)
-        self._save_json(self.fine_tune_output_dir / "training_data_summary.json", summary)
-        return self._train(df_train, label_schema, cv_splits_hf, self.fine_tune_output_dir, run_type, max_parallel_folds)
+        if self.config.export_dir:
+            RunExporter(self.config.results_dir, self.config.export_dir).export(self.fine_tune_output_dir)
+        return results
 
     def run_instance_selection_curve(
         self,

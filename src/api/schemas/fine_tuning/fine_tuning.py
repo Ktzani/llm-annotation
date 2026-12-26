@@ -46,6 +46,15 @@ class FineTuningRequest(BaseModel):
         examples=[None, "v4_roberta-base"],
     )
 
+    export_dir: Optional[str] = Field(
+        default=None,
+        description=(
+            "Pasta para onde cada execução concluída é copiada sem os pesos (final_model/ e checkpoints), "
+            "mantendo <dataset>/<data>/finetuning/vN_<run_name>/. None (default) não copia."
+        ),
+        examples=[None, "data/results_corrected"],
+    )
+
     run_type: str = Field(
         default="cross-validation",
         description="Tipo de execução: 'cross-validation' ou 'single' (teste rápido)",
