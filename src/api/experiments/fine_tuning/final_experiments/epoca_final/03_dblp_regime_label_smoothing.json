@@ -1,8 +1,8 @@
 {
     "dataset": {
         "dataset_name": "dblp",
-        "cache_dir": "/app/data/.cache",
-        "results_dir": "/app/data/results",
+        "cache_dir": "data/.cache",
+        "results_dir": "data/results",
         "specific_date": "2026-09-13_18-46-30"
     },
     "hyperparams": {
