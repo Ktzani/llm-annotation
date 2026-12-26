@@ -9,7 +9,6 @@ import torch
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 from src.systems.fine_tune_system.fine_tune.fine_tune_factory import FineTunerFactory
-from src.systems.fine_tune_system.training.calibration import PREDICTIONS_FILE
 
 class CrossValidator:
     def __init__(self, fine_tuner_factory: FineTunerFactory, max_parallel_folds: int = 4):
@@ -24,7 +23,6 @@ class CrossValidator:
 
         fold_metrics = []
         fold_metrics_dict = {}
-        test_metrics_all = []
         
         if torch.cuda.is_available():
             print('CUDA:', torch.cuda.is_available())
@@ -53,28 +51,18 @@ class CrossValidator:
                 result = future.result()
 
                 fold = result["fold"]
-                val_metrics = result["val_metrics"]
+                test_metrics = result["test_metrics"]
 
-                fold_metrics.append(val_metrics)
-                fold_metrics_dict[fold] = val_metrics
+                fold_metrics.append(test_metrics)
+                fold_metrics_dict[fold] = test_metrics
 
                 print(f"📊 Fold {fold} finalizado")
-                print(val_metrics)
+                print(test_metrics)
 
-                if "test_metrics" in result:
-                    test_metrics_all.append(result["test_metrics"])
-
-        results = {
+        return {
             "folds": fold_metrics_dict,
             "cv": self._aggregate_metrics(fold_metrics),
         }
-
-        if test_metrics_all:
-            results["test"] = self._aggregate_metrics(
-                test_metrics_all
-            )
-
-        return results
     
     def _run_single_fold(
         self,
@@ -89,21 +77,10 @@ class CrossValidator:
             fold=fold,
         )
 
-        eval_split = "val" if "val" in split else "test"
-
-        train_ds = split["train"]
-        val_ds = split[eval_split]
-
-        fine_tuner.fit(
-            train_ds=train_ds,
-            eval_ds=val_ds,
-        )
-
         result = {
             "fold": fold,
-            "val_metrics": fine_tuner.best_val_metrics(),
+            "test_metrics": fine_tuner.run_fold(split),
         }
-        fine_tuner.save_predictions(val_ds, Path(fine_tuner.training_args.output_dir) / PREDICTIONS_FILE)
 
         logger.info(f"✅ Fold {fold} concluído")
 

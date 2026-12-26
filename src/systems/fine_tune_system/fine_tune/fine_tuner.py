@@ -3,9 +3,9 @@ from abc import ABC, abstractmethod
 class FineTuner(ABC):
 
     @abstractmethod
-    def fit(self, train_ds: list, eval_ds: list = None):
+    def fit(self, train_ds: list):
         pass
 
     @abstractmethod
-    def evaluate(self, test_ds: list) -> dict:
+    def run_fold(self, split: dict) -> dict:
         pass

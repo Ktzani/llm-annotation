@@ -8,6 +8,7 @@ import pandas as pd
 from loguru import logger
 
 from src.systems.fine_tune_system.core.run_versioner import FineTuningRunVersioner
+from src.systems.fine_tune_system.fine_tune.supervised_fine_tuner import SupervisedFineTuner
 from src.systems.fine_tune_system.evaluation.paired_comparator import PairedSystemComparator
 from src.utils.get_latest_results_date import get_latest_results_date
 
@@ -44,9 +45,11 @@ class RegimeComparison:
         benchmark_xlsx: Optional[Path] = None,
         conf: float = 0.95,
         seed: int = 42,
+        final_epoch_only: bool = True,
     ):
         self.results_dir = Path(results_dir)
         self.seed = seed  # only runs with this training seed
+        self.final_epoch_only = final_epoch_only  # only runs whose folds saved final_model/
         self.annotation_dates = annotation_dates  # dataset → annotation folder (or "latest")
         self.benchmark_xlsx = Path(benchmark_xlsx) if benchmark_xlsx else None
         self.comparator = PairedSystemComparator(conf=conf)
@@ -78,6 +81,12 @@ class RegimeComparison:
             return 42
         return json.loads(config_path.read_text(encoding="utf-8")).get("hyperparams", {}).get("seed", 42)
 
+    @staticmethod
+    def is_final_epoch_run(run_dir: Path) -> bool:
+        """Every fold of the run saved its final weights (final_model/)"""
+        folds = [path for path in run_dir.glob("*/fold_*") if path.is_dir()]  # skips permuted_minority_mapping/fold_k.csv
+        return bool(folds) and all((fold / SupervisedFineTuner.FINAL_MODEL_DIR).is_dir() for fold in folds)
+
     def locate_runs(self, dataset: str) -> Dict[str, Path]:
         """Latest completed run (highest vN), without instance selection and with the chosen seed, of each regime"""
         runs = {}
@@ -85,6 +94,8 @@ class RegimeComparison:
             run_dir = results_path.parent
             mode, with_is, _ = self.run_info(run_dir)
             if mode not in self.REGIMES or with_is or self.run_seed(run_dir) != self.seed:
+                continue
+            if self.final_epoch_only and not self.is_final_epoch_run(run_dir):
                 continue
             if mode not in runs or self._version(run_dir) > self._version(runs[mode]):
                 runs[mode] = run_dir
