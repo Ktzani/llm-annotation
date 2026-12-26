@@ -16,7 +16,7 @@ class CVSplitAligner:
         train_transform: Optional[Callable[[int, pd.DataFrame], pd.DataFrame]] = None,
     ):
         """
-        dataset: dataset loaded from HF -> {fold: {"train": df, "val": df}}
+        dataset: dataset loaded from HF -> {fold: {"train": df, "test": df}}
         id_column: unique column that identifies each text
         allow_duplicate_ids: if True, allows a repeated `id_column` in the annotated
             set (perspectivism mode: one row per LLM per text). When
@@ -43,11 +43,9 @@ class CVSplitAligner:
             if "text_id" not in self.dataset[split]["train"].columns:
                 self.dataset[split]["train"]["text_id"] = self.dataset[split]["train"]["text"].apply(get_text_id_from_text)
 
-            # VAL OR TEST
-            target_split = "val" if "val" in self.dataset[split] else "test"
-
-            if "text_id" not in self.dataset[split][target_split].columns:
-                self.dataset[split][target_split]["text_id"] = self.dataset[split][target_split]["text"].apply(get_text_id_from_text)
+            # TEST
+            if "text_id" not in self.dataset[split]["test"].columns:
+                self.dataset[split]["test"]["text_id"] = self.dataset[split]["test"]["text"].apply(get_text_id_from_text)
             
     # -------------------------
     # Align split
@@ -85,7 +83,7 @@ class CVSplitAligner:
                     f"| Coverage: {coverage:.4f} | Missing: {len(missing)}"
                 )
             else:
-                # Val/test: labels from the original HuggingFace GT (hf_df)
+                # Test: labels from the original HuggingFace GT (hf_df)
                 aligned_df = hf_df.copy()
 
                 logger.warning(
@@ -134,7 +132,7 @@ class CVSplitAligner:
             )
 
         # -------------------------
-        # Data leakage check + fix (removes from val/test what is in train)
+        # Data leakage check + fix (removes from test what is in train)
         # -------------------------
         aligned_splits = self._remove_data_leakage(aligned_splits)
 
@@ -145,17 +143,16 @@ class CVSplitAligner:
         for fold, data in aligned_splits.items():
         
             train_ds = data["train"]
-            eval_split = "val" if "val" in data else "test"
-            eval_ds = data[eval_split]
+            test_ds = data["test"]
     
-            leaked_ids = set(train_ds[self.id_column]) & set(eval_ds[self.id_column])
+            leaked_ids = set(train_ds[self.id_column]) & set(test_ds[self.id_column])
     
             if leaked_ids:
                 logger.warning(
-                    f"Leakage no fold {fold}: removendo {len(leaked_ids)} exemplos de {eval_split}"
+                    f"Leakage no fold {fold}: removendo {len(leaked_ids)} exemplos de test"
                 )
     
-                aligned_splits[fold][eval_split] = eval_ds.filter(
+                aligned_splits[fold]["test"] = test_ds.filter(
                     lambda x: x[self.id_column] not in leaked_ids
                 )
     

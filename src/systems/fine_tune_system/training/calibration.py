@@ -3,7 +3,7 @@
 import numpy as np
 
 ECE_BINS = 15
-PREDICTIONS_FILE = "predictions.csv"  # per-instance probabilities of each fold (best model)
+PREDICTIONS_FILE = "predictions.csv"  # per-instance probabilities and logits of each fold (last epoch's model)
 
 
 def softmax(logits: np.ndarray) -> np.ndarray:

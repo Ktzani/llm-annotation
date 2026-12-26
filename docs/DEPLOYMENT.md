@@ -133,7 +133,14 @@ scp -r data/results/books <host>:<path>/llm-annotation/data/results/
 scp -r <host>:<path>/llm-annotation/data/results/books/<date>/finetuning ./data/results/books/<date>/
 ```
 
-Fine-tuning deletes checkpoint weights at the end, so run folders stay small: predictions, metrics and checkpoint JSON files.
+Fine-tuning deletes checkpoint weights at the end and keeps each fold's final weights in `final_model/` (about 0.5 GB per fold for RoBERTa-base). A fine-tuning config with `export_dir` also writes a copy of each finished run without weights, which is small enough to move around.
+
+On pods set up with `scripts/runpod_setup.sh`, that copy is also sent with rclone to `RESULTS_REMOTE` (default `gdrive:llm-annotation/results_corrected`); with Google Drive for desktop it then syncs to your computer. The rclone config lives on the volume, so all pods sharing it use the same one. Set it up once from any pod. Upload failures are only logged, and the files stay on the volume.
+
+```bash
+rclone config    # new remote "gdrive", type drive, scope drive.file, no web browser: run on your computer the `rclone authorize` command it prints
+rclone mkdir gdrive:llm-annotation/results_corrected/<dataset>/<date>/finetuning    # once per dataset, before parallel pods upload
+```
 
 `src/utils/clean_checkpoints.py` removes leftover weights from older runs.
 

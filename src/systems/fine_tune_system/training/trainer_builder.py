@@ -33,12 +33,11 @@ class TrainerBuilder:
         self.training_args = training_args
         self.metrics_computer = metrics_computer
 
-    def build(self, model: str, train_ds: Dataset, eval_ds: Dataset) -> Trainer:
+    def build(self, model: str, train_ds: Dataset) -> Trainer:
         return self.trainer_class(
             model=model,
             args=self.training_args,
             train_dataset=train_ds,
-            eval_dataset=eval_ds,
             compute_metrics=self.metrics_computer
         )
 

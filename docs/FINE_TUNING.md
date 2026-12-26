@@ -65,6 +65,7 @@ API: `POST /fine-tuning/` with the same JSON. The job enters the same queue as t
 | `max_parallel_folds` | folds trained at once, as separate processes on the same GPU |
 | `run_name` | output folder name |
 | `resume_from` | an existing run folder to resume from its last checkpoints |
+| `export_dir` | optional folder where each finished run is copied without its weights (`final_model/` and checkpoints), keeping `<dataset>/<date>/finetuning/vN_<run_name>/`; with `RESULTS_REMOTE` set, the copy is also sent there with rclone (see [Deployment](DEPLOYMENT.md#moving-data-to-and-from-a-server)) |
 
 Schema defaults: learning rate 5e-5, 20 epochs, batch sizes 32 and 64, weight decay 0.01, max length 256, seed 42, 4 parallel folds. The paper uses batch sizes 64 and 128 and 5 parallel folds.
 
@@ -93,15 +94,15 @@ The builders are in `src/systems/llm_annotation_system/soft_labels/`.
 1. Loads `consensus/dataset_consenso.csv` from the annotation run, computing it if missing.
 2. Removes texts with any invalid vote, the texts in `consensus/problematic_cases.csv` and, for Majority, texts with an invalid majority. In the paper this leaves 32,617 training-eligible texts in Books and 36,868 in DBLP.
 3. Loads the folds (`train_fold_k`, `test_fold_k`) until one is missing.
-4. Optionally applies instance selection.
+4. Optionally applies instance selection and checks that the disk has room for the training peak (30 GiB, minus what a resumed run already wrote).
 5. For each fold:
    - the training set is the eligible annotated texts in the training fold, with LLM-derived targets;
    - the test set is the full test fold with **benchmark labels**, including texts with invalid or all-distinct votes;
    - every test text whose `text_id` also appears in the training set is removed;
-   - the model is trained, evaluated after each epoch, and the checkpoint with the best macro-F1 is kept.
-6. Computes metrics by agreement stratum, saves the results and deletes checkpoint weights, keeping only their JSON files.
+   - the model is trained for `num_epochs` epochs and the last epoch's model is evaluated on the test set.
+6. Computes metrics by agreement stratum, saves the results and deletes the checkpoints' weights; each fold's final weights stay in `final_model/`.
 
-Within a fold and seed, all targets share the starting checkpoint, documents and hyperparameters. The seed sets the Trainer seed (initialization and data order) and the random draws of Random and Permuted. The folds are fixed by the dataset.
+Within a fold and seed, all targets share the starting checkpoint, documents and hyperparameters. The seed is set before the model is created (initialization of the classification head), is the Trainer seed (data order and dropout) and sets the random draws of Random and Permuted. Each fold records the hash of its initial classification head in `init_head_sha256.txt`. The folds are fixed by the dataset.
 
 ## Outputs
 
@@ -110,12 +111,16 @@ Within a fold and seed, all targets share the starting checkpoint, documents and
 - `config.json`: the full request.
 - `training_data_summary.json`: annotated and kept texts.
 - `<model>[_<training_mode>]_fine_tuning_results.json`:
-  - per fold, the best epoch's `eval_accuracy`, `eval_f1_macro`, `eval_ece`, `eval_brier` and `eval_loss`;
+  - per fold, the test set's `eval_accuracy`, `eval_f1_macro`, `eval_ece`, `eval_brier` and `eval_loss`;
   - `cv`, with mean and standard deviation;
   - `calibration_by_agreement`.
 - `calibration_by_agreement.json`: macro-F1, accuracy, ECE and Brier per fold for the strata `3x0`, `2x1`, `1x1x1` and `voto_invalido`.
-- `<model>/fold_<k>/predictions.csv`: one row per test text, with `text_id`, `label` (benchmark label) and `prob_0` … `prob_{K-1}`.
-- `<model>/fold_<k>/checkpoint-*/`: `config.json` and `trainer_state.json` of the best and last checkpoints.
+- `<model>/fold_<k>/predictions.csv`: one row per test text, with `text_id`, `label` (benchmark label), `prob_0` … `prob_{K-1}` and `logit_0` … `logit_{K-1}`.
+- `<model>/fold_<k>/final_model/`: the final weights.
+- `<model>/fold_<k>/trainer_state.json`: the training log.
+- `<model>/fold_<k>/train_targets.csv`: the training target of each row (`text_id`, `target`).
+- `<model>/fold_<k>/init_head_sha256.txt`: hash of the classification head at initialization.
+- `pipeline.log`: the run log.
 - The Random and Permuted mappings, when applicable.
 
 Without `run_name`, the folder is named `<model>_<training_mode>[_<selection method>][_single]`.

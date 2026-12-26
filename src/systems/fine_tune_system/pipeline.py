@@ -5,6 +5,7 @@ This script fine-tunes RoBERTa models comparing results
 between the ground truth and the consensus of LLM annotations.
 """
 
+import os
 import sys
 from pathlib import Path
 from typing import Optional, Dict, Union
@@ -44,14 +45,15 @@ from src.systems.llm_annotation_system.consensus.pipeline import ConsensusConfig
 from src.systems.fine_tune_system.core.hf_tokenizer import HFTokenizer
 from src.systems.fine_tune_system.core.model_factory import ModelFactory
 from src.systems.fine_tune_system.core.run_versioner import FineTuningRunVersioner
+from src.systems.fine_tune_system.core.run_exporter import RunExporter
 
 from src.systems.fine_tune_system.training.trainer_builder import SoftLabelTrainerBuilder, TrainerBuilder
-from src.systems.fine_tune_system.training.calibration import PREDICTIONS_FILE
 from src.systems.fine_tune_system.training.calibration_by_agreement import CalibrationByAgreement
 from src.systems.fine_tune_system.training.metrics import MetricsComputer
 from src.systems.fine_tune_system.training.label_schema import LabelSchema
 from src.systems.fine_tune_system.training.splits_aligner import CVSplitAligner
 from src.systems.fine_tune_system.training.cross_validator import CrossValidator
+from src.systems.fine_tune_system.training.disk_space_guard import DiskSpaceGuard
 
 
 from src.utils.get_latest_results_date import get_latest_results_date
@@ -118,6 +120,7 @@ class FineTuningConfig:
         self.model_name = req.model_name
         self.run_name = req.run_name
         self.resume_from = req.resume_from
+        self.export_dir = req.export_dir
         self.run_type = req.run_type
         self.training_mode = req.training_mode
         self.max_parallel_folds = req.max_parallel_folds
@@ -340,8 +343,8 @@ class FineTuningPipeline:
 
         return df_annotations
 
-    def load_hf_splits_data(self) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Loads validation and test data"""
+    def load_hf_splits_data(self) -> dict:
+        """Loads each fold's training partition (only its IDs are used) and its test set"""
         logger.info("Carregando dados de avaliação (folds)...")
     
         splits = {}
@@ -364,7 +367,7 @@ class FineTuningPipeline:
                     dataset_global_config=train_config,
                 )
 
-                df_val, _ = load_hf_dataset_as_dataframe(
+                df_test, _ = load_hf_dataset_as_dataframe(
                     dataset_name=self.config.dataset_name,
                     cache_dir=self.config.cache_dir,
                     dataset_global_config=test_config,
@@ -372,11 +375,11 @@ class FineTuningPipeline:
 
                 splits[fold] = {
                     "train": df_train,
-                    "val": df_val
+                    "test": df_test
                 }
 
                 logger.info(
-                    f"Fold {fold}: train={len(df_train)}, val={len(df_val)} \n"
+                    f"Fold {fold}: train={len(df_train)}, test={len(df_test)} \n"
                 )
 
                 fold += 1
@@ -416,30 +419,27 @@ class FineTuningPipeline:
         """Creates the training arguments"""
         return TrainingArguments(
             output_dir=output_dir,
-            eval_strategy="epoch",
+            eval_strategy="no",
             save_strategy="epoch",
             learning_rate=self.config.learning_rate,
             num_train_epochs=self.config.num_epochs,
             per_device_train_batch_size=self.config.train_batch_size,
             per_device_eval_batch_size=self.config.eval_batch_size,
             weight_decay=self.config.weight_decay,
-            load_best_model_at_end=True,
-            metric_for_best_model="f1_macro",
-            greater_is_better=True,
+            load_best_model_at_end=False,
             logging_strategy="epoch",
-            save_total_limit=2,
+            save_total_limit=1,
             seed=self.config.seed,
         )
     
     def run_fine_tuning(
         self,
-        train_ds: Dataset,
-        eval_ds: Dataset,
+        split: Dict[str, Dataset],
         label_schema: LabelSchema,
         experiment_name: str,
         output_dir: Path,
     ) -> dict:
-        """Runs fine-tuning"""
+        """Runs fine-tuning on a single fold"""
         logger.info(f"Iniciando fine-tuning: {experiment_name}")
         
         training_args = self.create_training_args(output_dir)
@@ -457,13 +457,7 @@ class FineTuningPipeline:
             metrics_computer=MetricsComputer(),
         )
 
-        fine_tuner.fit(
-            train_ds=train_ds,
-            eval_ds=eval_ds,
-        )
-
-        result = fine_tuner.best_val_metrics()
-        fine_tuner.save_predictions(eval_ds, output_dir / PREDICTIONS_FILE)
+        result = fine_tuner.run_fold(split)
         
         logger.success(f"Fine-tuning concluído: {experiment_name}")
         logger.info(f"Accuracy: {result['eval_accuracy']:.4f}, F1 Macro: {result['eval_f1_macro']:.4f}")
@@ -598,6 +592,8 @@ class FineTuningPipeline:
         logger.info("Iniciando pipeline de fine-tuning")
         logger.info("=" * 60)
 
+        logger.add(self.fine_tune_output_dir / "pipeline.log", enqueue=True)
+
         # Data and folds loaded once; instance selection is applied per training
         df_annotations = self.load_annotations()
         label_schema = LabelSchema.from_dataframe(df_annotations)
@@ -605,11 +601,15 @@ class FineTuningPipeline:
         cv_splits_hf = self.load_hf_splits_data()
 
         if self.config.is_sweep:
-            return self.run_instance_selection_curve(df_annotations, label_schema, cv_splits_hf, run_type, max_parallel_folds)
+            results = self.run_instance_selection_curve(df_annotations, label_schema, cv_splits_hf, run_type, max_parallel_folds)
+        else:
+            df_train, summary = self.apply_instance_selection(df_annotations)
+            self._save_json(self.fine_tune_output_dir / "training_data_summary.json", summary)
+            results = self._train(df_train, label_schema, cv_splits_hf, self.fine_tune_output_dir, run_type, max_parallel_folds)
 
-        df_train, summary = self.apply_instance_selection(df_annotations)
-        self._save_json(self.fine_tune_output_dir / "training_data_summary.json", summary)
-        return self._train(df_train, label_schema, cv_splits_hf, self.fine_tune_output_dir, run_type, max_parallel_folds)
+        if self.config.export_dir:
+            RunExporter(self.config.results_dir, self.config.export_dir, os.getenv("RESULTS_REMOTE")).export(self.fine_tune_output_dir)
+        return results
 
     def run_instance_selection_curve(
         self,
@@ -679,6 +679,8 @@ class FineTuningPipeline:
             with open(output_path, encoding="utf-8") as f:
                 return json.load(f)
 
+        DiskSpaceGuard().check(output_dir)
+
         # Soft labels and controls: the training label becomes the distribution (evaluation keeps the benchmark label)
         if training_mode in self.SOFT_TARGET_MODES:
             df_annotations = df_annotations.assign(label=df_annotations["soft_label"]).drop(columns="soft_label")
@@ -698,8 +700,7 @@ class FineTuningPipeline:
         if run_type == "single":
             logger.warning("⚠️ Modo 'single' é apenas para teste rápido. Use 'cross-validation' para avaliação robusta.")
             results = self.run_fine_tuning(
-                train_ds=cv_aligned_annotaded_splits[0]["train"],
-                eval_ds=cv_aligned_annotaded_splits[0]["val"],
+                split=cv_aligned_annotaded_splits[0],
                 label_schema=label_schema,
                 experiment_name=f"{label_tag}_single",
                 output_dir=output_dir,
@@ -724,7 +725,7 @@ class FineTuningPipeline:
         self._save_json(output_path, results)
         logger.success(f"\nResultados salvos em: {output_path}")
 
-        # Keeps only the checkpoints' JSONs (config/trainer_state): the weights are not reused
+        # Deletes the checkpoints' weights; each fold's final weights stay in final_model/
         clean_checkpoints(output_dir)
 
         return results
