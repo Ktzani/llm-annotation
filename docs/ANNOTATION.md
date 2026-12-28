@@ -123,7 +123,7 @@ An annotation run is described by a JSON file, by convention under `src/api/expe
 | `class_filter` | two-phase annotation; see [Two-phase annotation](#two-phase-annotation) |
 
 Folders:
-- `final_experiments/`: the paper runs. `02_books`, `03_dblp` and `09_agnews` annotate the full collections; the `smoke` files use 300 texts. They use Docker paths (`/app/data/...`).
+- `final_experiments/`: the paper runs. `02_books`, `03_dblp` and `09_agnews` annotate the full collections; the `smoke` files use 300 texts. They use `data/results` and `data/.cache`.
 - `fatorial/`: the repeated runs used to study run-to-run variation.
 - `general_dataset/`: examples for a local dataset.
 

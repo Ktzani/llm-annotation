@@ -48,7 +48,7 @@ Run: `POST /annotation/` with the file's content as body, or set `experiment` in
 "results": { "intermediate": 50, "dir": "data/results" },  // checkpoint every N texts
 ```
 
-In Docker, set `dir` to `/app/data/.cache` and `/app/data/results`.
+The same paths work inside Docker, where the working directory is `/app`.
 
 ---
 

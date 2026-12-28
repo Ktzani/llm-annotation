@@ -42,7 +42,7 @@ ENABLE_ANNOTATION=0 GPU_IDS=0 PORT=8000 \
 
 Use a different `-p <project>` and `PORT` for each container to run one per GPU. Each project gets its own Redis, so each GPU has its own queue.
 
-- `data/` is mounted at `/app/data`, so experiment files inside the container use `/app/data/results` and `/app/data/.cache`.
+- `data/` is mounted at `/app/data`. The working directory is `/app`, so the experiment files' `data/results` and `data/.cache` point to the mounted folder.
 - `src/` is mounted too, so code changes apply without rebuilding. The API runs with `--reload` and restarts on a change; the worker does not, so a running job is not interrupted, and job code changes apply when the container restarts.
 - Ollama models are kept in the named volume `ollama_models`; the queue and the job history in `<project>_redis_data`.
 - With a mixed queue (annotation and fine-tuning), start with `ENABLE_ANNOTATION=1`: the worker unloads the Ollama models before each fine-tuning job.

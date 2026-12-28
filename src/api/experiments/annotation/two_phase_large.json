@@ -21,11 +21,11 @@
     },
     "cache": {
         "enabled": false,
-        "dir": "/app/data/.cache"
+        "dir": "data/.cache"
     },
     "results": {
         "intermediate": 100,
-        "dir": "/app/data/results"
+        "dir": "data/results"
     },
     "class_filter": {
         "enabled": true,

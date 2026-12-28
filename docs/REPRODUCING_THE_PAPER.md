@@ -18,7 +18,7 @@ This guide maps each part of the paper to the configuration files and commands i
 2. Install **Ollama 0.17.1** and start it with the paper's server settings ([Deployment](DEPLOYMENT.md#ollama-server-settings)).
 3. The collections and their ten folds come from the Hugging Face Hub: `waashk/books`, `waashk/dblp` and `waashk/agnews`.
 
-The experiment files in `src/api/experiments/*/final_experiments/` use the Docker paths `/app/data/results` and `/app/data/.cache`. Outside Docker, change them to `data/results` and `data/.cache`.
+The experiment files in `src/api/experiments/*/final_experiments/` use `data/results` and `data/.cache`, relative to the repository root. Inside Docker they point to the mounted `/app/data`, because the working directory is `/app`.
 
 ## 1. Annotation
 
@@ -62,7 +62,7 @@ LLM sampling is not deterministic, so a new annotation run gives close but not i
 
 Three readers per collection judged samples of groups A, B and C in rounds, with the web app in `src/systems/human_validation_system/`. The protocol, the outcome rules and the estimator are in [Human validation](HUMAN_VALIDATION.md).
 
-- Books used rounds 1–7 and DBLP rounds 1–10.
+- Books used rounds 1–7 and DBLP rounds 1–10. Besides the margin of error, each audit ended after ten complete rounds or on 20 December 2026, whichever came first. The app does not enforce this cap.
 - The sample is a deterministic function of the seed and the consensus file. Running the app on the same `dataset_consenso.csv` draws the same documents in the same order.
 - The judgments themselves cannot be regenerated. Given the consolidated workbook, the estimates are recomputed by the app's **Recalcular métricas** action. `src/notebooks/mq/validacao_apoio_pareado.ipynb` computes the paired support analysis.
 
@@ -73,7 +73,7 @@ RoBERTa-base is fine-tuned with ten-fold cross-validation, training on nine fold
 - maximum length 256 tokens;
 - batch sizes 64 (training) and 128 (evaluation).
 
-The test fold keeps every document with its benchmark label, except texts that also appear in the training fold.
+The model after the 20th epoch is evaluated once on the test fold, with no checkpoint selection. The test fold keeps every document with its benchmark label, except texts that also appear in the training fold.
 
 Each run is one file in `src/api/experiments/fine_tuning/final_experiments/`. Seed-42 files have no seed suffix; the others end in `_seed43` or `_seed44`.
 
@@ -86,38 +86,39 @@ Each run is one file in `src/api/experiments/fine_tuning/final_experiments/`. Se
 | Random | `shuffled_minority` | 42 | `02_books_regime_minoria_embaralhada.json` | `03_dblp_regime_minoria_embaralhada.json` |
 
 That is 22 runs of ten folds each.
-- Files ending in `_retomada` resume an interrupted run with `resume_from`; skip them in a fresh reproduction.
 - Set `dataset.specific_date` in each file to your annotation run, because the files pin the paper's dates.
-- Other files in the folder (`sem_is`, `bio_is`, `curva_bio_is`, `perspectivismo`, `regime_majoritario_x3`) belong to earlier experiments, not to this paper.
+- `export_dir` copies each finished run without its weights to `data/results_corrected`. Remove it if you do not need the copy.
+- Other files in the folder (the AGNews and Movie Review runs, `sem_is`, `bio_is`, `curva_bio_is`, `perspectivismo`, `regime_perspectivista`, `regime_majoritario_x3` and the `_retomada` files) belong to earlier experiments, not to this paper.
 
 Each run writes `predictions.csv` per fold with the probabilities of every class. All the paper's student results are computed from these files.
 
 ## 5. Analyses and tests
 
-`src/notebooks/mq/resultados_acl.ipynb` recomputes every result table from the saved runs, on CPU, in about a minute:
-- the consensus files;
+`src/notebooks/mq/resultados_acl.ipynb` recomputes every result table from the saved runs, on CPU, in under two minutes:
+- the votes and consensus files;
+- the DBLP folds on the Hugging Face Hub, for the overlap exclusion;
 - the fold predictions;
 - the Permuted mappings;
 - the human validation workbooks and ledgers.
 
-Set `RESULTS_DIR` and `HV_DIR` at the top to your folders. The notebook writes its CSV files to `<RESULTS_DIR>/mq/resultados_acl/`, and its last cell compares them with a reference copy when one is available.
+Set the folders at the top: `RESULTS_DIR` for the fine-tuning runs, `VOTES_DIR` for the annotation runs of the three collections and `HV_DIR` for the human validation data. In a fresh reproduction, `RESULTS_DIR` and `VOTES_DIR` are both `data/results`. The notebook writes its CSV files to `<RESULTS_DIR>/mq/resultados_acl/`. Each section names the paper tables it reproduces. Section 17 lists every student number quoted in the paper, in the paper's format (`numeros_artigo.csv`). The last cell compares the tables with a reference copy when one is available.
 
 The analyses use the test fold as the unit: contrasts are averaged over seeds within each fold, and the standard error uses the Nadeau–Bengio correction (see [Statistics](FINE_TUNING.md#statistics)).
 
 | Paper | What is computed | Code |
 |---|---|---|
-| Documents, votes and students | vote patterns, eligible and tested documents, DBLP overlap exclusion | `consensus/` outputs; `training_data_summary.json`; leakage removal in `training/splits_aligner.py` |
-| When the majority misses a label | how often the dissenter matches the benchmark; shuffle diagnostic | `evaluation/disagreement_structure.py`; the minority-vote permutation diagnostic in `scripts/` |
-| What readers accept | outcomes and support in the human audit | `src/systems/human_validation_system/` |
-| Can a student match votes to texts? | within-block pairing AUROC, coverage, excess choice | `evaluation/dissent_ranking.py` |
-| What changes in classification? | top-1, top-2 entries and exits, macro-F1, ECE and Brier by stratum | `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
-| Uncertainty and status of the evidence | paired fold differences, seed consolidation, Holm over six tests, exploratory interaction | `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
-| Offering a second label selectively (Appendix F) | coverage with a second label on the 10% of test records with the most probable second choice, per 1,000 records | `evaluation/second_label_budget.py` |
+| Documents, votes and students (Table 1); Appendix A (Table 9, DBLP overlap) | vote patterns, eligible and tested texts, agreement of each annotator, DBLP overlap exclusion | notebook Sections 1–2; leakage removal in `training/splits_aligner.py` |
+| When the majority misses a label (Tables 2–4) | match rate under two shuffles, match rates by dissenting model, the DeepSeek rule, reader support | notebook Sections 3–4 and 15; `scripts/minority_vote_diagnostic.py`; `evaluation/disagreement_structure.py`; `src/systems/human_validation_system/` |
+| Matching dissenting labels to texts (Tables 6–7) | pairing AUROC within blocks, coverage, excess choice, the six planned tests | notebook Sections 6–7, 10–11 and 13; `evaluation/dissent_ranking.py` |
+| Changes in classification | top-1, top-2 entries and exits, macro-F1, ECE and Brier by stratum | notebook Sections 5, 9 and 11; `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
+| Appendices B–E | human audit, coverage, seeds, interaction, additional student results | notebook Sections 6, 9–10 and 12–15; `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
+| Offering a second label selectively (Appendix F) | coverage with a second label on the 10% of test records with the most probable second choice, per 1,000 records | notebook Section 16; `evaluation/second_label_budget.py` |
+| Numbers quoted in the text | every student number of Sections 5–6, the Discussion and Appendices C–F | notebook Section 17 |
 
 Paths in the Code column are relative to `src/systems/fine_tune_system/` unless they start with `src/` or `scripts/`. The notebook calls these modules for each seed in `SEEDS`.
 
 ## Compute
 
-- Annotation: one NVIDIA A100 80 GB serving the three models.
-- Fine-tuning: about 16 hours per ten-fold run in Books and 18 in DBLP, with five folds in parallel on one A100 80 GB; about 380 GPU-hours for the 22 runs.
+- Annotation: one NVIDIA A100 80 GB serving the three models; an estimated 21, 25 and 56 GPU-hours for Books, DBLP and AGNews.
+- Fine-tuning: between 15 h 38 min and 19 h 13 min per ten-fold run in Books and between 17 h 44 min and 21 h 34 min in DBLP, with five folds in parallel on one A100 80 GB; about 400 GPU-hours for the 22 runs.
 - Analyses and the human audit run on CPU.
