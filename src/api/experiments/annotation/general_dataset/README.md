@@ -48,7 +48,7 @@ Para rodar: faça `POST /annotation/` com o conteúdo do arquivo no corpo, ou de
 "results": { "intermediate": 50, "dir": "data/results" },  // checkpoint a cada N textos
 ```
 
-No Docker, troque `dir` por `/app/data/.cache` e `/app/data/results`.
+Os mesmos caminhos funcionam dentro do Docker, onde o diretório de trabalho é `/app`.
 
 ---
 

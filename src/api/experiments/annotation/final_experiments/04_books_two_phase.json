@@ -16,16 +16,16 @@
         "use_alternative_params": false,
         "model_strategy": "parallel",
         "rep_strategy": "parallel",
-        "max_concurrent_texts": 5,
+        "max_concurrent_texts": 15,
         "keep_alive": "24h"
     },
     "cache": {
         "enabled": false,
-        "dir": "/app/data/.cache"
+        "dir": "data/.cache"
     },
     "results": {
         "intermediate": 100,
-        "dir": "/app/data/results"
+        "dir": "data/results"
     },
     "class_filter": {
         "enabled": true,

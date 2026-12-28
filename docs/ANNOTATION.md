@@ -123,7 +123,7 @@ Cada execução de anotação é descrita por um arquivo JSON, por convenção e
 | `class_filter` | anotação em duas fases; veja [Anotação em duas fases](#anotação-em-duas-fases) |
 
 Pastas:
-- `final_experiments/`: as execuções do artigo. `02_books`, `03_dblp` e `09_agnews` anotam as coleções completas; os arquivos `smoke` usam 300 textos. Eles usam caminhos do Docker (`/app/data/...`).
+- `final_experiments/`: as execuções do artigo. `02_books`, `03_dblp` e `09_agnews` anotam as coleções completas; os arquivos `smoke` usam 300 textos. Eles usam `data/results` e `data/.cache`.
 - `fatorial/`: as execuções repetidas usadas para estudar a variação de uma execução para outra.
 - `general_dataset/`: exemplos para um dataset local.
 

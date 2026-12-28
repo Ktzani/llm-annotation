@@ -42,7 +42,7 @@ ENABLE_ANNOTATION=0 GPU_IDS=0 PORT=8000 \
 
 Para rodar um contêiner por GPU, use um `-p <project>` e uma `PORT` diferentes em cada um. Cada projeto ganha o próprio Redis, então cada GPU tem a própria fila.
 
-- `data/` é montado em `/app/data`, então os arquivos de experimento dentro do contêiner usam `/app/data/results` e `/app/data/.cache`.
+- `data/` é montado em `/app/data`. O diretório de trabalho é `/app`, então os caminhos `data/results` e `data/.cache` dos arquivos de experimento apontam para a pasta montada.
 - `src/` também é montado, então as mudanças no código valem sem refazer o build. A API roda com `--reload` e reinicia a cada mudança; o worker não, então um job em execução não é interrompido, e as mudanças no código dos jobs valem quando o contêiner reinicia.
 - Os modelos do Ollama ficam no volume nomeado `ollama_models`; a fila e o histórico de jobs, em `<project>_redis_data`.
 - Com uma fila mista (anotação e fine-tuning), suba com `ENABLE_ANNOTATION=1`: o worker descarrega os modelos do Ollama antes de cada fine-tuning.

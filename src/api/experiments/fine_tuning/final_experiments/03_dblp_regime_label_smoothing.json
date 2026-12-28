@@ -1,12 +1,12 @@
 {
     "dataset": {
         "dataset_name": "dblp",
-        "cache_dir": "/app/data/.cache",
-        "results_dir": "/app/data/results",
-        "specific_date": "latest"
+        "cache_dir": "data/.cache",
+        "results_dir": "data/results",
+        "specific_date": "2026-09-13_18-46-30"
     },
     "hyperparams": {
-        "learning_rate": 0.00005,
+        "learning_rate": 5e-05,
         "num_epochs": 20,
         "train_batch_size": 64,
         "eval_batch_size": 128,
@@ -24,8 +24,10 @@
         "sweep": null
     },
     "model_name": "roberta-base",
-    "run_name": "roberta-base_regime-label-smoothing",
+    "run_name": "roberta-base_regime-label-smoothing_epoca20",
     "run_type": "cross-validation",
     "training_mode": "label_smoothing",
-    "max_parallel_folds": 5
+    "max_parallel_folds": 5,
+    "resume_from": null,
+    "export_dir": "data/results_corrected"
 }

@@ -23,7 +23,7 @@ from src.systems.fine_tune_system.pipeline import FineTuningPipeline, FineTuning
 
 def main():
     """Roda o fine-tuning do experimento definido em `job` (caminho sob src/api/experiments/fine_tuning/, sem .json)"""
-    job = "final_experiments/epoca_final/02_books_regime_majoritario"
+    job = "final_experiments/02_books_regime_majoritario"
     config_path = Path("src/api/experiments") / "fine_tuning" / f"{job}.json"
     if not config_path.exists():
         logger.error(f"Configuração de fine-tuning não encontrada: {config_path}")

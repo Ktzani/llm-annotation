@@ -18,7 +18,7 @@ Este guia liga cada parte do artigo aos arquivos de configuração e aos comando
 2. Instale o **Ollama 0.17.1** e suba-o com as configurações de servidor do artigo ([Implantação](DEPLOYMENT.md#configurações-do-servidor-ollama)).
 3. As coleções e seus dez folds vêm do Hugging Face Hub: `waashk/books`, `waashk/dblp` e `waashk/agnews`.
 
-Os arquivos de experimento em `src/api/experiments/*/final_experiments/` usam os caminhos do Docker, `/app/data/results` e `/app/data/.cache`. Fora do Docker, troque-os por `data/results` e `data/.cache`.
+Os arquivos de experimento em `src/api/experiments/*/final_experiments/` usam `data/results` e `data/.cache`, relativos à raiz do repositório. Dentro do Docker, eles apontam para o `/app/data` montado, porque o diretório de trabalho é `/app`.
 
 ## 1. Anotação
 
@@ -62,7 +62,7 @@ A amostragem das LLMs não é determinística, então uma nova execução de ano
 
 Três avaliadores por coleção julgaram amostras dos grupos A, B e C em rodadas, usando a aplicação web em `src/systems/human_validation_system/`. O protocolo, as regras de desfecho e o estimador estão em [Validação humana](HUMAN_VALIDATION.md).
 
-- Books usou as rodadas 1–7 e DBLP, as rodadas 1–10.
+- Books usou as rodadas 1–7 e DBLP, as rodadas 1–10. Além da margem de erro, cada auditoria terminava após dez rodadas completas ou em 20 de dezembro de 2026, o que viesse primeiro. A aplicação não impõe esse limite.
 - A amostra é uma função determinística da semente e do arquivo de consenso. Rodar a aplicação sobre o mesmo `dataset_consenso.csv` sorteia os mesmos documentos na mesma ordem.
 - Os julgamentos em si não podem ser regenerados. A partir da planilha consolidada, as estimativas são recalculadas pela ação **Recalcular métricas** da aplicação. `src/notebooks/mq/validacao_apoio_pareado.ipynb` calcula a análise pareada de suporte.
 
@@ -73,7 +73,7 @@ O RoBERTa-base passa por fine-tuning com validação cruzada em dez folds, trein
 - comprimento máximo de 256 tokens;
 - tamanhos de batch 64 (treino) e 128 (avaliação).
 
-O fold de teste mantém todos os documentos com o rótulo do benchmark, exceto os textos que também aparecem no fold de treino.
+O modelo após a 20ª época é avaliado uma única vez no fold de teste, sem seleção de checkpoint. O fold de teste mantém todos os documentos com o rótulo do benchmark, exceto os textos que também aparecem no fold de treino.
 
 Cada execução corresponde a um arquivo em `src/api/experiments/fine_tuning/final_experiments/`. Os arquivos da semente 42 não têm sufixo de semente; os demais terminam em `_seed43` ou `_seed44`.
 
@@ -86,38 +86,39 @@ Cada execução corresponde a um arquivo em `src/api/experiments/fine_tuning/fin
 | Random | `shuffled_minority` | 42 | `02_books_regime_minoria_embaralhada.json` | `03_dblp_regime_minoria_embaralhada.json` |
 
 São 22 execuções de dez folds cada.
-- Os arquivos terminados em `_retomada` retomam uma execução interrompida com `resume_from`; pule-os numa reprodução do zero.
 - Defina `dataset.specific_date` em cada arquivo com a sua execução de anotação, porque os arquivos fixam as datas do artigo.
-- Os outros arquivos da pasta (`sem_is`, `bio_is`, `curva_bio_is`, `perspectivismo`, `regime_majoritario_x3`) são de experimentos anteriores, não deste artigo.
+- `export_dir` copia cada execução concluída, sem os pesos, para `data/results_corrected`. Remova-o se não precisar da cópia.
+- Os outros arquivos da pasta (as execuções de AGNews e Movie Review, `sem_is`, `bio_is`, `curva_bio_is`, `perspectivismo`, `regime_perspectivista`, `regime_majoritario_x3` e os arquivos `_retomada`) são de experimentos anteriores, não deste artigo.
 
 Cada execução grava um `predictions.csv` por fold, com as probabilidades de todas as classes. Todos os resultados dos modelos estudantes no artigo são calculados a partir desses arquivos.
 
 ## 5. Análises e testes
 
-`src/notebooks/mq/resultados_acl.ipynb` recalcula todas as tabelas de resultados a partir das execuções salvas, em CPU, em cerca de um minuto:
-- os arquivos de consenso;
+`src/notebooks/mq/resultados_acl.ipynb` recalcula todas as tabelas de resultados a partir das execuções salvas, em CPU, em menos de dois minutos:
+- os arquivos de votos e de consenso;
+- os folds do DBLP no Hugging Face Hub, para a exclusão por sobreposição;
 - as predições dos folds;
 - os mapeamentos do Permuted;
 - as planilhas e os registros (ledgers) da validação humana.
 
-Defina `RESULTS_DIR` e `HV_DIR` no topo do notebook com as suas pastas. O notebook grava os CSVs em `<RESULTS_DIR>/mq/resultados_acl/`, e a última célula os compara com uma cópia de referência, quando houver uma.
+Defina as pastas no topo do notebook: `RESULTS_DIR` para as execuções de fine-tuning, `VOTES_DIR` para as execuções de anotação das três coleções e `HV_DIR` para os dados da validação humana. Numa reprodução do zero, `RESULTS_DIR` e `VOTES_DIR` são ambos `data/results`. O notebook grava os CSVs em `<RESULTS_DIR>/mq/resultados_acl/`. Cada seção indica as tabelas do artigo que reproduz. A Seção 17 lista todos os números dos modelos estudantes citados no artigo, no formato do artigo (`numeros_artigo.csv`). A última célula compara as tabelas com uma cópia de referência, quando houver uma.
 
 As análises usam o fold de teste como unidade: os contrastes são agregados pela média das sementes dentro de cada fold, e o erro padrão usa a correção de Nadeau–Bengio (veja [Estatística](FINE_TUNING.md#estatística)).
 
 | Seção do artigo | O que é calculado | Código |
 |---|---|---|
-| Documents, votes and students | padrões de voto, documentos elegíveis e testados, exclusão por sobreposição no DBLP | saídas de `consensus/`; `training_data_summary.json`; remoção de vazamento em `training/splits_aligner.py` |
-| When the majority misses a label | com que frequência o modelo discordante acerta o rótulo do benchmark; diagnóstico de embaralhamento | `evaluation/disagreement_structure.py`; o diagnóstico de permutação do voto minoritário em `scripts/` |
-| What readers accept | desfechos e suporte na auditoria humana | `src/systems/human_validation_system/` |
-| Can a student match votes to texts? | AUROC do pareamento dentro do bloco, cobertura, escolha em excesso | `evaluation/dissent_ranking.py` |
-| What changes in classification? | entradas e saídas no top-1 e no top-2, macro-F1, ECE e Brier por estrato | `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
-| Uncertainty and status of the evidence | diferenças pareadas por fold, consolidação das sementes, Holm sobre seis testes, interação exploratória | `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
-| Offering a second label selectively (Appendix F) | cobertura com um segundo rótulo nos 10% dos registros de teste em que a segunda escolha é mais provável, por 1.000 registros | `evaluation/second_label_budget.py` |
+| Documents, votes and students (Table 1); Appendix A (Table 9, sobreposição no DBLP) | padrões de voto, textos elegíveis e testados, concordância de cada anotador, exclusão por sobreposição no DBLP | Seções 1–2 do notebook; remoção de vazamento em `training/splits_aligner.py` |
+| When the majority misses a label (Tables 2–4) | taxa de acerto sob dois embaralhamentos, taxas de acerto por modelo discordante, a regra do DeepSeek, suporte dos avaliadores | Seções 3–4 e 15 do notebook; `scripts/minority_vote_diagnostic.py`; `evaluation/disagreement_structure.py`; `src/systems/human_validation_system/` |
+| Matching dissenting labels to texts (Tables 6–7) | AUROC do pareamento dentro do bloco, cobertura, escolha em excesso, os seis testes planejados | Seções 6–7, 10–11 e 13 do notebook; `evaluation/dissent_ranking.py` |
+| Changes in classification | entradas e saídas no top-1 e no top-2, macro-F1, ECE e Brier por estrato | Seções 5, 9 e 11 do notebook; `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
+| Appendices B–E | auditoria humana, cobertura, sementes, interação, resultados adicionais dos modelos estudantes | Seções 6, 9–10 e 12–15 do notebook; `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
+| Offering a second label selectively (Appendix F) | cobertura com um segundo rótulo nos 10% dos registros de teste em que a segunda escolha é mais provável, por 1.000 registros | Seção 16 do notebook; `evaluation/second_label_budget.py` |
+| Números citados no texto | todos os números dos modelos estudantes das Seções 5–6, da Discussão e dos Apêndices C–F | Seção 17 do notebook |
 
 Os caminhos da coluna Código são relativos a `src/systems/fine_tune_system/`, exceto os que começam com `src/` ou `scripts/`. O notebook chama esses módulos para cada semente em `SEEDS`.
 
 ## Recursos computacionais
 
-- Anotação: uma NVIDIA A100 80 GB servindo os três modelos.
-- Fine-tuning: cerca de 16 horas por execução de dez folds em Books e 18 em DBLP, com cinco folds em paralelo em uma A100 80 GB; cerca de 380 horas de GPU para as 22 execuções.
+- Anotação: uma NVIDIA A100 80 GB servindo os três modelos; estimativa de 21, 25 e 56 horas de GPU para Books, DBLP e AGNews.
+- Fine-tuning: entre 15 h 38 min e 19 h 13 min por execução de dez folds em Books e entre 17 h 44 min e 21 h 34 min em DBLP, com cinco folds em paralelo em uma A100 80 GB; cerca de 400 horas de GPU para as 22 execuções.
 - As análises e a auditoria humana rodam em CPU.

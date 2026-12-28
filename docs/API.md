@@ -101,7 +101,7 @@ curl http://localhost:8000/queue/
 O corpo do consenso é:
 
 ```json
-{"dataset_name": "books", "results_dir": "/app/data/results", "specific_date": "2026-09-13_07-19-54",
+{"dataset_name": "books", "results_dir": "data/results", "specific_date": "2026-09-13_07-19-54",
  "consensus_threshold": 0.8, "consensus_strategy": "majority_vote", "categories": null}
 ```
 
