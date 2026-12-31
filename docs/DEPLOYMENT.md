@@ -149,4 +149,4 @@ rclone mkdir gdrive:llm-annotation/results_corrected/<dataset>/<date>/finetuning
 All GPU work ran on NVIDIA A100 80 GB GPUs.
 
 - **Annotation:** the three models were served together by one Ollama instance on one GPU, with 15 concurrent documents per model. Each text was annotated once per model.
-- **Fine-tuning:** five folds were trained in parallel on one GPU. A ten-fold run took about 16 hours for Books and 18 hours for DBLP. The 22 runs behind the paper's fine-tuning results took about 380 GPU-hours.
+- **Fine-tuning:** five folds were trained in parallel on one GPU. A ten-fold run took about 16 hours for Books and 18 hours for DBLP. The 22 runs of the five targets derived from votes alone took about 400 GPU-hours. The six Restricted runs (60 fits, on three GPUs) took about 104 more.
