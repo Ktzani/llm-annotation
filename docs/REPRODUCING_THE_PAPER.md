@@ -84,8 +84,9 @@ Cada execução corresponde a um arquivo em `src/api/experiments/fine_tuning/fin
 | Permuted | `permuted_minority` | 42, 43, 44 | `02_books_regime_minoria_permutada*.json` | `03_dblp_regime_minoria_permutada*.json` |
 | Smooth | `label_smoothing` | 42 | `02_books_regime_label_smoothing.json` | `03_dblp_regime_label_smoothing.json` |
 | Random | `shuffled_minority` | 42 | `02_books_regime_minoria_embaralhada.json` | `03_dblp_regime_minoria_embaralhada.json` |
+| Restricted | `restricted_permuted_minority` | 42, 43, 44 | `02_books_regime_minoria_restrita*.json` | `03_dblp_regime_minoria_restrita*.json` |
 
-São 22 execuções de dez folds cada.
+São 28 execuções de dez folds cada: 22 dos cinco alvos derivados só dos votos e 6 do Restricted, que também lê o rótulo do benchmark dos textos de treino.
 - Defina `dataset.specific_date` em cada arquivo com a sua execução de anotação, porque os arquivos fixam as datas do artigo.
 - `export_dir` copia cada execução concluída, sem os pesos, para `data/results_corrected`. Remova-o se não precisar da cópia.
 - Os outros arquivos da pasta (as execuções de AGNews e Movie Review, `sem_is`, `bio_is`, `curva_bio_is`, `perspectivismo`, `regime_perspectivista`, `regime_majoritario_x3` e os arquivos `_retomada`) são de experimentos anteriores, não deste artigo.
@@ -94,14 +95,14 @@ Cada execução grava um `predictions.csv` por fold, com as probabilidades de to
 
 ## 5. Análises e testes
 
-`src/notebooks/mq/resultados_acl.ipynb` recalcula todas as tabelas de resultados a partir das execuções salvas, em CPU, em menos de dois minutos:
+`src/notebooks/mq/resultados_acl.ipynb` recalcula todas as tabelas de resultados a partir das execuções salvas, em CPU, em poucos minutos:
 - os arquivos de votos e de consenso;
 - os folds do DBLP no Hugging Face Hub, para a exclusão por sobreposição;
 - as predições dos folds;
 - os mapeamentos do Permuted;
 - as planilhas e os registros (ledgers) da validação humana.
 
-Defina as pastas no topo do notebook: `RESULTS_DIR` para as execuções de fine-tuning, `VOTES_DIR` para as execuções de anotação das três coleções e `HV_DIR` para os dados da validação humana. Numa reprodução do zero, `RESULTS_DIR` e `VOTES_DIR` são ambos `data/results`. O notebook grava os CSVs em `<RESULTS_DIR>/mq/resultados_acl/`. Cada seção indica as tabelas do artigo que reproduz. A Seção 17 lista todos os números dos modelos estudantes citados no artigo, no formato do artigo (`numeros_artigo.csv`). A última célula compara as tabelas com uma cópia de referência, quando houver uma.
+Defina as pastas no topo do notebook: `RESULTS_DIR` para as execuções de fine-tuning, `VOTES_DIR` para as execuções de anotação das três coleções e `HV_DIR` para os dados da validação humana. Numa reprodução do zero, `RESULTS_DIR` e `VOTES_DIR` são ambos `data/results`. O notebook grava os CSVs em `<RESULTS_DIR>/mq/resultados_acl/`. Cada seção indica as tabelas do artigo que reproduz. A Seção 18 lista todos os números dos modelos estudantes citados no artigo, no formato do artigo (`numeros_artigo.csv`). A última célula compara as tabelas com uma cópia de referência, quando houver uma.
 
 As análises usam o fold de teste como unidade: os contrastes são agregados pela média das sementes dentro de cada fold, e o erro padrão usa a correção de Nadeau–Bengio (veja [Estatística](FINE_TUNING.md#estatística)).
 
@@ -113,12 +114,13 @@ As análises usam o fold de teste como unidade: os contrastes são agregados pel
 | Changes in classification | entradas e saídas no top-1 e no top-2, macro-F1, ECE e Brier por estrato | Seções 5, 9 e 11 do notebook; `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
 | Appendices B–E | auditoria humana, cobertura, sementes, interação, resultados adicionais dos modelos estudantes | Seções 6, 9–10 e 12–15 do notebook; `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
 | Offering a second label selectively (Appendix F) | cobertura com um segundo rótulo nos 10% dos registros de teste em que a segunda escolha é mais provável, por 1.000 registros | Seção 16 do notebook; `evaluation/second_label_budget.py` |
-| Números citados no texto | todos os números dos modelos estudantes das Seções 5–6, da Discussão e dos Apêndices C–F | Seção 17 do notebook |
+| Shuffling only where the majority is right (Appendix G, Tables 21–22; linha Restricted da Tabela 6) | AUROC do pareamento do Restricted, os seus dois testes planejados com ajuste de Holm próprio, classificação no conjunto de teste completo, nos registros do teste de pareamento e onde os três modelos erram | Seção 17 do notebook |
+| Números citados no texto | todos os números dos modelos estudantes das Seções 5–6, da Discussão e dos Apêndices C–G | Seção 18 do notebook |
 
 Os caminhos da coluna Código são relativos a `src/systems/fine_tune_system/`, exceto os que começam com `src/` ou `scripts/`. O notebook chama esses módulos para cada semente em `SEEDS`.
 
 ## Recursos computacionais
 
 - Anotação: uma NVIDIA A100 80 GB servindo os três modelos; estimativa de 21, 25 e 56 horas de GPU para Books, DBLP e AGNews.
-- Fine-tuning: entre 15 h 38 min e 19 h 13 min por execução de dez folds em Books e entre 17 h 44 min e 21 h 34 min em DBLP, com cinco folds em paralelo em uma A100 80 GB; cerca de 400 horas de GPU para as 22 execuções.
+- Fine-tuning: entre 15 h 38 min e 19 h 13 min por execução de dez folds em Books e entre 17 h 44 min e 21 h 34 min em DBLP, com cinco folds em paralelo em uma A100 80 GB; cerca de 400 horas de GPU para as 22 execuções. As seis execuções do Restricted (60 treinos, em três A100 80 GB) levaram cerca de 104 horas de GPU a mais.
 - As análises e a auditoria humana rodam em CPU.

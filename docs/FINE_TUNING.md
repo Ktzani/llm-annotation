@@ -78,12 +78,13 @@ Padrões do schema: taxa de aprendizado 5e-5, 20 épocas, tamanhos de batch 32 e
 | `label_smoothing` | Smooth | votos divididos: 2/3 na classe majoritária e o 1/3 restante repartido igualmente entre as outras classes |
 | `shuffled_minority` | Random | votos divididos: o 1/3 vai para uma classe aleatória diferente da majoritária, sorteada por texto |
 | `permuted_minority` | Permuted | votos divididos: os rótulos discordantes são permutados entre os textos de treino do mesmo bloco (mesmo rótulo majoritário e mesmo modelo discordante), dentro de cada fold |
+| `restricted_permuted_minority` | Restricted | a permutação do Permuted, só entre os votos divididos cujo rótulo majoritário é o rótulo do benchmark do texto; os demais textos mantêm os votos. É o único alvo que lê o rótulo do benchmark dos textos de treino |
 | `aggregated_replicated` | fora do artigo | o rótulo majoritário repetido três vezes, para igualar o tamanho de `perspectivism` |
 | `perspectivism` | fora do artigo | uma linha de treino por voto de modelo |
 
 - Textos unânimes mantêm um alvo one-hot em todos os regimes.
 - Alvos suaves (soft) são treinados com entropia cruzada contra a distribuição-alvo (`SoftLabelTrainer`). Alvos rígidos (hard) usam a loss padrão do Hugging Face.
-- Os sorteios usam a semente da execução: no Random, por texto; no Permuted, por fold e bloco. Os mapeamentos ficam salvos na pasta da execução (`shuffled_minority_mapping.csv`, `permuted_minority_mapping/fold_k.csv`).
+- Os sorteios usam a semente da execução: no Random, por texto; no Permuted e no Restricted, por fold e bloco. Os mapeamentos ficam salvos na pasta da execução (`shuffled_minority_mapping.csv`, `permuted_minority_mapping/fold_k.csv`, `restricted_permuted_minority_mapping/fold_k.csv`).
 
 O código que monta esses alvos fica em `src/systems/llm_annotation_system/soft_labels/`.
 
@@ -102,7 +103,7 @@ O código que monta esses alvos fica em `src/systems/llm_annotation_system/soft_
    - o modelo é treinado por `num_epochs` épocas e o modelo da última época é avaliado no conjunto de teste.
 6. Calcula as métricas por estrato de concordância, salva os resultados e apaga os pesos dos checkpoints; os pesos finais de cada fold ficam em `final_model/`.
 
-Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inicial, os documentos e os hiperparâmetros. A semente é definida antes de o modelo ser criado (inicialização da cabeça de classificação), é a seed do Trainer (ordem dos dados e dropout) e define os sorteios do Random e do Permuted. Cada fold registra o hash da sua cabeça de classificação inicial em `init_head_sha256.txt`. Os folds são fixos, definidos pelo dataset.
+Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inicial, os documentos e os hiperparâmetros. A semente é definida antes de o modelo ser criado (inicialização da cabeça de classificação), é a seed do Trainer (ordem dos dados e dropout) e define os sorteios do Random, do Permuted e do Restricted. Cada fold registra o hash da sua cabeça de classificação inicial em `init_head_sha256.txt`. Os folds são fixos, definidos pelo dataset.
 
 ## Saídas
 
@@ -121,7 +122,7 @@ Dentro de um mesmo fold e semente, todos os alvos compartilham o checkpoint inic
 - `<model>/fold_<k>/train_targets.csv`: o alvo de treino de cada linha (`text_id`, `target`).
 - `<model>/fold_<k>/init_head_sha256.txt`: hash da cabeça de classificação na inicialização.
 - `pipeline.log`: o log da execução.
-- Os mapeamentos do Random e do Permuted, quando se aplicam.
+- Os mapeamentos do Random, do Permuted e do Restricted, quando se aplicam.
 
 Sem `run_name`, a pasta se chama `<model>_<training_mode>[_<selection method>][_single]`.
 

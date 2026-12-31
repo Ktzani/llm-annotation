@@ -12,7 +12,8 @@ from src.systems.fine_tune_system.fine_tune.supervised_fine_tuner import Supervi
 from src.systems.fine_tune_system.evaluation.paired_comparator import PairedSystemComparator
 from src.utils.get_latest_results_date import get_latest_results_date
 
-REGIMES = ["aggregated", "aggregated_replicated", "perspectivism", "soft_labels", "label_smoothing", "shuffled_minority", "permuted_minority"]
+REGIMES = ["aggregated", "aggregated_replicated", "perspectivism", "soft_labels", "label_smoothing", "shuffled_minority", "permuted_minority",
+           "restricted_permuted_minority"]
 BENCHMARK = "benchmark"
 
 
@@ -33,6 +34,7 @@ class RegimeComparison:
         ("soft_labels", "label_smoothing"),          # minoria real × massa espalhada igualmente (só nos 2x1)
         ("soft_labels", "shuffled_minority"),        # minoria real × minoria sorteada (só nos 2x1)
         ("soft_labels", "permuted_minority"),        # minoria real × minoria permutada no bloco (majoritária, dissidente)
+        ("soft_labels", "restricted_permuted_minority"),  # minoria real × minoria permutada só onde a majoritária acerta
     ]
     BENCHMARK_CONTRASTS = [(BENCHMARK, regime) for regime in REGIMES]
     CALIBRATION_METRICS = ["ece", "brier"]

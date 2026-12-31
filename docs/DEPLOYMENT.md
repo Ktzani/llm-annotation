@@ -149,4 +149,4 @@ rclone mkdir gdrive:llm-annotation/results_corrected/<dataset>/<date>/finetuning
 Todo o trabalho de GPU rodou em GPUs NVIDIA A100 de 80 GB.
 
 - **Anotação:** os três modelos foram servidos juntos por uma instância do Ollama numa GPU, com 15 documentos simultâneos por modelo. Cada texto foi anotado uma vez por modelo.
-- **Fine-tuning:** cinco folds foram treinados em paralelo numa GPU. Uma execução de dez folds levou cerca de 16 horas no Books e 18 horas no DBLP. As 22 execuções por trás dos resultados de fine-tuning do artigo somaram cerca de 380 horas de GPU.
+- **Fine-tuning:** cinco folds foram treinados em paralelo numa GPU. Uma execução de dez folds levou cerca de 16 horas no Books e 18 horas no DBLP. As 22 execuções dos cinco alvos derivados só dos votos somaram cerca de 400 horas de GPU. As seis execuções do Restricted (60 treinos, em três GPUs) somaram cerca de 104 a mais.

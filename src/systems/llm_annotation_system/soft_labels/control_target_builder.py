@@ -1,4 +1,4 @@
-"""Control Target Builders - Alvos de controle da RQ6 (label smoothing, minoria embaralhada e minoria permutada) a partir da distribuição dos votos"""
+"""Control Target Builders - Alvos de controle da RQ6 (label smoothing, minoria embaralhada, minoria permutada e minoria permutada restrita) a partir da distribuição dos votos"""
 
 from pathlib import Path
 from typing import Optional
@@ -170,3 +170,24 @@ class PermutedMinorityTargetBuilder(ControlTargetBuilder):
         if self.mapping_dir is not None:
             self.mapping_dir.mkdir(parents=True, exist_ok=True)
             mapping.to_csv(self.mapping_dir / f"fold_{self.fold}.csv", index=False, encoding="utf-8")
+
+
+class RestrictedPermutedMinorityTargetBuilder(PermutedMinorityTargetBuilder):
+    """
+    Minoria permutada restrita: a permutação em blocos da minoria permutada só nos textos 2x1 do treino do fold cuja majoritária é o rótulo do benchmark
+    Responsabilidades: selecionar esses textos com o rótulo do benchmark dos textos de treino e delegar a permutação à classe mãe (os demais textos mantêm os votos)
+    """
+
+    name = "restricted_permuted_minority"
+
+    def __init__(self, classes: list[int], seed: int, votes: pd.DataFrame, reference: pd.Series, mapping_dir: Optional[Path] = None):
+        super().__init__(classes, seed, votes, mapping_dir)
+        self.reference = reference  # index text_id, rótulo do benchmark dos textos de treino
+
+    def for_fold(self, fold: int, df: pd.DataFrame, column: str = "soft_label") -> pd.DataFrame:
+        dist = np.array(df[column].tolist(), dtype=float)
+        majority = np.array(self.classes)[dist.argmax(axis=1)]
+        selected = (dist.max(axis=1) < 1.0 - 1e-9) & (majority == self.reference.loc[df["text_id"]].to_numpy())
+        logger.info(f"Minoria permutada restrita (fold {fold}): {selected.sum()}/{len(df)} textos 2x1 com majoritária = rótulo do benchmark")
+        permuted = super().for_fold(fold, df[selected], column)
+        return pd.concat([permuted, df[~selected]]).loc[df.index]

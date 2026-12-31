@@ -38,6 +38,7 @@ from src.systems.llm_annotation_system.soft_labels.soft_label_dataset_builder im
 from src.systems.llm_annotation_system.soft_labels.control_target_builder import (
     LabelSmoothingTargetBuilder,
     PermutedMinorityTargetBuilder,
+    RestrictedPermutedMinorityTargetBuilder,
     ShuffledMinorityTargetBuilder,
 )
 from src.systems.llm_annotation_system.consensus.pipeline import ConsensusConfig, ConsensusPipeline
@@ -144,14 +145,13 @@ class FineTuningConfig:
 class FineTuningPipeline:
     """Pipeline principal para fine-tuning"""
 
-    # Regimes de treino (RQ6): majoritário, majoritário replicado, perspectivista, soft labels e controles (label smoothing, minoria embaralhada, minoria permutada)
+    # Regimes de treino (RQ6): majoritário, majoritário replicado, perspectivista, soft labels e controles (label smoothing, minoria embaralhada, minoria permutada, minoria permutada restrita)
     REPLICATION_FACTOR = 3  # majoritário replicado: uma cópia por LLM anotadora
     DUPLICATE_ID_MODES = {"aggregated_replicated", "perspectivism"}
     CONTROL_MODES = {"label_smoothing", "shuffled_minority"}  # diferem de soft_labels só nos textos 2x1
-    FOLD_CONTROL_MODES = {"permuted_minority"}  # controle aplicado ao treino de cada fold (só nos 2x1)
+    FOLD_CONTROL_MODES = {"permuted_minority", "restricted_permuted_minority"}  # controle aplicado ao treino de cada fold (só nos 2x1)
     SOFT_TARGET_MODES = {"soft_labels", *CONTROL_MODES, *FOLD_CONTROL_MODES}  # alvo em distribuição (entropia cruzada suave)
     SHUFFLED_MINORITY_MAPPING = "shuffled_minority_mapping.csv"
-    PERMUTED_MINORITY_MAPPING = "permuted_minority_mapping"
     
     def __init__(self, config: FineTuningConfig):
         self.config = config
@@ -541,6 +541,7 @@ class FineTuningPipeline:
             "label_smoothing": self.load_soft_label_data,
             "shuffled_minority": self.load_soft_label_data,
             "permuted_minority": self.load_soft_label_data,
+            "restricted_permuted_minority": self.load_soft_label_data,
         }
         df_annotations = self.remove_invalid_vote_instances(loaders[self.config.training_mode]())
         # Controles: o alvo é derivado da distribuição dos votos já sem textos inválidos (só 3x0 e 2x1)
@@ -559,17 +560,21 @@ class FineTuningPipeline:
         )
 
     def fold_train_transform(self):
-        """Minoria permutada: (fold, treino) → treino com a minoria permutada nos blocos (majoritária, dissidente) desse fold"""
+        """Minorias permutadas: (fold, treino) → treino com a minoria permutada nos blocos (majoritária, dissidente) desse fold"""
         if self.config.training_mode not in self.FOLD_CONTROL_MODES:
             return None
         consensus = self.consensus_data.assign(text_id=self.consensus_data["text"].astype(str).str.strip().apply(get_text_id_from_text))
-        votes = consensus.drop_duplicates("text_id").set_index("text_id")[self.vote_columns]
-        builder = PermutedMinorityTargetBuilder(
+        consensus = consensus.drop_duplicates("text_id").set_index("text_id")
+        params = dict(
             classes=SoftLabelDatasetBuilder(self.config.dataset_name).classes,
             seed=self.config.seed,
-            votes=votes.rename(columns=lambda c: c.removesuffix("_consensus")),
-            mapping_dir=self.fine_tune_output_dir / self.PERMUTED_MINORITY_MAPPING,
+            votes=consensus[self.vote_columns].rename(columns=lambda c: c.removesuffix("_consensus")),
+            mapping_dir=self.fine_tune_output_dir / f"{self.config.training_mode}_mapping",  # um fold_k.csv por fold
         )
+        if self.config.training_mode == "restricted_permuted_minority":  # único regime que lê o rótulo do benchmark dos textos de treino
+            builder = RestrictedPermutedMinorityTargetBuilder(**params, reference=consensus["ground_truth"])
+        else:
+            builder = PermutedMinorityTargetBuilder(**params)
         return lambda fold, df: builder.for_fold(fold, df, column="label")
 
     @property
