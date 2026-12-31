@@ -84,8 +84,9 @@ Each run is one file in `src/api/experiments/fine_tuning/final_experiments/`. Se
 | Permuted | `permuted_minority` | 42, 43, 44 | `02_books_regime_minoria_permutada*.json` | `03_dblp_regime_minoria_permutada*.json` |
 | Smooth | `label_smoothing` | 42 | `02_books_regime_label_smoothing.json` | `03_dblp_regime_label_smoothing.json` |
 | Random | `shuffled_minority` | 42 | `02_books_regime_minoria_embaralhada.json` | `03_dblp_regime_minoria_embaralhada.json` |
+| Restricted | `restricted_permuted_minority` | 42, 43, 44 | `02_books_regime_minoria_restrita*.json` | `03_dblp_regime_minoria_restrita*.json` |
 
-That is 22 runs of ten folds each.
+That is 28 runs of ten folds each: 22 for the five targets derived from votes alone and 6 for Restricted, which also reads the benchmark labels of the training texts.
 - Set `dataset.specific_date` in each file to your annotation run, because the files pin the paper's dates.
 - `export_dir` copies each finished run without its weights to `data/results_corrected`. Remove it if you do not need the copy.
 - Other files in the folder (the AGNews and Movie Review runs, `sem_is`, `bio_is`, `curva_bio_is`, `perspectivismo`, `regime_perspectivista`, `regime_majoritario_x3` and the `_retomada` files) belong to earlier experiments, not to this paper.
@@ -94,14 +95,14 @@ Each run writes `predictions.csv` per fold with the probabilities of every class
 
 ## 5. Analyses and tests
 
-`src/notebooks/mq/resultados_acl.ipynb` recomputes every result table from the saved runs, on CPU, in under two minutes:
+`src/notebooks/mq/resultados_acl.ipynb` recomputes every result table from the saved runs, on CPU, in a few minutes:
 - the votes and consensus files;
 - the DBLP folds on the Hugging Face Hub, for the overlap exclusion;
 - the fold predictions;
 - the Permuted mappings;
 - the human validation workbooks and ledgers.
 
-Set the folders at the top: `RESULTS_DIR` for the fine-tuning runs, `VOTES_DIR` for the annotation runs of the three collections and `HV_DIR` for the human validation data. In a fresh reproduction, `RESULTS_DIR` and `VOTES_DIR` are both `data/results`. The notebook writes its CSV files to `<RESULTS_DIR>/mq/resultados_acl/`. Each section names the paper tables it reproduces. Section 17 lists every student number quoted in the paper, in the paper's format (`numeros_artigo.csv`). The last cell compares the tables with a reference copy when one is available.
+Set the folders at the top: `RESULTS_DIR` for the fine-tuning runs, `VOTES_DIR` for the annotation runs of the three collections and `HV_DIR` for the human validation data. In a fresh reproduction, `RESULTS_DIR` and `VOTES_DIR` are both `data/results`. The notebook writes its CSV files to `<RESULTS_DIR>/mq/resultados_acl/`. Each section names the paper tables it reproduces. Section 18 lists every student number quoted in the paper, in the paper's format (`numeros_artigo.csv`). The last cell compares the tables with a reference copy when one is available.
 
 The analyses use the test fold as the unit: contrasts are averaged over seeds within each fold, and the standard error uses the Nadeau–Bengio correction (see [Statistics](FINE_TUNING.md#statistics)).
 
@@ -113,12 +114,13 @@ The analyses use the test fold as the unit: contrasts are averaged over seeds wi
 | Changes in classification | top-1, top-2 entries and exits, macro-F1, ECE and Brier by stratum | notebook Sections 5, 9 and 11; `evaluation/split_vote_outcomes.py`, `training/calibration_by_agreement.py` |
 | Appendices B–E | human audit, coverage, seeds, interaction, additional student results | notebook Sections 6, 9–10 and 12–15; `evaluation/paired_comparator.py`, `evaluation/seed_contrasts.py`, `evaluation/top2_interaction.py` |
 | Offering a second label selectively (Appendix F) | coverage with a second label on the 10% of test records with the most probable second choice, per 1,000 records | notebook Section 16; `evaluation/second_label_budget.py` |
-| Numbers quoted in the text | every student number of Sections 5–6, the Discussion and Appendices C–F | notebook Section 17 |
+| Shuffling only where the majority is right (Appendix G, Tables 21–22; Restricted row of Table 6) | pairing AUROC of Restricted, its two planned tests with their own Holm adjustment, classification on the full test set, on the records of the pairing test and where all three models miss | notebook Section 17 |
+| Numbers quoted in the text | every student number of Sections 5–6, the Discussion and Appendices C–G | notebook Section 18 |
 
 Paths in the Code column are relative to `src/systems/fine_tune_system/` unless they start with `src/` or `scripts/`. The notebook calls these modules for each seed in `SEEDS`.
 
 ## Compute
 
 - Annotation: one NVIDIA A100 80 GB serving the three models; an estimated 21, 25 and 56 GPU-hours for Books, DBLP and AGNews.
-- Fine-tuning: between 15 h 38 min and 19 h 13 min per ten-fold run in Books and between 17 h 44 min and 21 h 34 min in DBLP, with five folds in parallel on one A100 80 GB; about 400 GPU-hours for the 22 runs.
+- Fine-tuning: between 15 h 38 min and 19 h 13 min per ten-fold run in Books and between 17 h 44 min and 21 h 34 min in DBLP, with five folds in parallel on one A100 80 GB; about 400 GPU-hours for the 22 runs. The six Restricted runs (60 fits, on three A100 80 GB) took about 104 more GPU-hours.
 - Analyses and the human audit run on CPU.

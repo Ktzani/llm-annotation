@@ -78,12 +78,13 @@ Schema defaults: learning rate 5e-5, 20 epochs, batch sizes 32 and 64, weight de
 | `label_smoothing` | Smooth | split votes: 2/3 on the majority, the remaining 1/3 spread evenly over the other classes |
 | `shuffled_minority` | Random | split votes: the 1/3 goes to a random class other than the majority, drawn per text |
 | `permuted_minority` | Permuted | split votes: the dissenting labels are permuted among the training texts of the same block (same majority label and same dissenting model), within each fold |
+| `restricted_permuted_minority` | Restricted | the Permuted shuffle, only among the split votes whose majority label is the text's benchmark label; every other text keeps its votes. The only target that reads the benchmark labels of training texts |
 | `aggregated_replicated` | not in the paper | the majority label repeated three times, to match the size of `perspectivism` |
 | `perspectivism` | not in the paper | one training row per model vote |
 
 - Unanimous texts keep a one-hot target in every mode.
 - Soft targets are trained with cross-entropy against the target distribution (`SoftLabelTrainer`). Hard targets use the standard Hugging Face loss.
-- The random draws are seeded by the run seed: Random by text, Permuted by fold and block. Their mappings are saved in the run folder (`shuffled_minority_mapping.csv`, `permuted_minority_mapping/fold_k.csv`).
+- The random draws are seeded by the run seed: Random by text, Permuted and Restricted by fold and block. Their mappings are saved in the run folder (`shuffled_minority_mapping.csv`, `permuted_minority_mapping/fold_k.csv`, `restricted_permuted_minority_mapping/fold_k.csv`).
 
 The builders are in `src/systems/llm_annotation_system/soft_labels/`.
 
@@ -102,7 +103,7 @@ The builders are in `src/systems/llm_annotation_system/soft_labels/`.
    - the model is trained for `num_epochs` epochs and the last epoch's model is evaluated on the test set.
 6. Computes metrics by agreement stratum, saves the results and deletes the checkpoints' weights; each fold's final weights stay in `final_model/`.
 
-Within a fold and seed, all targets share the starting checkpoint, documents and hyperparameters. The seed is set before the model is created (initialization of the classification head), is the Trainer seed (data order and dropout) and sets the random draws of Random and Permuted. Each fold records the hash of its initial classification head in `init_head_sha256.txt`. The folds are fixed by the dataset.
+Within a fold and seed, all targets share the starting checkpoint, documents and hyperparameters. The seed is set before the model is created (initialization of the classification head), is the Trainer seed (data order and dropout) and sets the random draws of Random, Permuted and Restricted. Each fold records the hash of its initial classification head in `init_head_sha256.txt`. The folds are fixed by the dataset.
 
 ## Outputs
 
@@ -121,7 +122,7 @@ Within a fold and seed, all targets share the starting checkpoint, documents and
 - `<model>/fold_<k>/train_targets.csv`: the training target of each row (`text_id`, `target`).
 - `<model>/fold_<k>/init_head_sha256.txt`: hash of the classification head at initialization.
 - `pipeline.log`: the run log.
-- The Random and Permuted mappings, when applicable.
+- The Random, Permuted and Restricted mappings, when applicable.
 
 Without `run_name`, the folder is named `<model>_<training_mode>[_<selection method>][_single]`.
 

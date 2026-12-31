@@ -1,4 +1,4 @@
-"""Control Target Builders - RQ6 control targets (label smoothing, shuffled minority and permuted minority) from the vote distribution"""
+"""Control Target Builders - RQ6 control targets (label smoothing, shuffled minority, permuted minority and restricted permuted minority) from the vote distribution"""
 
 from pathlib import Path
 from typing import Optional
@@ -170,3 +170,24 @@ class PermutedMinorityTargetBuilder(ControlTargetBuilder):
         if self.mapping_dir is not None:
             self.mapping_dir.mkdir(parents=True, exist_ok=True)
             mapping.to_csv(self.mapping_dir / f"fold_{self.fold}.csv", index=False, encoding="utf-8")
+
+
+class RestrictedPermutedMinorityTargetBuilder(PermutedMinorityTargetBuilder):
+    """
+    Restricted permuted minority: the block permutation of the permuted minority only on the fold's 2x1 training texts whose majority is the benchmark label
+    Responsibilities: select those texts with the training texts' benchmark labels and delegate the permutation to the parent class (the other texts keep their votes)
+    """
+
+    name = "restricted_permuted_minority"
+
+    def __init__(self, classes: list[int], seed: int, votes: pd.DataFrame, reference: pd.Series, mapping_dir: Optional[Path] = None):
+        super().__init__(classes, seed, votes, mapping_dir)
+        self.reference = reference  # index text_id, benchmark label of the training texts
+
+    def for_fold(self, fold: int, df: pd.DataFrame, column: str = "soft_label") -> pd.DataFrame:
+        dist = np.array(df[column].tolist(), dtype=float)
+        majority = np.array(self.classes)[dist.argmax(axis=1)]
+        selected = (dist.max(axis=1) < 1.0 - 1e-9) & (majority == self.reference.loc[df["text_id"]].to_numpy())
+        logger.info(f"Minoria permutada restrita (fold {fold}): {selected.sum()}/{len(df)} textos 2x1 com majoritária = rótulo do benchmark")
+        permuted = super().for_fold(fold, df[selected], column)
+        return pd.concat([permuted, df[~selected]]).loc[df.index]
